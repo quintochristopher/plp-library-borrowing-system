@@ -1,0 +1,100 @@
+import { Form } from '@inertiajs/react';
+import { useRef } from 'react';
+import FormErrorSummary from '@/components/forms/form-error-summary';
+import FormField from '@/components/forms/form-field';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import type { AccountDetail } from '@/types/account';
+
+type AccountEditFormProps = {
+    account: AccountDetail;
+    actionUrl: string;
+};
+
+// Status changes use a separate confirmation flow rather than this edit form.
+const fieldLabels = {
+    name: 'Name',
+    email: 'Email address',
+    role: 'Role',
+};
+
+export default function AccountEditForm({
+    account,
+    actionUrl,
+}: AccountEditFormProps) {
+    const summaryRef = useRef<HTMLDivElement>(null);
+
+    return (
+        <Form
+            action={actionUrl}
+            method="put"
+            onError={() => summaryRef.current?.focus()}
+            className="space-y-6"
+        >
+            {({ processing, errors }) => (
+                <>
+                    <div
+                        ref={summaryRef}
+                        tabIndex={-1}
+                        className="outline-none"
+                    >
+                        <FormErrorSummary
+                            errors={errors}
+                            labels={fieldLabels}
+                            title="Unable to update this account."
+                        />
+                    </div>
+                    <FormField id="name" label="Name" error={errors.name}>
+                        {(attributes) => (
+                            <Input
+                                {...attributes}
+                                name="name"
+                                type="text"
+                                defaultValue={account.name}
+                                autoComplete="name"
+                                required
+                            />
+                        )}
+                    </FormField>
+                    <FormField
+                        id="email"
+                        label="Email address"
+                        error={errors.email}
+                    >
+                        {(attributes) => (
+                            <Input
+                                {...attributes}
+                                name="email"
+                                type="email"
+                                defaultValue={account.email}
+                                autoComplete="email"
+                                required
+                            />
+                        )}
+                    </FormField>
+                    <FormField id="role" label="Role" error={errors.role}>
+                        {(attributes) => (
+                            <select
+                                {...attributes}
+                                name="role"
+                                defaultValue={account.role}
+                                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                required
+                            >
+                                <option value="administrator">
+                                    Administrator
+                                </option>
+                                <option value="borrower">
+                                    Student / Borrower
+                                </option>
+                            </select>
+                        )}
+                    </FormField>
+                    <Button type="submit" disabled={processing}>
+                        {processing ? 'Saving…' : 'Save changes'}
+                    </Button>
+                </>
+            )}
+        </Form>
+    );
+}
