@@ -14,6 +14,9 @@ export type Auth = {
     user: User;
 };
 
+// Server-derived UI affordances only; these values do not grant authorization.
+export type { CatalogCapabilities } from './catalog';
+
 export type Passkey = {
     id: number;
     name: string;

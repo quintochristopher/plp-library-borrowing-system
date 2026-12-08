@@ -1,4 +1,4 @@
-import type { Auth } from '@/types/auth';
+import type { Auth, CatalogCapabilities } from '@/types/auth';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -11,6 +11,8 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            // These flags guide navigation; server routes remain authoritative.
+            capabilities: CatalogCapabilities;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };
