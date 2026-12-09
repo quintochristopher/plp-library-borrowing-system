@@ -35,11 +35,19 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user,
+            ],
+            // Share only capability decisions; controllers and policies still enforce access.
+            'capabilities' => [
+                'canViewCatalog' => true,
+                'canManageBooks' => $user?->can('manage-books') ?? false,
+                'canManageCategories' => $user?->can('manage-categories') ?? false,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
