@@ -84,6 +84,24 @@ export default function Register({ passwordRules }: Props) {
                                 </div>
 
                                 <div className="grid gap-2">
+                                    <Label htmlFor="student_id">Student ID</Label>
+                                    <Input
+                                        id="student_id"
+                                        type="text"
+                                        required
+                                        name="student_id"
+                                        maxLength={30}
+                                        placeholder="2024-0186"
+                                        className="h-11"
+                                        aria-invalid={Boolean(errors.student_id)}
+                                        aria-describedby={
+                                            errors.student_id ? 'student-id-error' : undefined
+                                        }
+                                    />
+                                    <InputError id="student-id-error" message={errors.student_id} />
+                                </div>
+
+                                <div className="grid gap-2">
                                     <Label htmlFor="password">Password</Label>
                                     <PasswordInput
                                         id="password"

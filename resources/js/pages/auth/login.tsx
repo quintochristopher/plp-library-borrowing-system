@@ -12,7 +12,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
-import PasskeyVerify from '@/components/passkey-verify';
 
 type Props = {
     status?: string;
@@ -26,8 +25,6 @@ export default function Login({ status, canResetPassword }: Props) {
     return (
         <>
             <Head title="Log in" />
-
-            <PasskeyVerify />
 
             <Form
                 {...store.form()}
@@ -70,17 +67,7 @@ export default function Login({ status, canResetPassword }: Props) {
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <div className="flex items-center">
-                                        <Label htmlFor="password">Password</Label>
-                                        {canResetPassword && (
-                                            <TextLink
-                                                href={request()}
-                                                className="ml-auto inline-flex min-h-11 items-center text-sm"
-                                            >
-                                                Forgot your password?
-                                            </TextLink>
-                                        )}
-                                    </div>
+                                    <Label htmlFor="password">Password</Label>
                                     <PasswordInput
                                         id="password"
                                         name="password"
@@ -92,6 +79,14 @@ export default function Login({ status, canResetPassword }: Props) {
                                         aria-describedby={errors.password ? 'password-error' : undefined}
                                     />
                                     <InputError id="password-error" message={errors.password} />
+                                    {canResetPassword && (
+                                        <TextLink
+                                            href={request()}
+                                            className="ml-auto inline-flex min-h-11 items-center text-sm"
+                                        >
+                                            Forgot your password?
+                                        </TextLink>
+                                    )}
                                 </div>
 
                                 <div className="flex min-h-11 items-center space-x-3">

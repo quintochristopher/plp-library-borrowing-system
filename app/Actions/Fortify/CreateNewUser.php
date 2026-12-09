@@ -28,7 +28,7 @@ class CreateNewUser implements CreatesNewUsers
     {
         Validator::make($input, [
             ...$this->profileRules(),
-            'student_id' => ['nullable', 'string', 'max:30', Rule::unique(User::class, 'student_id')],
+            'student_id' => ['required', 'string', 'max:30', Rule::unique(User::class, 'student_id')],
             'password' => $this->passwordRules(),
         ])->validate();
 
@@ -42,7 +42,7 @@ class CreateNewUser implements CreatesNewUsers
 
         return User::create([
             'role_id' => $borrowerRole->id,
-            'student_id' => $input['student_id'] ?? null,
+            'student_id' => trim($input['student_id']),
             'name' => $input['name'],
             'email' => $input['email'],
             'password' => $input['password'],

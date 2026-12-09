@@ -25,7 +25,6 @@ type Screen =
     | 'book'
     | 'borrowings'
     | 'reader'
-    | 'staff-login'
     | 'staffDashboard'
     | 'requests'
     | 'circulation'
@@ -331,7 +330,7 @@ export default function Wireframe() {
         'reports',
     ];
     const isStaff = staffScreens.includes(screen);
-    const loggedIn = screen !== 'login' && screen !== 'staff-login';
+    const loggedIn = screen !== 'login';
     const myLoans = loans.filter((loan) => loan.borrower === borrowerName && !loan.returnedAt);
     const myRequests = requests.filter(
         (request) =>
@@ -633,34 +632,6 @@ export default function Wireframe() {
                                 </Link>
                             </div>
                         </div>
-                    </Card>
-                </div>
-            );
-            break;
-
-        case 'staff-login':
-            content = (
-                <div className="mx-auto grid min-h-[65vh] max-w-md content-center">
-                    <Card>
-                        <p className="mb-2 text-sm font-semibold text-[#126b2c]">PLBS staff portal</p>
-                        <h1 className="text-2xl font-bold">Staff login</h1>
-                        <p className="mt-2 text-sm text-slate-600 dark:text-neutral-400">
-                            Sign in to manage requests, circulation, inventory, and borrower accounts.
-                        </p>
-                        <form
-                            className="mt-6 grid gap-4"
-                            onSubmit={(event) => {
-                                event.preventDefault();
-                                go('staffDashboard');
-                            }}
-                        >
-                            <Field label="Staff email" type="email" required />
-                            <Field label="Password" type="password" required />
-                            <Button type="submit">Continue to staff dashboard</Button>
-                        </form>
-                        <p className="mt-4 text-center text-xs text-slate-500">
-                            Demo wireframe: sign-in accepts any values.
-                        </p>
                     </Card>
                 </div>
             );
@@ -1366,11 +1337,8 @@ export default function Wireframe() {
                                     )}
                                 </div>
                             )}
-                            {!loggedIn && screen === 'login' && (
-                                <Button tone="secondary" onClick={() => go('staff-login')}>Staff login</Button>
-                            )}
                             {loggedIn && (
-                                <Button tone="ghost" className="hidden sm:inline-flex" onClick={() => go(isStaff ? 'staff-login' : 'profile')}>
+                                <Button tone="ghost" className="hidden sm:inline-flex" onClick={() => go(isStaff ? 'staffDashboard' : 'profile')}>
                                     {isStaff ? 'Staff' : borrowerName.split(' ')[0]}
                                 </Button>
                             )}
