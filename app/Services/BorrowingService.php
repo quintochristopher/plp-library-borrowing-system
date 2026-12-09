@@ -12,6 +12,7 @@ use App\Models\BorrowingTransaction;
 use App\Models\PhysicalBookCopy;
 use App\Models\User;
 use DomainException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -44,26 +45,26 @@ class BorrowingService
      */
     public function submitRequest(User $borrower, Book $book): BorrowingRequest
     {
-        if (! $this->inventoryService->hasAvailableCopy($book)) {
-            throw new DomainException('No physical copies are currently available for this book.');
+        try {
+            return DB::transaction(function () use ($borrower, $book): BorrowingRequest {
+                $book = Book::query()->lockForUpdate()->findOrFail($book->id);
+                $hasOpenRequest = $borrower->borrowingRequests()->whereBelongsTo($book)->open()->exists();
+                if ($hasOpenRequest) {
+                    throw new DomainException('You already have an open borrowing request for this book.');
+                }
+                if (! $this->inventoryService->hasAvailableCopy($book)) {
+                    throw new DomainException('No physical copies are currently available for this book.');
+                }
+
+                return $borrower->borrowingRequests()->create([
+                    'book_id' => $book->id,
+                    'status' => BorrowingRequestStatus::Pending,
+                    'requested_at' => now(),
+                ]);
+            }, attempts: 3);
+        } catch (UniqueConstraintViolationException $error) {
+            throw new DomainException('You already have an open borrowing request for this book.', previous: $error);
         }
-
-        $hasOpenRequest = BorrowingRequest::query()
-            ->where('user_id', $borrower->id)
-            ->where('book_id', $book->id)
-            ->open()
-            ->exists();
-
-        if ($hasOpenRequest) {
-            throw new DomainException('You already have an open borrowing request for this book.');
-        }
-
-        return BorrowingRequest::create([
-            'user_id' => $borrower->id,
-            'book_id' => $book->id,
-            'status' => BorrowingRequestStatus::Pending,
-            'requested_at' => now(),
-        ]);
     }
 
     /**
@@ -78,18 +79,20 @@ class BorrowingService
         ?PhysicalBookCopy $copy = null,
         int $pickupDays = self::DEFAULT_PICKUP_DAYS,
     ): BorrowingRequest {
-        if ($request->status !== BorrowingRequestStatus::Pending) {
-            throw new DomainException('Only pending borrowing requests can be approved.');
-        }
-
         return DB::transaction(function () use ($request, $staff, $copy, $pickupDays): BorrowingRequest {
-            $book = $request->book;
+            $request = BorrowingRequest::query()->lockForUpdate()->findOrFail($request->id);
+            if ($request->status !== BorrowingRequestStatus::Pending) {
+                throw new DomainException('Only pending borrowing requests can be approved.');
+            }
+            $book = Book::query()->lockForUpdate()->findOrFail($request->book_id);
 
-            if ($book === null) {
-                throw new DomainException('Book record not found for this request.');
+            if ($book->is_archived) {
+                throw new DomainException('An archived book cannot be approved for borrowing.');
             }
 
-            $selectedCopy = $copy ?? $this->inventoryService->findFirstAvailableCopy($book);
+            $selectedCopy = $copy === null
+                ? $this->inventoryService->findFirstAvailableCopy($book, lock: true)
+                : PhysicalBookCopy::query()->lockForUpdate()->findOrFail($copy->id);
 
             if ($selectedCopy === null || ! $selectedCopy->isAvailable()) {
                 throw new DomainException('Cannot approve request: no available physical copies remain.');
@@ -110,7 +113,7 @@ class BorrowingService
             ]);
 
             return $request;
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -123,18 +126,21 @@ class BorrowingService
         User $staff,
         ?string $reason = null,
     ): BorrowingRequest {
-        if ($request->status !== BorrowingRequestStatus::Pending) {
-            throw new DomainException('Only pending borrowing requests can be rejected.');
-        }
+        return DB::transaction(function () use ($request, $staff, $reason): BorrowingRequest {
+            $request = BorrowingRequest::query()->lockForUpdate()->findOrFail($request->id);
+            if ($request->status !== BorrowingRequestStatus::Pending) {
+                throw new DomainException('Only pending borrowing requests can be rejected.');
+            }
 
-        $request->update([
-            'reviewed_by' => $staff->id,
-            'reviewed_at' => now(),
-            'status' => BorrowingRequestStatus::Rejected,
-            'rejection_reason' => $reason,
-        ]);
+            $request->update([
+                'reviewed_by' => $staff->id,
+                'reviewed_at' => now(),
+                'status' => BorrowingRequestStatus::Rejected,
+                'rejection_reason' => $reason,
+            ]);
 
-        return $request;
+            return $request;
+        }, attempts: 3);
     }
 
     /**
@@ -144,17 +150,17 @@ class BorrowingService
      */
     public function cancelRequest(BorrowingRequest $request): BorrowingRequest
     {
-        if (! in_array($request->status, BorrowingRequestStatus::open(), true)) {
-            throw new DomainException('Only pending or approved borrowing requests can be cancelled.');
-        }
-
         return DB::transaction(function () use ($request): BorrowingRequest {
-            if (
-                $request->status === BorrowingRequestStatus::Approved
-                && $request->copy !== null
-                && $request->copy->status === CopyStatus::Reserved
-            ) {
-                $this->inventoryService->markCopyAsAvailable($request->copy);
+            $request = BorrowingRequest::query()->lockForUpdate()->findOrFail($request->id);
+            if (! in_array($request->status, BorrowingRequestStatus::open(), true)) {
+                throw new DomainException('Only pending or approved borrowing requests can be cancelled.');
+            }
+
+            if ($request->status === BorrowingRequestStatus::Approved) {
+                $copy = $request->copy()->lockForUpdate()->first();
+                if ($copy?->status === CopyStatus::Reserved) {
+                    $this->inventoryService->markCopyAsAvailable($copy);
+                }
             }
 
             $request->update([
@@ -163,7 +169,7 @@ class BorrowingService
             ]);
 
             return $request;
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -180,17 +186,17 @@ class BorrowingService
         ?PhysicalBookCopy $copy = null,
         int $borrowingDays = self::DEFAULT_BORROWING_DAYS,
     ): BorrowingTransaction {
-        if ($request->status !== BorrowingRequestStatus::Approved) {
-            throw new DomainException('Only approved borrowing requests can be released.');
-        }
-
-        if ($request->transaction()->exists()) {
-            throw new DomainException('This borrowing request has already been released.');
-        }
-
         return DB::transaction(function () use ($request, $staff, $copy, $borrowingDays): BorrowingTransaction {
-            $reservedCopy = $request->copy;
-            $selectedCopy = $copy ?? $reservedCopy;
+            $request = BorrowingRequest::query()->lockForUpdate()->findOrFail($request->id);
+            if ($request->status !== BorrowingRequestStatus::Approved || $request->transaction()->exists()) {
+                throw new DomainException('Only approved, unreleased borrowing requests can be released.');
+            }
+            $reservedId = $request->physical_book_copy_id;
+            $selectedId = $copy?->id ?? $reservedId;
+            $copies = PhysicalBookCopy::query()->whereKey(array_filter([$reservedId, $selectedId]))
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $reservedCopy = $reservedId === null ? null : $copies->get($reservedId);
+            $selectedCopy = $selectedId === null ? null : $copies->get($selectedId);
 
             if ($selectedCopy === null) {
                 throw new DomainException('No physical copy is assigned to this request.');
@@ -201,12 +207,12 @@ class BorrowingService
             }
 
             // If staff swapped the copy at the desk, free the previously reserved copy
-            if ($reservedCopy !== null && $selectedCopy->id !== $reservedCopy->id) {
+            if ($selectedCopy->id !== $reservedId) {
                 if (! $selectedCopy->isAvailable()) {
                     throw new DomainException('The replacement physical copy is not available.');
                 }
 
-                if ($reservedCopy->status === CopyStatus::Reserved) {
+                if ($reservedCopy?->status === CopyStatus::Reserved) {
                     $this->inventoryService->markCopyAsAvailable($reservedCopy);
                 }
             } elseif (! in_array($selectedCopy->status, [CopyStatus::Reserved, CopyStatus::Available], true)) {
@@ -232,7 +238,7 @@ class BorrowingService
             $this->inventoryService->markCopyAsBorrowed($selectedCopy);
 
             return $transaction;
-        });
+        }, attempts: 3);
     }
 
     /**
@@ -246,11 +252,12 @@ class BorrowingService
         BookCondition $condition,
         ?string $remarks = null,
     ): BorrowingTransaction {
-        if ($transaction->status === BorrowingTransactionStatus::Returned) {
-            throw new DomainException('This borrowing transaction has already been returned.');
-        }
-
         return DB::transaction(function () use ($transaction, $staff, $condition, $remarks): BorrowingTransaction {
+            $transaction = BorrowingTransaction::query()->lockForUpdate()->findOrFail($transaction->id);
+            if ($transaction->status === BorrowingTransactionStatus::Returned) {
+                throw new DomainException('This borrowing transaction has already been returned.');
+            }
+            $copy = $transaction->copy()->lockForUpdate()->first();
             $transaction->update([
                 'received_by' => $staff->id,
                 'returned_at' => now(),
@@ -259,11 +266,11 @@ class BorrowingService
                 'status' => BorrowingTransactionStatus::Returned,
             ]);
 
-            if ($transaction->copy !== null) {
-                $this->inventoryService->markCopyAsReturned($transaction->copy, $condition);
+            if ($copy !== null) {
+                $this->inventoryService->markCopyAsReturned($copy, $condition);
             }
 
             return $transaction;
-        });
+        }, attempts: 3);
     }
 }

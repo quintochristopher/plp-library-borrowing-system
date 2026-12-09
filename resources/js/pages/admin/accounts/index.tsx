@@ -12,11 +12,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import type {
-    AccountListItem,
-    AccountRole,
-    AccountStatus,
-    PaginatedAccounts,
+import {
+    accountRoleLabels,
+    accountStatusLabels,
+    type AccountListItem,
+    type AccountRole,
+    type AccountStatus,
+    type PaginatedAccounts,
 } from '@/types/account';
 
 type AccountIndexProps = {
@@ -26,20 +28,16 @@ type AccountIndexProps = {
         role?: AccountRole | 'all';
         status?: AccountStatus | 'all';
     };
-    // The server decides which account actions this administrator may perform.
-    capabilities: {
-        canUpdate: boolean;
-        canChangeStatus: boolean;
-    };
-    statusActionUrl: string;
+    indexUrl: string;
+    borrowersOnly: boolean;
     errorMessage?: string;
 };
 
 export default function AccountIndex({
     accounts,
     filters,
-    capabilities,
-    statusActionUrl,
+    indexUrl,
+    borrowersOnly,
     errorMessage,
 }: AccountIndexProps) {
     const [search, setSearch] = useState(filters.search ?? '');
@@ -52,7 +50,7 @@ export default function AccountIndex({
     function submitFilters(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         router.get(
-            '/admin/accounts',
+            indexUrl,
             { search, role, status },
             {
                 preserveState: true,
@@ -69,10 +67,12 @@ export default function AccountIndex({
 
     return (
         <>
-            <Head title="Accounts" />
+            <Head title={borrowersOnly ? 'Borrowers' : 'Accounts'} />
             <div className="space-y-6">
                 <div>
-                    <h1 className="text-2xl font-semibold">Accounts</h1>
+                    <h1 className="text-2xl font-semibold">
+                        {borrowersOnly ? 'Borrowers' : 'Accounts'}
+                    </h1>
                     <p className="mt-1 text-sm text-muted-foreground">
                         Search and manage library accounts.
                     </p>
@@ -101,7 +101,7 @@ export default function AccountIndex({
                             />
                         )}
                     </FormField>
-                    <div className="grid gap-2">
+                    {!borrowersOnly && <div className="grid gap-2">
                         <label
                             htmlFor="account-role-filter"
                             className="text-sm font-medium"
@@ -111,12 +111,7 @@ export default function AccountIndex({
                         <Select
                             value={role}
                             onValueChange={(value) =>
-                                setRole(
-                                    value === 'administrator' ||
-                                        value === 'borrower'
-                                        ? value
-                                        : 'all',
-                                )
+                                setRole(value as AccountRole | 'all')
                             }
                         >
                             <SelectTrigger
@@ -127,15 +122,16 @@ export default function AccountIndex({
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">All roles</SelectItem>
-                                <SelectItem value="administrator">
-                                    Administrator
-                                </SelectItem>
-                                <SelectItem value="borrower">
-                                    Student / Borrower
-                                </SelectItem>
+                                {Object.entries(accountRoleLabels).map(
+                                    ([value, label]) => (
+                                        <SelectItem key={value} value={value}>
+                                            {label}
+                                        </SelectItem>
+                                    ),
+                                )}
                             </SelectContent>
                         </Select>
-                    </div>
+                    </div>}
                     <div className="grid gap-2">
                         <label
                             htmlFor="account-status-filter"
@@ -146,11 +142,7 @@ export default function AccountIndex({
                         <Select
                             value={status}
                             onValueChange={(value) =>
-                                setStatus(
-                                    value === 'active' || value === 'inactive'
-                                        ? value
-                                        : 'all',
-                                )
+                                setStatus(value as AccountStatus | 'all')
                             }
                         >
                             <SelectTrigger
@@ -163,10 +155,13 @@ export default function AccountIndex({
                                 <SelectItem value="all">
                                     All statuses
                                 </SelectItem>
-                                <SelectItem value="active">Active</SelectItem>
-                                <SelectItem value="inactive">
-                                    Inactive
-                                </SelectItem>
+                                {Object.entries(accountStatusLabels).map(
+                                    ([value, label]) => (
+                                        <SelectItem key={value} value={value}>
+                                            {label}
+                                        </SelectItem>
+                                    ),
+                                )}
                             </SelectContent>
                         </Select>
                     </div>
@@ -175,7 +170,7 @@ export default function AccountIndex({
                             {loading ? 'Loading…' : 'Apply filters'}
                         </Button>
                         <Button asChild type="button" variant="outline">
-                            <Link href="/admin/accounts">Clear</Link>
+                        <Link href={indexUrl}>Clear</Link>
                         </Button>
                     </div>
                 </form>
@@ -191,7 +186,6 @@ export default function AccountIndex({
                 ) : (
                     <AccountTable
                         accounts={accounts.data}
-                        capabilities={capabilities}
                         onStatusAction={openStatusDialog}
                     />
                 )}
@@ -239,13 +233,10 @@ export default function AccountIndex({
                 )}
             </div>
 
-            {selectedAccount && (
+            {selectedAccount?.statusUrl && (
                 <AccountStatusActionDialog
                     account={selectedAccount}
-                    actionUrl={statusActionUrl.replace(
-                        ':account',
-                        String(selectedAccount.id),
-                    )}
+                    actionUrl={selectedAccount.statusUrl}
                     open
                     onOpenChange={(open) => {
                         if (!open) {

@@ -25,6 +25,11 @@ class EnsureAccountIsActive
         $user = $request->user();
 
         if ($user !== null && ! $user->isActive()) {
+            if ($user->isPendingApproval() && ! $user->hasVerifiedEmail()
+                && $request->routeIs('dashboard') && ! $request->expectsJson()) {
+                return redirect()->route('verification.notice');
+            }
+
             $message = match ($user->account_status) {
                 AccountStatus::Pending => 'Your registration is still pending approval by the library administrator.',
                 AccountStatus::Rejected => 'Your account registration was rejected. Please contact the library administrator.',

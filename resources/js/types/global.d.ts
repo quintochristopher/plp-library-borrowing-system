@@ -13,6 +13,13 @@ declare module '@inertiajs/core' {
             auth: Auth;
             // These flags guide navigation; server routes remain authoritative.
             capabilities: CatalogCapabilities;
+            // F27: The server supplies this only when the authorized route exists.
+            inventoryUrl?: string | null;
+            // F30–F32: Share only authorized destinations, never private rows.
+            borrowerHistoryUrl?: string | null;
+            librarianHistoryUrl?: string | null;
+            borrowingReportUrl?: string | null;
+            inventoryReportUrl?: string | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

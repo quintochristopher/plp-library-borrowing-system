@@ -14,36 +14,29 @@ import type { AccountListItem } from '@/types/account';
 
 type AccountTableProps = {
     accounts: AccountListItem[];
-    // These are server-provided UI capabilities, not a substitute for authorization.
-    capabilities: {
-        canUpdate: boolean;
-        canChangeStatus: boolean;
-    };
     onStatusAction: (account: AccountListItem) => void;
 };
 
 function AccountActions({
     account,
-    capabilities,
     onStatusAction,
 }: {
     account: AccountListItem;
-    capabilities: AccountTableProps['capabilities'];
     onStatusAction: (account: AccountListItem) => void;
 }) {
     return (
         <div className="flex flex-wrap gap-2">
             <Button asChild size="sm" variant="outline">
-                <Link href={`/admin/accounts/${account.id}`}>View</Link>
+                <Link href={account.showUrl}>View</Link>
             </Button>
-            {capabilities.canUpdate && (
+            {account.editUrl && (
                 <Button asChild size="sm" variant="outline">
-                    <Link href={`/admin/accounts/${account.id}/edit`}>
+                    <Link href={account.editUrl}>
                         Edit
                     </Link>
                 </Button>
             )}
-            {capabilities.canChangeStatus && (
+            {account.statusUrl && (
                 <Button
                     size="sm"
                     variant={
@@ -51,7 +44,9 @@ function AccountActions({
                     }
                     onClick={() => onStatusAction(account)}
                 >
-                    {account.status === 'active' ? 'Deactivate' : 'Activate'}
+                    {account.status === 'pending'
+                        ? 'Review'
+                        : account.status === 'active' ? 'Deactivate' : 'Activate'}
                 </Button>
             )}
         </div>
@@ -60,7 +55,6 @@ function AccountActions({
 
 export default function AccountTable({
     accounts,
-    capabilities,
     onStatusAction,
 }: AccountTableProps) {
     return (
@@ -97,7 +91,6 @@ export default function AccountTable({
                                 <TableCell className="text-right">
                                     <AccountActions
                                         account={account}
-                                        capabilities={capabilities}
                                         onStatusAction={onStatusAction}
                                     />
                                 </TableCell>
@@ -130,7 +123,6 @@ export default function AccountTable({
                         <div className="mt-4">
                             <AccountActions
                                 account={account}
-                                capabilities={capabilities}
                                 onStatusAction={onStatusAction}
                             />
                         </div>

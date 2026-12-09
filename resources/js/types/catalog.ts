@@ -4,6 +4,16 @@ export type CatalogCapabilities = {
     canViewCatalog: boolean;
     canManageBooks: boolean;
     canManageCategories: boolean;
+    // PLBS Phase 3.4 (F17–F23): Borrowing UI affordances derived from server gates.
+    canRequestPhysicalBorrowing?: boolean;
+    canViewBorrowingRequests?: boolean;
+    canManageBorrowing?: boolean;
+    // F24/F27: Inventory affordances require an active librarian and live routes.
+    canManageInventory?: boolean;
+    // F30–F32: Staff dashboard access alone never grants history or reports.
+    canViewOwnBorrowingHistory?: boolean;
+    canViewLibraryBorrowingHistory?: boolean;
+    canViewLibraryReports?: boolean;
 };
 
 export type BookFormat = 'Physical' | 'Digital';

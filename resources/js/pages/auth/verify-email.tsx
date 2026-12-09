@@ -6,10 +6,16 @@ import { Spinner } from '@/components/ui/spinner';
 import { logout } from '@/routes';
 import { send } from '@/routes/verification';
 
-export default function VerifyEmail({ status }: { status?: string }) {
+export default function VerifyEmail({ status, awaitingApproval }: { status?: string; awaitingApproval?: boolean }) {
     return (
         <>
             <Head title="Email verification" />
+
+            {awaitingApproval && (
+                <p className="mb-4 text-center text-sm text-muted-foreground">
+                    A librarian or administrator must also approve your registration before you can use the library.
+                </p>
+            )}
 
             {status === 'verification-link-sent' && (
                 <div className="mb-4 text-center text-sm font-medium text-green-600">

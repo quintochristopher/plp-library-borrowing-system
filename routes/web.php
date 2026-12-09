@@ -1,10 +1,15 @@
 <?php
 
+use App\Http\Controllers\AccountManagementController;
+use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\CirculationController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LibraryReportingController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'active', 'verified'])->group(function () {
     Route::get('dashboard', function (\Illuminate\Http\Request $request) {
         $user = $request->user();
 
@@ -15,12 +20,78 @@ Route::middleware(['auth', 'verified'])->group(function () {
         return redirect()->route('student.dashboard');
     })->name('dashboard');
 
-    Route::middleware(['active', 'role:borrower'])->group(function () {
+    Route::middleware('role:borrower')->group(function () {
         Route::inertia('student', 'student/dashboard')->name('student.dashboard');
     });
 
-    Route::middleware(['active', 'role:librarian,administrator'])->group(function () {
+    Route::middleware('role:librarian,administrator')->group(function () {
         Route::inertia('staff', 'staff/dashboard')->name('staff.dashboard');
+    });
+
+    Route::get('borrower/history', [LibraryReportingController::class, 'personalHistory'])
+        ->middleware('can:view-own-borrowing-history')->name('borrower.history.index');
+    Route::get('librarian/history', [LibraryReportingController::class, 'libraryHistory'])
+        ->middleware('can:view-library-borrowing-history')->name('librarian.history.index');
+    Route::prefix('librarian/reports')->name('librarian.reports.')->middleware('can:view-library-reports')->group(function () {
+        Route::get('borrowing', [LibraryReportingController::class, 'borrowingReport'])->name('borrowing');
+        Route::get('inventory', [LibraryReportingController::class, 'inventoryReport'])->name('inventory');
+    });
+
+    Route::prefix('admin/accounts')->name('admin.accounts.')->middleware('role:administrator')->group(function () {
+        Route::get('/', [AccountManagementController::class, 'index'])->name('index');
+        Route::get('{account}', [AccountManagementController::class, 'show'])->name('show');
+        Route::get('{account}/edit', [AccountManagementController::class, 'edit'])->name('edit');
+        Route::put('{account}', [AccountManagementController::class, 'update'])->name('update');
+        Route::patch('{account}/status', [AccountManagementController::class, 'updateStatus'])->name('status');
+    });
+
+    Route::prefix('librarian/borrowers')->name('librarian.borrowers.')->middleware('role:librarian')->group(function () {
+        Route::get('/', [AccountManagementController::class, 'index'])->name('index');
+        Route::get('{account}', [AccountManagementController::class, 'show'])->name('show');
+        Route::patch('{account}/status', [AccountManagementController::class, 'updateStatus'])->name('status');
+    });
+
+    Route::get('books', [CatalogController::class, 'index'])->name('books.index');
+    Route::get('books/{book}', [CatalogController::class, 'show'])->name('books.show');
+    Route::post('books/{book}/borrow-requests', [CirculationController::class, 'submit'])
+        ->middleware('can:request-physical-borrowing')->name('books.requests.store');
+
+    Route::prefix('borrower/requests')->name('borrower.requests.')->middleware('can:view-borrowing-requests')->group(function () {
+        Route::get('/', [CirculationController::class, 'borrowerRequests'])->name('index');
+        Route::patch('{borrowingRequest}/cancel', [CirculationController::class, 'cancel'])->name('cancel');
+    });
+
+    Route::prefix('librarian')->name('librarian.')->middleware('can:manage-borrowing')->group(function () {
+        Route::get('requests', [CirculationController::class, 'staffRequests'])->name('requests.index');
+        Route::post('requests/{borrowingRequest}/approve', [CirculationController::class, 'approve'])->name('requests.approve');
+        Route::post('requests/{borrowingRequest}/reject', [CirculationController::class, 'reject'])->name('requests.reject');
+        Route::post('requests/{borrowingRequest}/release', [CirculationController::class, 'release'])->name('requests.release');
+        Route::get('circulation', [CirculationController::class, 'circulation'])->name('circulation.index');
+        Route::post('transactions/{transaction}/return', [CirculationController::class, 'recordReturn'])->name('transactions.return');
+        Route::redirect('overdue', '/librarian/circulation?tab=return&timing=overdue')->name('overdue.index');
+    });
+
+    Route::prefix('librarian/books')->name('librarian.books.')->middleware('can:manage-books')->group(function () {
+        Route::get('/', [CatalogController::class, 'manage'])->name('index');
+        Route::get('create', [CatalogController::class, 'create'])->name('create');
+        Route::post('/', [CatalogController::class, 'store'])->name('store');
+        Route::get('{book}/edit', [CatalogController::class, 'edit'])->name('edit');
+        Route::put('{book}', [CatalogController::class, 'update'])->name('update');
+        Route::delete('{book}', [CatalogController::class, 'archive'])->name('archive');
+    });
+
+    Route::prefix('librarian')->name('librarian.')->middleware('can:manage-inventory')->scopeBindings()->group(function () {
+        Route::get('inventory', [CatalogController::class, 'inventory'])->name('inventory.index');
+        Route::get('books/{book}/copies', [CatalogController::class, 'copies'])->name('books.copies.index');
+        Route::post('books/{book}/copies', [CatalogController::class, 'storeCopy'])->name('books.copies.store');
+        Route::patch('books/{book}/copies/{physicalCopy}', [CatalogController::class, 'updateCopy'])->name('books.copies.update');
+    });
+
+    Route::prefix('admin/categories')->name('admin.categories.')->middleware('can:manage-categories')->group(function () {
+        Route::get('/', [CatalogController::class, 'categories'])->name('index');
+        Route::post('/', [CatalogController::class, 'storeCategory'])->name('store');
+        Route::put('{category}', [CatalogController::class, 'updateCategory'])->name('update');
+    });
     });
 });
 

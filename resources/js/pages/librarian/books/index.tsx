@@ -1,10 +1,11 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { BookOpen, Plus } from 'lucide-react';
 import { useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { ArchiveBookDialog } from '@/components/books/archive-book-dialog';
 import { BookTable } from '@/components/books/book-table';
 import Heading from '@/components/heading';
+import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,6 +15,8 @@ type LibrarianBooksIndexProps = {
     books?: PaginatedBooks;
     showArchived?: boolean;
     permissions?: BookPermissions;
+    // F24: The controller supplies authorized copy-management URLs by book ID.
+    copyManagementUrls?: Record<number, string>;
     error?: string | null;
 };
 
@@ -22,11 +25,13 @@ export default function LibrarianBooksIndex({
     books,
     showArchived = false,
     permissions = { canCreate: true, canEdit: true, canArchive: true },
+    copyManagementUrls,
     error = null,
 }: LibrarianBooksIndexProps) {
     const [bookToArchive, setBookToArchive] = useState<Book | null>(null);
     const [archiving, setArchiving] = useState(false);
     const [loading, setLoading] = useState(false);
+    const { capabilities } = usePage().props;
 
     const items = books?.data ?? [];
 
@@ -123,11 +128,18 @@ export default function LibrarianBooksIndex({
                         books={items}
                         getViewHref={(book) => `/books/${book.id}`}
                         getEditHref={(book) => `/librarian/books/${book.id}/edit`}
+                        getCopiesHref={
+                            capabilities?.canManageInventory && copyManagementUrls
+                                ? (book) => copyManagementUrls[book.id]
+                                : undefined
+                        }
                         onArchiveClick={(book) => setBookToArchive(book)}
                         canEdit={permissions.canEdit}
                         canArchive={permissions.canArchive}
                     />
                 )}
+
+                {books && !loading && <ResultsPagination page={books} label="Manage books pages" />}
 
                 <ArchiveBookDialog
                     book={bookToArchive}

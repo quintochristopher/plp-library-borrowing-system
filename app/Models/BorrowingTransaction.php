@@ -197,6 +197,36 @@ class BorrowingTransaction extends Model
             && $this->due_at->isPast();
     }
 
+    public function toWorkflowData(bool $includeBorrower = true): array
+    {
+        $data = [
+            'id' => $this->id,
+            'request_id' => $this->borrowing_request_id,
+            'book' => $this->book->only('id', 'title', 'author'),
+            'copy' => [
+                ...$this->copy->only('id', 'accession_number'),
+                'condition' => $this->copy->condition()->value,
+                'is_available' => $this->copy->isAvailable(),
+            ],
+            'borrow_date' => $this->released_at->toDateString(),
+            'due_date' => $this->due_at->toDateString(),
+            'transaction_status' => $this->isOverdue() ? 'overdue' : $this->status->value,
+            'overdue_days' => $this->daysOverdue(),
+            'book_return' => $this->returned_at === null ? null : [
+                'id' => $this->id,
+                'return_date' => $this->returned_at->toDateString(),
+                'book_condition' => $this->return_condition?->value,
+                'remarks' => $this->return_remarks,
+            ],
+        ];
+
+        if ($includeBorrower) {
+            $data['borrower'] = $this->borrower->only('id', 'name', 'student_id');
+        }
+
+        return $data;
+    }
+
     public function daysOverdue(): int
     {
         return $this->isOverdue()

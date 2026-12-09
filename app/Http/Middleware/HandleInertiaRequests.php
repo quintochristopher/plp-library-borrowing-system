@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -37,18 +38,53 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
 
+        // F24/F27: Keep inventory navigation hidden until its route and
+        // librarian Gate are wired. Route middleware must also enforce access.
+        $canManageInventory = Route::has('librarian.inventory.index')
+            && ($user?->can('manage-inventory') ?? false);
+
+        // F30–F32: Report and history destinations each need a registered
+        // route and their own access decision. Controllers scope all records.
+        $authorizedUrl = fn (string $name, string $ability): ?string =>
+            Route::has($name) && ($user?->can($ability) ?? false)
+                ? route($name, absolute: false)
+                : null;
+        $borrowerHistoryUrl = $authorizedUrl('borrower.history.index', 'view-own-borrowing-history');
+        $librarianHistoryUrl = $authorizedUrl('librarian.history.index', 'view-library-borrowing-history');
+        $borrowingReportUrl = $authorizedUrl('librarian.reports.borrowing', 'view-library-reports');
+        $inventoryReportUrl = $authorizedUrl('librarian.reports.inventory', 'view-library-reports');
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
                 'user' => $user,
             ],
+            'accountsUrl' => $user?->isActive() && $user->hasVerifiedEmail() && $user->isStaff()
+                ? route($user->isAdmin() ? 'admin.accounts.index' : 'librarian.borrowers.index', absolute: false)
+                : null,
+            'accountsLabel' => $user?->isAdmin() ? 'Accounts' : 'Borrowers',
             // Share only capability decisions; controllers and policies still enforce access.
             'capabilities' => [
-                'canViewCatalog' => true,
+                'canViewCatalog' => $user?->isActive() && $user->hasVerifiedEmail() && Route::has('books.index'),
                 'canManageBooks' => $user?->can('manage-books') ?? false,
                 'canManageCategories' => $user?->can('manage-categories') ?? false,
+                // PLBS Phase 3.4 (F17–F23): Borrowing navigation and action affordances.
+                'canRequestPhysicalBorrowing' => $user?->can('request-physical-borrowing') ?? false,
+                'canViewBorrowingRequests' => $user?->can('view-borrowing-requests') ?? false,
+                'canManageBorrowing' => $user?->can('manage-borrowing') ?? false,
+                'canManageInventory' => $canManageInventory,
+                'canViewOwnBorrowingHistory' => $borrowerHistoryUrl !== null,
+                'canViewLibraryBorrowingHistory' => $librarianHistoryUrl !== null,
+                'canViewLibraryReports' => $borrowingReportUrl !== null || $inventoryReportUrl !== null,
             ],
+            'inventoryUrl' => $canManageInventory
+                ? route('librarian.inventory.index', absolute: false)
+                : null,
+            'borrowerHistoryUrl' => $borrowerHistoryUrl,
+            'librarianHistoryUrl' => $librarianHistoryUrl,
+            'borrowingReportUrl' => $borrowingReportUrl,
+            'inventoryReportUrl' => $inventoryReportUrl,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }
