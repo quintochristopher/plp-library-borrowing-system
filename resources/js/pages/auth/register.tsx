@@ -1,4 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
+import { useRef } from 'react';
+import AlertError from '@/components/alert-error';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
@@ -13,7 +15,10 @@ type Props = {
     passwordRules: string;
 };
 
+// PLBS Phase 3.1 (F2): Student/Borrower registration via Fortify without client-side role selection.
 export default function Register({ passwordRules }: Props) {
+    const errorSummaryRef = useRef<HTMLDivElement>(null);
+
     return (
         <>
             <Head title="Register" />
@@ -21,100 +26,129 @@ export default function Register({ passwordRules }: Props) {
                 {...store.form()}
                 resetOnSuccess={['password', 'password_confirmation']}
                 disableWhileProcessing
+                onError={() => errorSummaryRef.current?.focus()}
                 className="flex flex-col gap-6"
             >
-                {({ processing, errors }) => (
-                    <>
-                        <div className="grid gap-6">
-                            <div className="grid gap-2">
-                                <Label htmlFor="name">Name</Label>
-                                <Input
-                                    id="name"
-                                    type="text"
-                                    required
-                                    autoFocus
-                                    tabIndex={1}
-                                    autoComplete="name"
-                                    name="name"
-                                    placeholder="Full name"
-                                />
-                                <InputError
-                                    message={errors.name}
-                                    className="mt-2"
-                                />
+                {({ processing, errors }) => {
+                    const errorMessages = Object.values(errors).filter(
+                        (msg): msg is string => Boolean(msg),
+                    );
+
+                    return (
+                        <>
+                            {errorMessages.length > 0 && (
+                                <div ref={errorSummaryRef} tabIndex={-1} className="outline-none">
+                                    <AlertError
+                                        title="Unable to create account. Please check the errors below."
+                                        errors={errorMessages}
+                                    />
+                                </div>
+                            )}
+
+                            <div className="grid gap-6">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="name">Name</Label>
+                                    <Input
+                                        id="name"
+                                        type="text"
+                                        required
+                                        autoFocus
+                                        autoComplete="name"
+                                        name="name"
+                                        placeholder="Full name"
+                                        className="h-11"
+                                        aria-invalid={Boolean(errors.name)}
+                                        aria-describedby={errors.name ? 'name-error' : undefined}
+                                    />
+                                    <InputError
+                                        id="name-error"
+                                        message={errors.name}
+                                        className="mt-1"
+                                    />
+                                </div>
+
+                                <div className="grid gap-2">
+                                    <Label htmlFor="email">Email address</Label>
+                                    <Input
+                                        id="email"
+                                        type="email"
+                                        required
+                                        autoComplete="email"
+                                        name="email"
+                                        placeholder="email@example.com"
+                                        className="h-11"
+                                        aria-invalid={Boolean(errors.email)}
+                                        aria-describedby={errors.email ? 'email-error' : undefined}
+                                    />
+                                    <InputError id="email-error" message={errors.email} />
+                                </div>
+
+                                <div className="grid gap-2">
+                                    <Label htmlFor="password">Password</Label>
+                                    <PasswordInput
+                                        id="password"
+                                        required
+                                        autoComplete="new-password"
+                                        name="password"
+                                        placeholder="Password"
+                                        passwordrules={passwordRules}
+                                        className="h-11"
+                                        aria-invalid={Boolean(errors.password)}
+                                        aria-describedby={errors.password ? 'password-error' : undefined}
+                                    />
+                                    <InputError id="password-error" message={errors.password} />
+                                </div>
+
+                                <div className="grid gap-2">
+                                    <Label htmlFor="password_confirmation">
+                                        Confirm password
+                                    </Label>
+                                    <PasswordInput
+                                        id="password_confirmation"
+                                        required
+                                        autoComplete="new-password"
+                                        name="password_confirmation"
+                                        placeholder="Confirm password"
+                                        passwordrules={passwordRules}
+                                        className="h-11"
+                                        aria-invalid={Boolean(errors.password_confirmation)}
+                                        aria-describedby={
+                                            errors.password_confirmation
+                                                ? 'password-confirmation-error'
+                                                : undefined
+                                        }
+                                    />
+                                    <InputError
+                                        id="password-confirmation-error"
+                                        message={errors.password_confirmation}
+                                    />
+                                </div>
+
+                                <Button
+                                    type="submit"
+                                    className="mt-2 h-11 w-full"
+                                    data-test="register-user-button"
+                                >
+                                    {processing && <Spinner />}
+                                    Create account
+                                </Button>
                             </div>
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    required
-                                    tabIndex={2}
-                                    autoComplete="email"
-                                    name="email"
-                                    placeholder="email@example.com"
-                                />
-                                <InputError message={errors.email} />
+                            <div className="text-center text-sm text-muted-foreground">
+                                Already have an account?{' '}
+                                <TextLink href={login()} className="inline-flex min-h-11 items-center">
+                                    Log in
+                                </TextLink>
                             </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="password">Password</Label>
-                                <PasswordInput
-                                    id="password"
-                                    required
-                                    tabIndex={3}
-                                    autoComplete="new-password"
-                                    name="password"
-                                    placeholder="Password"
-                                    passwordrules={passwordRules}
-                                />
-                                <InputError message={errors.password} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="password_confirmation">
-                                    Confirm password
-                                </Label>
-                                <PasswordInput
-                                    id="password_confirmation"
-                                    required
-                                    tabIndex={4}
-                                    autoComplete="new-password"
-                                    name="password_confirmation"
-                                    placeholder="Confirm password"
-                                    passwordrules={passwordRules}
-                                />
-                                <InputError
-                                    message={errors.password_confirmation}
-                                />
-                            </div>
-
-                            <Button
-                                type="submit"
-                                className="mt-2 w-full"
-                                tabIndex={5}
-                                data-test="register-user-button"
-                            >
-                                {processing && <Spinner />}
-                                Create account
-                            </Button>
-                        </div>
-
-                        <div className="text-center text-sm text-muted-foreground">
-                            Already have an account?{' '}
-                            <TextLink href={login()} tabIndex={6}>
-                                Log in
-                            </TextLink>
-                        </div>
-                    </>
-                )}
+                        </>
+                    );
+                }}
             </Form>
         </>
     );
 }
 
 Register.layout = {
-    title: 'Create an account',
-    description: 'Enter your details below to create your account',
+    title: 'Create a borrower account',
+    description: 'Enter your details below to register for PLBS access',
 };

@@ -1,4 +1,5 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
+import { login, register } from '@/routes';
 import {
     ArrowLeft,
     Bell,
@@ -603,64 +604,35 @@ export default function Wireframe() {
                             Search the catalog, request print books, and keep track of your borrowing.
                         </p>
                     </div>
+                    {/* PLBS Phase 3.1 (F1, F2): Direct users to the live Fortify /login and /register routes instead of demo-only auth state. */}
                     <Card>
-                        <div className="mb-5 flex gap-2 border-b border-slate-200 pb-3 dark:border-neutral-800">
-                            <button
-                                className={`min-h-11 rounded-lg px-4 font-semibold ${authMode === 'login' ? 'bg-green-100 text-green-950 dark:bg-green-950 dark:text-green-100' : ''}`}
-                                onClick={() => setAuthMode('login')}
-                            >
-                                Log in
-                            </button>
-                            <button
-                                className={`min-h-11 rounded-lg px-4 font-semibold ${authMode === 'register' ? 'bg-green-100 text-green-950 dark:bg-green-950 dark:text-green-100' : ''}`}
-                                onClick={() => setAuthMode('register')}
-                            >
-                                Register
-                            </button>
+                        <div className="space-y-4">
+                            <div>
+                                <p className="text-xs font-semibold uppercase tracking-wide text-[#126b2c]">
+                                    PLBS Account Access
+                                </p>
+                                <h2 className="mt-1 text-2xl font-bold">
+                                    Sign in or register
+                                </h2>
+                                <p className="mt-2 text-sm text-slate-600 dark:text-neutral-400">
+                                    Use your PLBS account to access the library portal, or create a new borrower account.
+                                </p>
+                            </div>
+                            <div className="grid gap-3 pt-2">
+                                <Link
+                                    href={login()}
+                                    className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#126b2c] px-4 text-sm font-semibold text-white transition hover:bg-[#0e5623] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#126b2c]"
+                                >
+                                    Log in to PLBS
+                                </Link>
+                                <Link
+                                    href={register()}
+                                    className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#126b2c] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
+                                >
+                                    Create borrower account
+                                </Link>
+                            </div>
                         </div>
-                        <form className="grid gap-4" onSubmit={handleBorrowerLogin}>
-                            {authMode === 'register' && (
-                                <Field label="Full name" name="name" autoComplete="name" required />
-                            )}
-                            <Field
-                                label="Student ID"
-                                name="student_id"
-                                autoComplete="username"
-                                placeholder="e.g. 2024-0186"
-                                required
-                            />
-                            {authMode === 'register' && (
-                                <Field
-                                    label="Email address"
-                                    name="email"
-                                    type="email"
-                                    autoComplete="email"
-                                    required
-                                />
-                            )}
-                            <Field
-                                label="Password"
-                                name="password"
-                                type="password"
-                                autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
-                                required
-                            />
-                            <Button type="submit" className="mt-2 w-full">
-                                {authMode === 'login' ? 'Log in' : 'Submit registration'}
-                            </Button>
-                        </form>
-                        <p className="mt-5 text-center text-sm text-slate-600 dark:text-neutral-400">
-                            Staff member?{' '}
-                            <button
-                                className="font-semibold text-[#126b2c] underline underline-offset-4"
-                                onClick={() => go('staff-login')}
-                            >
-                                Go to staff login
-                            </button>
-                        </p>
-                        <p className="mt-3 text-center text-xs text-slate-500">
-                            Demo wireframe: sign-in accepts any values.
-                        </p>
                     </Card>
                 </div>
             );
