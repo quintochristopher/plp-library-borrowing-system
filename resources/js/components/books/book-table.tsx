@@ -1,0 +1,205 @@
+import { Link } from '@inertiajs/react';
+import { Archive, Eye, Pencil } from 'lucide-react';
+import { BookAvailabilityBadge } from '@/components/books/book-availability-badge';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import type { Book } from '@/types/book';
+
+type BookTableProps = {
+    books: Book[];
+    getViewHref: (book: Book) => string;
+    getEditHref: (book: Book) => string;
+    onArchiveClick: (book: Book) => void;
+    canEdit?: boolean;
+    canArchive?: boolean;
+};
+
+// PLBS Phase 3.2 (F10): Librarian book table using the existing Table primitive on desktop
+// and stacked cards on narrow screens to prevent horizontal page scrolling.
+export function BookTable({
+    books,
+    getViewHref,
+    getEditHref,
+    onArchiveClick,
+    canEdit = true,
+    canArchive = true,
+}: BookTableProps) {
+    return (
+        <>
+            <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Title &amp; Author</TableHead>
+                            <TableHead>Category</TableHead>
+                            <TableHead>Year</TableHead>
+                            <TableHead>Availability</TableHead>
+                            <TableHead>Catalog state</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {books.map((book) => (
+                            <TableRow key={book.id}>
+                                <TableCell>
+                                    <div className="font-medium">{book.title}</div>
+                                    <div className="text-xs text-muted-foreground">
+                                        {book.author}
+                                    </div>
+                                </TableCell>
+                                <TableCell>
+                                    {book.category?.name ?? 'Uncategorized'}
+                                </TableCell>
+                                <TableCell>
+                                    {book.publication_year ?? '—'}
+                                </TableCell>
+                                <TableCell>
+                                    <BookAvailabilityBadge
+                                        status={book.availability_status}
+                                        availableCopies={book.available_copies}
+                                        totalCopies={book.total_copies}
+                                    />
+                                </TableCell>
+                                <TableCell>
+                                    <Badge
+                                        variant={
+                                            book.is_archived
+                                                ? 'outline'
+                                                : 'secondary'
+                                        }
+                                    >
+                                        {book.is_archived ? 'Archived' : 'Active'}
+                                    </Badge>
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    <div className="inline-flex items-center justify-end gap-1">
+                                        <Button
+                                            asChild
+                                            variant="ghost"
+                                            size="sm"
+                                            className="min-h-11"
+                                        >
+                                            <Link href={getViewHref(book)}>
+                                                <Eye className="size-4" aria-hidden="true" />
+                                                View
+                                            </Link>
+                                        </Button>
+                                        {canEdit && (
+                                            <Button
+                                                asChild
+                                                variant="ghost"
+                                                size="sm"
+                                                className="min-h-11"
+                                            >
+                                                <Link href={getEditHref(book)}>
+                                                    <Pencil className="size-4" aria-hidden="true" />
+                                                    Edit
+                                                </Link>
+                                            </Button>
+                                        )}
+                                        {canArchive && !book.is_archived && (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                className="min-h-11 text-destructive hover:text-destructive"
+                                                onClick={() => onArchiveClick(book)}
+                                            >
+                                                <Archive className="size-4" aria-hidden="true" />
+                                                Archive
+                                            </Button>
+                                        )}
+                                    </div>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </div>
+
+            <div className="grid gap-3 md:hidden">
+                {books.map((book) => (
+                    <Card key={book.id} className="py-4">
+                        <CardContent className="space-y-3 px-4">
+                            <div className="flex items-start justify-between gap-2">
+                                <div>
+                                    <h2 className="font-semibold">{book.title}</h2>
+                                    <p className="text-sm text-muted-foreground">
+                                        {book.author}
+                                    </p>
+                                </div>
+                                <Badge
+                                    variant={
+                                        book.is_archived ? 'outline' : 'secondary'
+                                    }
+                                >
+                                    {book.is_archived ? 'Archived' : 'Active'}
+                                </Badge>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                <span>{book.category?.name ?? 'Uncategorized'}</span>
+                                <span>•</span>
+                                <span>{book.publication_year ?? 'Year N/A'}</span>
+                            </div>
+
+                            <BookAvailabilityBadge
+                                status={book.availability_status}
+                                availableCopies={book.available_copies}
+                                totalCopies={book.total_copies}
+                            />
+
+                            <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-11 flex-1"
+                                >
+                                    <Link href={getViewHref(book)}>
+                                        <Eye className="size-4" aria-hidden="true" />
+                                        View
+                                    </Link>
+                                </Button>
+                                {canEdit && (
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-11 flex-1"
+                                    >
+                                        <Link href={getEditHref(book)}>
+                                            <Pencil className="size-4" aria-hidden="true" />
+                                            Edit
+                                        </Link>
+                                    </Button>
+                                )}
+                                {canArchive && !book.is_archived && (
+                                    <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="sm"
+                                        className="h-11 flex-1"
+                                        onClick={() => onArchiveClick(book)}
+                                    >
+                                        <Archive className="size-4" aria-hidden="true" />
+                                        Archive
+                                    </Button>
+                                )}
+                            </div>
+                        </CardContent>
+                    </Card>
+                ))}
+            </div>
+        </>
+    );
+}

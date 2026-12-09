@@ -1,0 +1,144 @@
+import { Head, Link, router } from '@inertiajs/react';
+import { BookOpen, Plus } from 'lucide-react';
+import { useState } from 'react';
+import AlertError from '@/components/alert-error';
+import { ArchiveBookDialog } from '@/components/books/archive-book-dialog';
+import { BookTable } from '@/components/books/book-table';
+import Heading from '@/components/heading';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { Book, BookPermissions, PaginatedBooks } from '@/types/book';
+
+type LibrarianBooksIndexProps = {
+    books?: PaginatedBooks;
+    showArchived?: boolean;
+    permissions?: BookPermissions;
+    error?: string | null;
+};
+
+// PLBS Phase 3.2 (F10): Librarian book management list with add, view, edit, and archive actions.
+export default function LibrarianBooksIndex({
+    books,
+    showArchived = false,
+    permissions = { canCreate: true, canEdit: true, canArchive: true },
+    error = null,
+}: LibrarianBooksIndexProps) {
+    const [bookToArchive, setBookToArchive] = useState<Book | null>(null);
+    const [archiving, setArchiving] = useState(false);
+    const [loading, setLoading] = useState(false);
+
+    const items = books?.data ?? [];
+
+    const toggleArchivedView = (nextArchived: boolean) => {
+        router.get(
+            '/librarian/books',
+            nextArchived ? { archived: '1' } : {},
+            {
+                preserveState: true,
+                replace: true,
+                onStart: () => setLoading(true),
+                onFinish: () => setLoading(false),
+            },
+        );
+    };
+
+    const handleConfirmArchive = () => {
+        if (!bookToArchive) return;
+
+        router.delete(`/librarian/books/${bookToArchive.id}`, {
+            onStart: () => setArchiving(true),
+            onFinish: () => {
+                setArchiving(false);
+                setBookToArchive(null);
+            },
+        });
+    };
+
+    return (
+        <>
+            <Head title="Manage Books" />
+
+            <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <Heading
+                        title="Manage Books"
+                        description="Add, view, update, and archive library catalog titles."
+                    />
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            variant={showArchived ? 'secondary' : 'outline'}
+                            className="h-11"
+                            onClick={() => toggleArchivedView(!showArchived)}
+                            disabled={loading}
+                        >
+                            {showArchived ? 'Showing archived' : 'Show archived'}
+                        </Button>
+                        {permissions.canCreate && (
+                            <Button asChild className="h-11">
+                                <Link href="/librarian/books/create">
+                                    <Plus className="size-4" aria-hidden="true" />
+                                    Add book
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
+                </div>
+
+                {error && <AlertError title="Unable to load books" errors={[error]} />}
+
+                {loading ? (
+                    <Card className="p-4">
+                        <div className="space-y-3">
+                            {Array.from({ length: 5 }).map((_, index) => (
+                                <Skeleton key={index} className="h-12 w-full" />
+                            ))}
+                        </div>
+                    </Card>
+                ) : items.length === 0 ? (
+                    <Card>
+                        <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+                            <BookOpen
+                                className="size-10 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <div className="space-y-1">
+                                <h2 className="text-lg font-semibold">
+                                    {showArchived
+                                        ? 'No archived books'
+                                        : 'No books found'}
+                                </h2>
+                                <p className="text-sm text-muted-foreground">
+                                    {showArchived
+                                        ? 'Archived titles will appear here when removed from the active catalog.'
+                                        : 'Add your first book to populate the library catalog.'}
+                                </p>
+                            </div>
+                        </CardContent>
+                    </Card>
+                ) : (
+                    <BookTable
+                        books={items}
+                        getViewHref={(book) => `/books/${book.id}`}
+                        getEditHref={(book) => `/librarian/books/${book.id}/edit`}
+                        onArchiveClick={(book) => setBookToArchive(book)}
+                        canEdit={permissions.canEdit}
+                        canArchive={permissions.canArchive}
+                    />
+                )}
+
+                <ArchiveBookDialog
+                    book={bookToArchive}
+                    open={Boolean(bookToArchive)}
+                    processing={archiving}
+                    onOpenChange={(open) => {
+                        if (!open) setBookToArchive(null);
+                    }}
+                    onConfirm={handleConfirmArchive}
+                />
+            </div>
+        </>
+    );
+}
