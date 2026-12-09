@@ -1,388 +1,1494 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { dashboard, login } from '@/routes';
-import { register } from '@/routes';
+import { Head } from '@inertiajs/react';
+import {
+    ArrowLeft,
+    Bell,
+    BookMarked,
+    BookOpen,
+    CalendarDays,
+    Check,
+    ChevronRight,
+    FileText,
+    Home,
+    Moon,
+    Search,
+    Sun,
+    Users,
+    X,
+} from 'lucide-react';
+import { useState, type ButtonHTMLAttributes, type FormEvent } from 'react';
 
-export default function Welcome() {
-    const { auth } = usePage().props;
+type Screen =
+    | 'login'
+    | 'dashboard'
+    | 'catalog'
+    | 'book'
+    | 'borrowings'
+    | 'reader'
+    | 'staff-login'
+    | 'staffDashboard'
+    | 'requests'
+    | 'circulation'
+    | 'overdue'
+    | 'books'
+    | 'borrowers'
+    | 'reports'
+    | 'profile';
+
+type Book = {
+    id: string;
+    title: string;
+    author: string;
+    category: string;
+    year: number;
+    type: 'Physical' | 'Digital';
+    available: number;
+    total: number;
+    description: string;
+    archived?: boolean;
+};
+
+type RequestStatus =
+    | 'Pending'
+    | 'Approved'
+    | 'Rejected'
+    | 'Borrowed'
+    | 'Returned'
+    | 'Cancelled'
+    | 'Expired';
+
+type BorrowRequest = {
+    id: string;
+    borrower: string;
+    studentId: string;
+    bookId: string;
+    requestedAt: string;
+    status: RequestStatus;
+    copy?: string;
+    pickupBy?: string;
+    reason?: string;
+};
+
+type Loan = {
+    id: string;
+    borrower: string;
+    studentId: string;
+    bookId: string;
+    borrowedAt: string;
+    dueAt: string;
+    returnedAt?: string;
+    condition?: 'Good' | 'Damaged' | 'Lost';
+};
+
+type Member = {
+    id: string;
+    name: string;
+    email: string;
+    status: 'Pending Activation' | 'Active' | 'Deactivated';
+};
+
+type ModalState = {
+    type: 'request' | 'cancel' | 'approve' | 'reject' | 'release' | 'return' | 'activate' | 'archive';
+    id: string;
+    verified?: boolean;
+    condition?: 'Good' | 'Damaged' | 'Lost';
+};
+
+const todayISO = () => new Date().toISOString().slice(0, 10);
+
+function dateIn(days: number) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    return date.toISOString().slice(0, 10);
+}
+
+function formatDate(value?: string) {
+    if (!value) return '—';
+    return new Date(`${value}T12:00:00`).toLocaleDateString('en-PH', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+    });
+}
+
+function Button({
+    tone = 'primary',
+    className = '',
+    ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+    tone?: 'primary' | 'secondary' | 'danger' | 'ghost';
+}) {
+    const tones = {
+        primary: 'bg-[#126b2c] text-white hover:bg-[#0d5923]',
+        secondary:
+            'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800',
+        danger: 'bg-red-700 text-white hover:bg-red-800',
+        ghost: 'text-slate-700 hover:bg-slate-100 dark:text-neutral-200 dark:hover:bg-neutral-800',
+    };
+
+    return (
+        <button
+            {...props}
+            className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#126b2c] disabled:cursor-not-allowed disabled:opacity-50 ${tones[tone]} ${className}`}
+        />
+    );
+}
+
+function Card({
+    children,
+    className = '',
+}: {
+    children: React.ReactNode;
+    className?: string;
+}) {
+    return (
+        <section
+            className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 ${className}`}
+        >
+            {children}
+        </section>
+    );
+}
+
+function StatusTag({ status }: { status: string }) {
+    const style =
+        status === 'Approved' || status === 'Active' || status === 'Returned'
+            ? 'bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200'
+            : status === 'Pending' || status === 'Pending Activation' || status === 'On Hold'
+                ? 'bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-200'
+                : status === 'Overdue' || status === 'Rejected' || status === 'Lost'
+                    ? 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200'
+                    : 'bg-slate-100 text-slate-800 dark:bg-neutral-800 dark:text-neutral-200';
+
+    return (
+        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${style}`}>
+            {status}
+        </span>
+    );
+}
+
+function Field({
+    label,
+    ...props
+}: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+    return (
+        <label className="grid gap-1.5 text-sm font-medium">
+            <span>{label}</span>
+            <input
+                {...props}
+                className={`min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none focus:border-[#126b2c] focus:ring-2 focus:ring-green-100 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus:ring-green-950 ${props.className ?? ''}`}
+            />
+        </label>
+    );
+}
+
+export default function Wireframe() {
+    const [screen, setScreen] = useState<Screen>('login');
+    const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+    const [borrowTab, setBorrowTab] = useState<'Requests' | 'Borrowed' | 'History'>('Requests');
+    const [circulationTab, setCirculationTab] = useState<'Release' | 'Return'>('Release');
+    const [bookTab, setBookTab] = useState<'Details' | 'Physical Copies' | 'Digital File'>('Details');
+    const [editingBook, setEditingBook] = useState(false);
+    const [selectedBookId, setSelectedBookId] = useState('1');
+    const [catalogQuery, setCatalogQuery] = useState('');
+    const [catalogType, setCatalogType] = useState('All');
+    const [queueFilter, setQueueFilter] = useState('Pending');
+    const [queueSearch, setQueueSearch] = useState('');
+    const [borrowerName, setBorrowerName] = useState('Juan Dela Cruz');
+    const [notice, setNotice] = useState('');
+    const [notificationOpen, setNotificationOpen] = useState(false);
+    const [modal, setModal] = useState<ModalState | null>(null);
+    const [rejectReason, setRejectReason] = useState('');
+    const [uploadedFile, setUploadedFile] = useState('');
+    const [history, setHistory] = useState([
+        { title: 'Introduction to Psychology', returnedAt: dateIn(-20), condition: 'Good' },
+    ]);
+
+    const [books, setBooks] = useState<Book[]>([
+        {
+            id: '1',
+            title: 'Clean Code',
+            author: 'Robert C. Martin',
+            category: 'Computer Science',
+            year: 2008,
+            type: 'Physical',
+            available: 2,
+            total: 3,
+            description: 'A practical guide to writing code that is clear, consistent, and easier to maintain.',
+        },
+        {
+            id: '2',
+            title: 'Data Structures and Algorithms',
+            author: 'Thomas H. Cormen',
+            category: 'Computer Science',
+            year: 2009,
+            type: 'Physical',
+            available: 1,
+            total: 3,
+            description: 'An introduction to the core ideas behind data structures and algorithms.',
+        },
+        {
+            id: '3',
+            title: 'Philippine History',
+            author: 'Teodoro A. Agoncillo',
+            category: 'History',
+            year: 1990,
+            type: 'Physical',
+            available: 2,
+            total: 3,
+            description: 'A survey of Philippine history and the people, events, and movements that shaped it.',
+        },
+        {
+            id: '4',
+            title: 'Introduction to Psychology',
+            author: 'James W. Kalat',
+            category: 'Social Sciences',
+            year: 2016,
+            type: 'Digital',
+            available: 0,
+            total: 0,
+            description: 'A digital reference book. Active accounts can read it online without a loan period.',
+        },
+    ]);
+
+    const [requests, setRequests] = useState<BorrowRequest[]>([
+        {
+            id: 'R-1042',
+            borrower: 'Juan Dela Cruz',
+            studentId: '2024-0186',
+            bookId: '3',
+            requestedAt: dateIn(-1),
+            status: 'Approved',
+            copy: 'PLP-0042',
+            pickupBy: dateIn(2),
+        },
+        {
+            id: 'R-1043',
+            borrower: 'Mia Santos',
+            studentId: '2023-0442',
+            bookId: '1',
+            requestedAt: dateIn(-1),
+            status: 'Pending',
+        },
+        {
+            id: 'R-1044',
+            borrower: 'Paolo Reyes',
+            studentId: '2024-0310',
+            bookId: '2',
+            requestedAt: todayISO(),
+            status: 'Pending',
+        },
+    ]);
+
+    const [loans, setLoans] = useState<Loan[]>([
+        {
+            id: 'L-0061',
+            borrower: 'Juan Dela Cruz',
+            studentId: '2024-0186',
+            bookId: '2',
+            borrowedAt: dateIn(-3),
+            dueAt: dateIn(4),
+        },
+        {
+            id: 'L-0062',
+            borrower: 'Mina Garcia',
+            studentId: '2022-0201',
+            bookId: '1',
+            borrowedAt: dateIn(-10),
+            dueAt: dateIn(-2),
+        },
+    ]);
+
+    const [members, setMembers] = useState<Member[]>([
+        {
+            id: '2025-0117',
+            name: 'Ana Cruz',
+            email: 'ana.cruz@example.edu',
+            status: 'Pending Activation',
+        },
+        {
+            id: '2025-0121',
+            name: 'Mark Lim',
+            email: 'mark.lim@example.edu',
+            status: 'Pending Activation',
+        },
+        {
+            id: '2024-0186',
+            name: 'Juan Dela Cruz',
+            email: 'juan.delacruz@example.edu',
+            status: 'Active',
+        },
+    ]);
+
+    const selectedBook = books.find((book) => book.id === selectedBookId) ?? books[0];
+    const staffScreens: Screen[] = [
+        'staffDashboard',
+        'requests',
+        'circulation',
+        'overdue',
+        'books',
+        'borrowers',
+        'reports',
+    ];
+    const isStaff = staffScreens.includes(screen);
+    const loggedIn = screen !== 'login' && screen !== 'staff-login';
+    const myLoans = loans.filter((loan) => loan.borrower === borrowerName && !loan.returnedAt);
+    const myRequests = requests.filter(
+        (request) =>
+            request.borrower === borrowerName &&
+            ['Pending', 'Approved'].includes(request.status),
+    );
+    const activeCount = myLoans.length + myRequests.length;
+    const pendingCount = requests.filter((request) => request.status === 'Pending').length;
+    const approvedCount = requests.filter((request) => request.status === 'Approved').length;
+    const overdueLoans = loans.filter(
+        (loan) => !loan.returnedAt && loan.dueAt < todayISO(),
+    );
+
+    const go = (next: Screen) => {
+        setScreen(next);
+        setNotice('');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const updateBook = (id: string, field: keyof Book, value: string | number) => {
+        setBooks((current) =>
+            current.map((book) => (book.id === id ? { ...book, [field]: value } : book)),
+        );
+    };
+
+    const confirmModal = () => {
+        if (!modal) return;
+
+        if (modal.type === 'request') {
+            if (activeCount >= 3) {
+                setNotice('You already have 3 active loans or requests.');
+            } else {
+                setRequests((current) => [
+                    ...current,
+                    {
+                        id: `R-${Date.now().toString().slice(-4)}`,
+                        borrower: borrowerName,
+                        studentId: '2024-0186',
+                        bookId: modal.id,
+                        requestedAt: todayISO(),
+                        status: 'Pending',
+                    },
+                ]);
+                setBorrowTab('Requests');
+                setScreen('borrowings');
+                setNotice('Request sent. You can follow its status in My Borrowings.');
+            }
+        }
+
+        if (modal.type === 'cancel') {
+            setRequests((current) =>
+                current.map((request) =>
+                    request.id === modal.id ? { ...request, status: 'Cancelled' } : request,
+                ),
+            );
+            setNotice('Request cancelled.');
+        }
+
+        if (modal.type === 'approve') {
+            const request = requests.find((item) => item.id === modal.id);
+            const book = books.find((item) => item.id === request?.bookId);
+            if (!request || !book || book.available < 1) {
+                setNotice('No copy is available to hold for this request.');
+            } else {
+                updateBook(book.id, 'available', book.available - 1);
+                setRequests((current) =>
+                    current.map((item) =>
+                        item.id === modal.id
+                            ? {
+                                ...item,
+                                status: 'Approved',
+                                copy: `PLP-${String(50 + current.length).padStart(4, '0')}`,
+                                pickupBy: dateIn(3),
+                            }
+                            : item,
+                    ),
+                );
+                setNotice('Request approved. A copy is on hold for 3 days.');
+            }
+        }
+
+        if (modal.type === 'reject') {
+            setRequests((current) =>
+                current.map((request) =>
+                    request.id === modal.id
+                        ? { ...request, status: 'Rejected', reason: rejectReason || 'Not specified' }
+                        : request,
+                ),
+            );
+            setRejectReason('');
+            setNotice('Request rejected. The reason is saved for the borrower.');
+        }
+
+        if (modal.type === 'release') {
+            const request = requests.find((item) => item.id === modal.id);
+            if (!request || !modal.verified) {
+                setNotice('Confirm that you checked the student ID before release.');
+            } else {
+                setRequests((current) =>
+                    current.map((item) =>
+                        item.id === modal.id ? { ...item, status: 'Borrowed' } : item,
+                    ),
+                );
+                setLoans((current) => [
+                    ...current,
+                    {
+                        id: `L-${Date.now().toString().slice(-4)}`,
+                        borrower: request.borrower,
+                        studentId: request.studentId,
+                        bookId: request.bookId,
+                        borrowedAt: todayISO(),
+                        dueAt: dateIn(7),
+                    },
+                ]);
+                setNotice('Book released. The due date is 7 days from today.');
+            }
+        }
+
+        if (modal.type === 'return') {
+            const loan = loans.find((item) => item.id === modal.id);
+            if (loan) {
+                setLoans((current) =>
+                    current.map((item) =>
+                        item.id === modal.id
+                            ? {
+                                ...item,
+                                returnedAt: todayISO(),
+                                condition: modal.condition ?? 'Good',
+                            }
+                            : item,
+                    ),
+                );
+                setRequests((current) =>
+                    current.map((request) =>
+                        request.borrower === loan.borrower &&
+                            request.bookId === loan.bookId &&
+                            request.status === 'Borrowed'
+                            ? { ...request, status: 'Returned' }
+                            : request,
+                    ),
+                );
+                if (modal.condition === 'Good' || !modal.condition) {
+                    const book = books.find((item) => item.id === loan.bookId);
+                    if (book?.type === 'Physical') {
+                        updateBook(book.id, 'available', book.available + 1);
+                    }
+                }
+                setHistory((current) => [
+                    {
+                        title: books.find((book) => book.id === loan.bookId)?.title ?? 'Book',
+                        returnedAt: todayISO(),
+                        condition: modal.condition ?? 'Good',
+                    },
+                    ...current,
+                ]);
+                setNotice(`Return recorded: ${modal.condition ?? 'Good'}.`);
+            }
+        }
+
+        if (modal.type === 'activate') {
+            setMembers((current) =>
+                current.map((member) =>
+                    member.id === modal.id ? { ...member, status: 'Active' } : member,
+                ),
+            );
+            setNotice('Borrower account activated.');
+        }
+
+        if (modal.type === 'archive') {
+            setBooks((current) =>
+                current.map((book) =>
+                    book.id === modal.id ? { ...book, archived: true } : book,
+                ),
+            );
+            setNotice('Book archived.');
+            setEditingBook(false);
+        }
+
+        setModal(null);
+    };
+
+    const handleBorrowerLogin = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (authMode === 'register') {
+            setNotice('Account submitted. A librarian will activate it after checking your student ID.');
+            setAuthMode('login');
+            return;
+        }
+        go('dashboard');
+    };
+
+    const filteredBooks = books.filter((book) => {
+        const matchesQuery = `${book.title} ${book.author} ${book.category}`
+            .toLowerCase()
+            .includes(catalogQuery.toLowerCase());
+        const matchesType = catalogType === 'All' || book.type === catalogType;
+        return matchesQuery && matchesType && !book.archived;
+    });
+
+    const pageTitle = (title: string, description?: string, action?: React.ReactNode) => (
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+                {description && (
+                    <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">
+                        {description}
+                    </p>
+                )}
+            </div>
+            {action}
+        </div>
+    );
+
+    const bookCard = (book: Book) => (
+        <Card key={book.id} className="flex flex-col">
+            <div className="mb-4 flex items-start justify-between gap-3">
+                <div className="flex h-16 w-14 items-center justify-center rounded-lg bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200">
+                    {book.type === 'Digital' ? <FileText /> : <BookOpen />}
+                </div>
+                <StatusTag status={book.type} />
+            </div>
+            <h2 className="font-semibold">{book.title}</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">
+                {book.author} · {book.year}
+            </p>
+            <p className="mt-3 text-sm text-slate-600 dark:text-neutral-400">{book.category}</p>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-sm">
+                    {book.type === 'Digital'
+                        ? 'Read online'
+                        : `${book.available} of ${book.total} available`}
+                </span>
+                <Button
+                    tone="secondary"
+                    onClick={() => {
+                        setSelectedBookId(book.id);
+                        go('book');
+                    }}
+                >
+                    View details <ChevronRight size={16} />
+                </Button>
+            </div>
+        </Card>
+    );
+
+    const staffNav: { label: string; screen: Screen; icon: React.ReactNode; count?: number }[] = [
+        { label: 'Dashboard', screen: 'staffDashboard', icon: <Home size={18} /> },
+        { label: 'Requests', screen: 'requests', icon: <BookMarked size={18} />, count: pendingCount },
+        { label: 'Circulation', screen: 'circulation', icon: <BookOpen size={18} /> },
+        { label: 'Overdue', screen: 'overdue', icon: <CalendarDays size={18} />, count: overdueLoans.length },
+        { label: 'Books', screen: 'books', icon: <FileText size={18} /> },
+        { label: 'Borrowers', screen: 'borrowers', icon: <Users size={18} /> },
+        { label: 'Reports', screen: 'reports', icon: <Search size={18} /> },
+    ];
+
+    let content: React.ReactNode = null;
+
+    switch (screen) {
+        case 'login':
+            content = (
+                <div className="mx-auto grid min-h-[70vh] max-w-5xl items-center gap-10 lg:grid-cols-2">
+                    <div>
+                        <p className="mb-3 text-sm font-semibold uppercase tracking-wide text-[#126b2c]">
+                            Pamantasan ng Lungsod ng Pasig
+                        </p>
+                        <h1 className="text-4xl font-bold leading-tight sm:text-5xl">
+                            Your library, ready when you are.
+                        </h1>
+                        <p className="mt-4 max-w-lg text-slate-600 dark:text-neutral-400">
+                            Search the catalog, request print books, and keep track of your borrowing.
+                        </p>
+                    </div>
+                    <Card>
+                        <div className="mb-5 flex gap-2 border-b border-slate-200 pb-3 dark:border-neutral-800">
+                            <button
+                                className={`min-h-11 rounded-lg px-4 font-semibold ${authMode === 'login' ? 'bg-green-100 text-green-950 dark:bg-green-950 dark:text-green-100' : ''}`}
+                                onClick={() => setAuthMode('login')}
+                            >
+                                Log in
+                            </button>
+                            <button
+                                className={`min-h-11 rounded-lg px-4 font-semibold ${authMode === 'register' ? 'bg-green-100 text-green-950 dark:bg-green-950 dark:text-green-100' : ''}`}
+                                onClick={() => setAuthMode('register')}
+                            >
+                                Register
+                            </button>
+                        </div>
+                        <form className="grid gap-4" onSubmit={handleBorrowerLogin}>
+                            {authMode === 'register' && (
+                                <Field label="Full name" name="name" autoComplete="name" required />
+                            )}
+                            <Field
+                                label="Student ID"
+                                name="student_id"
+                                autoComplete="username"
+                                placeholder="e.g. 2024-0186"
+                                required
+                            />
+                            {authMode === 'register' && (
+                                <Field
+                                    label="Email address"
+                                    name="email"
+                                    type="email"
+                                    autoComplete="email"
+                                    required
+                                />
+                            )}
+                            <Field
+                                label="Password"
+                                name="password"
+                                type="password"
+                                autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                                required
+                            />
+                            <Button type="submit" className="mt-2 w-full">
+                                {authMode === 'login' ? 'Log in' : 'Submit registration'}
+                            </Button>
+                        </form>
+                        <p className="mt-5 text-center text-sm text-slate-600 dark:text-neutral-400">
+                            Staff member?{' '}
+                            <button
+                                className="font-semibold text-[#126b2c] underline underline-offset-4"
+                                onClick={() => go('staff-login')}
+                            >
+                                Go to staff login
+                            </button>
+                        </p>
+                        <p className="mt-3 text-center text-xs text-slate-500">
+                            Demo wireframe: sign-in accepts any values.
+                        </p>
+                    </Card>
+                </div>
+            );
+            break;
+
+        case 'staff-login':
+            content = (
+                <div className="mx-auto grid min-h-[65vh] max-w-md content-center">
+                    <Card>
+                        <p className="mb-2 text-sm font-semibold text-[#126b2c]">PLBS staff portal</p>
+                        <h1 className="text-2xl font-bold">Staff login</h1>
+                        <p className="mt-2 text-sm text-slate-600 dark:text-neutral-400">
+                            Sign in to manage requests, circulation, inventory, and borrower accounts.
+                        </p>
+                        <form
+                            className="mt-6 grid gap-4"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                go('staffDashboard');
+                            }}
+                        >
+                            <Field label="Staff email" type="email" required />
+                            <Field label="Password" type="password" required />
+                            <Button type="submit">Continue to staff dashboard</Button>
+                        </form>
+                        <p className="mt-4 text-center text-xs text-slate-500">
+                            Demo wireframe: sign-in accepts any values.
+                        </p>
+                    </Card>
+                </div>
+            );
+            break;
+
+        case 'dashboard':
+            content = (
+                <>
+                    {pageTitle(`Welcome, ${borrowerName.split(' ')[0]}!`, 'Here is what needs your attention today.')}
+                    <div className="grid gap-4 sm:grid-cols-3">
+                        {[
+                            { label: 'Currently borrowed', value: myLoans.length, screen: 'borrowings' as Screen },
+                            { label: 'Pending requests', value: requests.filter((r) => r.borrower === borrowerName && r.status === 'Pending').length, screen: 'borrowings' as Screen },
+                            { label: 'Ready for pickup', value: requests.filter((r) => r.borrower === borrowerName && r.status === 'Approved').length, screen: 'borrowings' as Screen },
+                        ].map((item) => (
+                            <button
+                                key={item.label}
+                                className="rounded-2xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#126b2c]"
+                                onClick={() => go(item.screen)}
+                            >
+                                <Card className="h-full hover:border-green-400">
+                                    <p className="text-sm text-slate-600 dark:text-neutral-400">{item.label}</p>
+                                    <p className="mt-2 text-3xl font-bold">{item.value}</p>
+                                    <span className="mt-3 inline-flex items-center text-sm font-semibold text-[#126b2c]">
+                                        View details <ChevronRight size={16} />
+                                    </span>
+                                </Card>
+                            </button>
+                        ))}
+                    </div>
+                    <div className="mt-5 grid gap-4 lg:grid-cols-2">
+                        <Card>
+                            <h2 className="font-semibold">Due date coming up</h2>
+                            {myLoans.length ? (
+                                <div className="mt-4 flex items-start gap-3 rounded-xl bg-amber-50 p-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+                                    <CalendarDays size={20} />
+                                    <p className="text-sm">
+                                        <strong>{books.find((book) => book.id === myLoans[0].bookId)?.title}</strong>
+                                        <br />
+                                        Due {formatDate(myLoans[0].dueAt)}
+                                    </p>
+                                </div>
+                            ) : (
+                                <p className="mt-3 text-sm text-slate-600">No active loans. Browse the catalog to find a book.</p>
+                            )}
+                        </Card>
+                        <Card>
+                            <h2 className="font-semibold">Ready for pickup</h2>
+                            {requests.filter((request) => request.borrower === borrowerName && request.status === 'Approved').map((request) => (
+                                <div key={request.id} className="mt-4 rounded-xl bg-green-50 p-4 dark:bg-green-950">
+                                    <p className="font-semibold">{books.find((book) => book.id === request.bookId)?.title}</p>
+                                    <p className="mt-1 text-sm">Claim by {formatDate(request.pickupBy)} · Copy {request.copy}</p>
+                                </div>
+                            ))}
+                            {!requests.some((request) => request.borrower === borrowerName && request.status === 'Approved') && (
+                                <p className="mt-3 text-sm text-slate-600 dark:text-neutral-400">No books are waiting for pickup.</p>
+                            )}
+                        </Card>
+                    </div>
+                    <Card className="mt-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 className="font-semibold">Find your next read</h2>
+                                <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">Search physical and digital titles in the library.</p>
+                            </div>
+                            <Button onClick={() => go('catalog')}>Browse catalog</Button>
+                        </div>
+                    </Card>
+                </>
+            );
+            break;
+
+        case 'catalog':
+            content = (
+                <>
+                    {pageTitle('Browse catalog', 'Search the library collection.')}
+                    <Card className="mb-5">
+                        <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
+                            <label className="relative">
+                                <span className="sr-only">Search title, author, or category</span>
+                                <Search className="absolute top-3 left-3 text-slate-500" size={18} />
+                                <input
+                                    className="min-h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-10 dark:border-neutral-700 dark:bg-neutral-950"
+                                    placeholder="Search title, author, or category"
+                                    value={catalogQuery}
+                                    onChange={(event) => setCatalogQuery(event.target.value)}
+                                />
+                            </label>
+                            <label className="grid gap-1 text-sm font-medium">
+                                <span>Format</span>
+                                <select
+                                    className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 dark:border-neutral-700 dark:bg-neutral-950"
+                                    value={catalogType}
+                                    onChange={(event) => setCatalogType(event.target.value)}
+                                >
+                                    <option>All</option>
+                                    <option>Physical</option>
+                                    <option>Digital</option>
+                                </select>
+                            </label>
+                        </div>
+                    </Card>
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        {filteredBooks.map(bookCard)}
+                        {!filteredBooks.length && (
+                            <Card className="md:col-span-2 xl:col-span-3">
+                                <h2 className="font-semibold">No books match those filters.</h2>
+                                <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">Try a different search or select another format.</p>
+                            </Card>
+                        )}
+                    </div>
+                </>
+            );
+            break;
+
+        case 'book':
+            content = (
+                <>
+                    <Button tone="ghost" className="mb-4 px-2" onClick={() => go('catalog')}>
+                        <ArrowLeft size={18} /> Back to catalog
+                    </Button>
+                    <Card>
+                        <div className="grid gap-7 md:grid-cols-[220px_1fr]">
+                            <div className="flex min-h-64 items-center justify-center rounded-2xl bg-green-50 text-[#126b2c] dark:bg-green-950 dark:text-green-100">
+                                {selectedBook.type === 'Digital' ? <FileText size={64} /> : <BookOpen size={64} />}
+                            </div>
+                            <div>
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <h1 className="text-3xl font-bold">{selectedBook.title}</h1>
+                                    <StatusTag status={selectedBook.type} />
+                                </div>
+                                <p className="mt-2 text-slate-600 dark:text-neutral-400">
+                                    {selectedBook.author} · {selectedBook.year} · {selectedBook.category}
+                                </p>
+                                <p className="mt-5 max-w-2xl leading-7 text-slate-700 dark:text-neutral-300">{selectedBook.description}</p>
+                                <div className="mt-6">
+                                    {selectedBook.type === 'Digital' ? (
+                                        <p className="mb-4 text-sm">Digital access has no loan period. Opens are logged for active accounts.</p>
+                                    ) : (
+                                        <p className="mb-4 text-sm">
+                                            Availability: <strong>{selectedBook.available} of {selectedBook.total} copies available</strong>
+                                        </p>
+                                    )}
+                                    <Button
+                                        disabled={selectedBook.type === 'Physical' && selectedBook.available === 0}
+                                        onClick={() => {
+                                            if (selectedBook.type === 'Digital') {
+                                                go('reader');
+                                            } else {
+                                                setModal({ type: 'request', id: selectedBook.id });
+                                            }
+                                        }}
+                                    >
+                                        {selectedBook.type === 'Digital' ? 'Read now' : 'Request book'}
+                                    </Button>
+                                    {selectedBook.type === 'Physical' && selectedBook.available === 0 && (
+                                        <p className="mt-2 text-sm text-slate-600">No copies are available right now.</p>
+                                    )}
+                                    {selectedBook.type === 'Physical' && activeCount >= 3 && (
+                                        <p className="mt-2 text-sm text-amber-800">You already have 3 active loans or requests.</p>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </Card>
+                </>
+            );
+            break;
+
+        case 'borrowings':
+            content = (
+                <>
+                    {pageTitle('My borrowings', 'Check request, loan, and return status.')}
+                    <div className="mb-4 flex flex-wrap gap-2 border-b border-slate-200 dark:border-neutral-800">
+                        {(['Requests', 'Borrowed', 'History'] as const).map((tab) => (
+                            <button
+                                key={tab}
+                                className={`min-h-11 border-b-2 px-4 text-sm font-semibold ${borrowTab === tab ? 'border-[#126b2c] text-[#126b2c]' : 'border-transparent text-slate-600 dark:text-neutral-400'}`}
+                                onClick={() => setBorrowTab(tab)}
+                            >
+                                {tab}
+                            </button>
+                        ))}
+                    </div>
+                    <Card>
+                        {borrowTab === 'Requests' && (
+                            <div className="divide-y divide-slate-200 dark:divide-neutral-800">
+                                {requests.filter((request) => request.borrower === borrowerName).map((request) => (
+                                    <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0">
+                                        <div>
+                                            <p className="font-semibold">{books.find((book) => book.id === request.bookId)?.title}</p>
+                                            <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">Requested {formatDate(request.requestedAt)}</p>
+                                            {request.pickupBy && <p className="mt-1 text-sm">Claim by {formatDate(request.pickupBy)} · {request.copy}</p>}
+                                            {request.reason && <p className="mt-1 text-sm text-red-800">Reason: {request.reason}</p>}
+                                        </div>
+                                        <div className="flex items-center gap-3">
+                                            <StatusTag status={request.status} />
+                                            {request.status === 'Pending' && (
+                                                <Button tone="secondary" onClick={() => setModal({ type: 'cancel', id: request.id })}>Cancel</Button>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                                {!requests.some((request) => request.borrower === borrowerName) && (
+                                    <div className="py-4">
+                                        <p className="font-semibold">No requests yet.</p>
+                                        <button className="mt-2 text-sm font-semibold text-[#126b2c] underline" onClick={() => go('catalog')}>Browse the catalog</button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        {borrowTab === 'Borrowed' && (
+                            <div className="divide-y divide-slate-200 dark:divide-neutral-800">
+                                {myLoans.map((loan) => (
+                                    <div key={loan.id} className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0">
+                                        <div>
+                                            <p className="font-semibold">{books.find((book) => book.id === loan.bookId)?.title}</p>
+                                            <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">
+                                                Borrowed {formatDate(loan.borrowedAt)} · Due {formatDate(loan.dueAt)}
+                                            </p>
+                                        </div>
+                                        <StatusTag status={loan.dueAt < todayISO() ? 'Overdue' : 'Borrowed'} />
+                                    </div>
+                                ))}
+                                {!myLoans.length && <p>No active loans. Browse the catalog to request a book.</p>}
+                            </div>
+                        )}
+                        {borrowTab === 'History' && (
+                            <div className="divide-y divide-slate-200 dark:divide-neutral-800">
+                                {history.map((item, index) => (
+                                    <div key={`${item.title}-${index}`} className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0">
+                                        <div>
+                                            <p className="font-semibold">{item.title}</p>
+                                            <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">Returned {formatDate(item.returnedAt)} · Condition: {item.condition}</p>
+                                        </div>
+                                        <StatusTag status="Returned" />
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </Card>
+                </>
+            );
+            break;
+
+        case 'reader':
+            content = (
+                <>
+                    <Button tone="ghost" className="mb-4 px-2" onClick={() => go('book')}>
+                        <ArrowLeft size={18} /> Back to book details
+                    </Button>
+                    {pageTitle('Digital reader', 'Digital access is logged for this demo account.')}
+                    <Card>
+                        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 className="font-semibold">{selectedBook.type === 'Digital' ? selectedBook.title : books[3].title}</h2>
+                                <p className="text-sm text-slate-600 dark:text-neutral-400">Page 12 of 480</p>
+                            </div>
+                            <div className="flex gap-2">
+                                <Button tone="secondary" aria-label="Previous page">Previous</Button>
+                                <Button tone="secondary" aria-label="Next page">Next</Button>
+                            </div>
+                        </div>
+                        <div className="mx-auto grid min-h-[55vh] max-w-3xl place-items-center rounded-xl border border-slate-200 bg-slate-50 p-8 text-center dark:border-neutral-800 dark:bg-neutral-950">
+                            <div>
+                                <BookOpen className="mx-auto text-[#126b2c]" size={44} />
+                                <p className="mt-4 font-semibold">PDF preview placeholder</p>
+                                <p className="mt-2 max-w-md text-sm text-slate-600 dark:text-neutral-400">
+                                    Connect the private PDF and PDF.js reader when the backend is ready.
+                                </p>
+                            </div>
+                        </div>
+                    </Card>
+                </>
+            );
+            break;
+
+        case 'staffDashboard':
+            content = (
+                <>
+                    {pageTitle('Staff dashboard', 'Today’s library activity at a glance.')}
+                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        {[
+                            { title: 'Borrowers', value: members.length, screen: 'borrowers' as Screen },
+                            { title: 'Catalog titles', value: books.filter((book) => !book.archived).length, screen: 'books' as Screen },
+                            { title: 'Pending requests', value: pendingCount, screen: 'requests' as Screen },
+                            { title: 'Overdue loans', value: overdueLoans.length, screen: 'overdue' as Screen },
+                        ].map((item) => (
+                            <button key={item.title} className="text-left" onClick={() => go(item.screen)}>
+                                <Card className="h-full hover:border-green-400">
+                                    <p className="text-sm text-slate-600 dark:text-neutral-400">{item.title}</p>
+                                    <p className="mt-2 text-3xl font-bold">{item.value}</p>
+                                    <span className="mt-3 inline-flex items-center text-sm font-semibold text-[#126b2c]">Open list <ChevronRight size={16} /></span>
+                                </Card>
+                            </button>
+                        ))}
+                    </div>
+                    <Card className="mt-5">
+                        <h2 className="font-semibold">Quick actions</h2>
+                        <div className="mt-4 flex flex-wrap gap-3">
+                            <Button onClick={() => go('requests')}>Review requests</Button>
+                            <Button tone="secondary" onClick={() => go('circulation')}>Open circulation desk</Button>
+                            <Button tone="secondary" onClick={() => { setEditingBook(false); go('books'); }}>Add or edit a book</Button>
+                        </div>
+                    </Card>
+                </>
+            );
+            break;
+
+        case 'requests': {
+            const visible = requests.filter((request) => {
+                const matchesStatus = queueFilter === 'All' || request.status === queueFilter;
+                const bookTitle = books.find((book) => book.id === request.bookId)?.title ?? '';
+                const matchesSearch = `${request.borrower} ${request.studentId} ${bookTitle}`
+                    .toLowerCase()
+                    .includes(queueSearch.toLowerCase());
+                return matchesStatus && matchesSearch;
+            });
+            content = (
+                <>
+                    {pageTitle('Requests queue', 'Approve a request to hold a copy, or reject it with a reason.')}
+                    <Card>
+                        <div className="mb-5 grid gap-3 sm:grid-cols-[200px_1fr]">
+                            <label className="grid gap-1 text-sm font-medium">
+                                <span>Status</span>
+                                <select className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 dark:border-neutral-700 dark:bg-neutral-950" value={queueFilter} onChange={(event) => setQueueFilter(event.target.value)}>
+                                    <option>Pending</option><option>Approved</option><option>Rejected</option><option>All</option>
+                                </select>
+                            </label>
+                            <Field label="Search borrower, student ID, or book" value={queueSearch} onChange={(event) => setQueueSearch(event.target.value)} />
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[720px] text-left text-sm">
+                                <thead className="border-b border-slate-200 text-slate-600 dark:border-neutral-800 dark:text-neutral-400">
+                                    <tr><th className="py-3 pr-4">Borrower</th><th className="py-3 pr-4">Book</th><th className="py-3 pr-4">Requested</th><th className="py-3 pr-4">Status</th><th className="py-3">Actions</th></tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
+                                    {visible.map((request) => (
+                                        <tr key={request.id}>
+                                            <td className="py-4 pr-4"><strong>{request.borrower}</strong><br /><span className="text-slate-500">{request.studentId}</span></td>
+                                            <td className="py-4 pr-4">{books.find((book) => book.id === request.bookId)?.title}</td>
+                                            <td className="py-4 pr-4">{formatDate(request.requestedAt)}</td>
+                                            <td className="py-4 pr-4"><StatusTag status={request.status} /></td>
+                                            <td className="py-4">
+                                                {request.status === 'Pending' ? (
+                                                    <div className="flex gap-2">
+                                                        <Button onClick={() => setModal({ type: 'approve', id: request.id })}>Approve</Button>
+                                                        <Button tone="secondary" onClick={() => setModal({ type: 'reject', id: request.id })}>Reject</Button>
+                                                    </div>
+                                                ) : <span className="text-slate-500">No action needed</span>}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                            {!visible.length && <p className="py-8 text-center text-slate-600">No requests match this filter.</p>}
+                        </div>
+                    </Card>
+                </>
+            );
+            break;
+        }
+
+        case 'circulation':
+            content = (
+                <>
+                    {pageTitle('Circulation desk', 'Release approved requests and record book returns in one place.')}
+                    <div className="mb-4 flex gap-2">
+                        {(['Release', 'Return'] as const).map((tab) => (
+                            <Button key={tab} tone={circulationTab === tab ? 'primary' : 'secondary'} onClick={() => setCirculationTab(tab)}>{tab}</Button>
+                        ))}
+                    </div>
+                    <Card>
+                        {circulationTab === 'Release' ? (
+                            <>
+                                <h2 className="font-semibold">Approved requests ready for pickup</h2>
+                                <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">Verify the borrower’s student ID before releasing the assigned copy.</p>
+                                <div className="mt-4 divide-y divide-slate-200 dark:divide-neutral-800">
+                                    {requests.filter((request) => request.status === 'Approved').map((request) => (
+                                        <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                                            <div>
+                                                <p className="font-semibold">{books.find((book) => book.id === request.bookId)?.title}</p>
+                                                <p className="text-sm text-slate-600 dark:text-neutral-400">{request.borrower} · {request.studentId} · Copy {request.copy} · Claim by {formatDate(request.pickupBy)}</p>
+                                            </div>
+                                            <Button onClick={() => setModal({ type: 'release', id: request.id })}>Release book</Button>
+                                        </div>
+                                    ))}
+                                    {!requests.some((request) => request.status === 'Approved') && <p className="py-4">No approved requests are waiting for pickup.</p>}
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <h2 className="font-semibold">Books currently on loan</h2>
+                                <div className="mt-4 divide-y divide-slate-200 dark:divide-neutral-800">
+                                    {loans.filter((loan) => !loan.returnedAt).map((loan) => (
+                                        <div key={loan.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                                            <div>
+                                                <p className="font-semibold">{books.find((book) => book.id === loan.bookId)?.title}</p>
+                                                <p className="text-sm text-slate-600 dark:text-neutral-400">{loan.borrower} · {loan.studentId} · Due {formatDate(loan.dueAt)}</p>
+                                            </div>
+                                            <Button tone="secondary" onClick={() => setModal({ type: 'return', id: loan.id, condition: 'Good' })}>Record return</Button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </>
+                        )}
+                    </Card>
+                </>
+            );
+            break;
+
+        case 'overdue':
+            content = (
+                <>
+                    {pageTitle('Overdue loans', 'Overdue status is computed from the due date and return date.')}
+                    <Card>
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[650px] text-left text-sm">
+                                <thead className="border-b border-slate-200 text-slate-600 dark:border-neutral-800 dark:text-neutral-400">
+                                    <tr><th className="py-3 pr-4">Borrower</th><th className="py-3 pr-4">Book</th><th className="py-3 pr-4">Due date</th><th className="py-3">Status</th></tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
+                                    {overdueLoans.map((loan) => (
+                                        <tr key={loan.id}>
+                                            <td className="py-4 pr-4">{loan.borrower}<br /><span className="text-slate-500">{loan.studentId}</span></td>
+                                            <td className="py-4 pr-4">{books.find((book) => book.id === loan.bookId)?.title}</td>
+                                            <td className="py-4 pr-4">{formatDate(loan.dueAt)}</td>
+                                            <td className="py-4"><StatusTag status="Overdue" /></td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                            {!overdueLoans.length && <p className="py-6">No overdue loans. All books are accounted for.</p>}
+                        </div>
+                    </Card>
+                </>
+            );
+            break;
+
+        case 'books':
+            content = (
+                <>
+                    {pageTitle('Books', 'Manage titles, physical copies, and digital files.', (
+                        <Button onClick={() => {
+                            const id = String(Date.now());
+                            setBooks((current) => [
+                                ...current,
+                                {
+                                    id,
+                                    title: 'New book title',
+                                    author: 'Author name',
+                                    category: 'Category',
+                                    year: new Date().getFullYear(),
+                                    type: 'Physical',
+                                    available: 1,
+                                    total: 1,
+                                    description: 'Add a short description.',
+                                },
+                            ]);
+                            setSelectedBookId(id);
+                            setEditingBook(true);
+                            setBookTab('Details');
+                        }}>
+                            Add book
+                        </Button>
+                    ))}
+                    {!editingBook ? (
+                        <Card>
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[650px] text-left text-sm">
+                                    <thead className="border-b border-slate-200 text-slate-600 dark:border-neutral-800 dark:text-neutral-400">
+                                        <tr><th className="py-3 pr-4">Title</th><th className="py-3 pr-4">Type</th><th className="py-3 pr-4">Availability</th><th className="py-3">Action</th></tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
+                                        {books.filter((book) => !book.archived).map((book) => (
+                                            <tr key={book.id}>
+                                                <td className="py-4 pr-4"><strong>{book.title}</strong><br /><span className="text-slate-500">{book.author}</span></td>
+                                                <td className="py-4 pr-4"><StatusTag status={book.type} /></td>
+                                                <td className="py-4 pr-4">{book.type === 'Digital' ? 'Read online' : `${book.available} available`}</td>
+                                                <td className="py-4"><Button tone="secondary" onClick={() => { setSelectedBookId(book.id); setEditingBook(true); setBookTab('Details'); }}>Edit</Button></td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </Card>
+                    ) : (
+                        <>
+                            <Button tone="ghost" className="mb-4 px-2" onClick={() => setEditingBook(false)}><ArrowLeft size={18} /> Back to books</Button>
+                            <div className="mb-4 flex flex-wrap gap-2">
+                                {(['Details', 'Physical Copies', 'Digital File'] as const).map((tab) => (
+                                    <Button key={tab} tone={bookTab === tab ? 'primary' : 'secondary'} onClick={() => setBookTab(tab)}>{tab}</Button>
+                                ))}
+                            </div>
+                            <Card>
+                                {bookTab === 'Details' && (
+                                    <div className="grid gap-4 md:grid-cols-2">
+                                        <Field label="Title" value={selectedBook.title} onChange={(event) => updateBook(selectedBook.id, 'title', event.target.value)} />
+                                        <Field label="Author" value={selectedBook.author} onChange={(event) => updateBook(selectedBook.id, 'author', event.target.value)} />
+                                        <Field label="Category" value={selectedBook.category} onChange={(event) => updateBook(selectedBook.id, 'category', event.target.value)} />
+                                        <Field label="Publication year" type="number" value={selectedBook.year} onChange={(event) => updateBook(selectedBook.id, 'year', Number(event.target.value))} />
+                                        <label className="grid gap-1.5 text-sm font-medium">
+                                            <span>Book type</span>
+                                            <select className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 dark:border-neutral-700 dark:bg-neutral-950" value={selectedBook.type} onChange={(event) => updateBook(selectedBook.id, 'type', event.target.value)}>
+                                                <option>Physical</option><option>Digital</option>
+                                            </select>
+                                        </label>
+                                        <div className="flex items-end gap-2">
+                                            <Button onClick={() => setNotice('Book details saved in this demo.')}>Save details</Button>
+                                            <Button tone="danger" onClick={() => setModal({ type: 'archive', id: selectedBook.id })}>Archive</Button>
+                                        </div>
+                                    </div>
+                                )}
+                                {bookTab === 'Physical Copies' && (
+                                    <div>
+                                        <h2 className="font-semibold">Copies for {selectedBook.title}</h2>
+                                        <div className="mt-4 divide-y divide-slate-200 dark:divide-neutral-800">
+                                            {Array.from({ length: Math.max(selectedBook.total, 1) }, (_, index) => (
+                                                <div key={index} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                                                    <span>PLP-{String(42 + index).padStart(4, '0')}</span>
+                                                    <span>{index < selectedBook.available ? 'Available' : index === selectedBook.available ? 'On Hold / Borrowed' : 'Borrowed'}</span>
+                                                    <StatusTag status={index < selectedBook.available ? 'Available' : 'On Hold'} />
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <Button className="mt-4" onClick={() => {
+                                            updateBook(selectedBook.id, 'total', selectedBook.total + 1);
+                                            updateBook(selectedBook.id, 'available', selectedBook.available + 1);
+                                            setNotice('A physical copy was added.');
+                                        }}>Add physical copy</Button>
+                                    </div>
+                                )}
+                                {bookTab === 'Digital File' && (
+                                    <div>
+                                        <h2 className="font-semibold">Digital book file</h2>
+                                        <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">Digital books are stored privately and opened through a short-lived signed link.</p>
+                                        <label className="mt-4 grid min-h-32 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-slate-300 p-5 text-center dark:border-neutral-700">
+                                            <span><FileText className="mx-auto mb-2 text-[#126b2c]" /><strong>Select a PDF</strong><br /><span className="text-sm text-slate-500">{uploadedFile || 'No file selected'}</span></span>
+                                            <input className="sr-only" type="file" accept="application/pdf" onChange={(event) => setUploadedFile(event.target.files?.[0]?.name ?? '')} />
+                                        </label>
+                                    </div>
+                                )}
+                            </Card>
+                        </>
+                    )}
+                </>
+            );
+            break;
+
+        case 'borrowers':
+            content = (
+                <>
+                    {pageTitle('Borrowers', 'Activate new accounts after checking the student ID.')}
+                    <Card>
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[650px] text-left text-sm">
+                                <thead className="border-b border-slate-200 text-slate-600 dark:border-neutral-800 dark:text-neutral-400">
+                                    <tr><th className="py-3 pr-4">Borrower</th><th className="py-3 pr-4">Student ID</th><th className="py-3 pr-4">Email</th><th className="py-3 pr-4">Status</th><th className="py-3">Action</th></tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
+                                    {members.map((member) => (
+                                        <tr key={member.id}>
+                                            <td className="py-4 pr-4 font-semibold">{member.name}</td>
+                                            <td className="py-4 pr-4">{member.id}</td>
+                                            <td className="py-4 pr-4">{member.email}</td>
+                                            <td className="py-4 pr-4"><StatusTag status={member.status} /></td>
+                                            <td className="py-4">
+                                                {member.status === 'Pending Activation' ? (
+                                                    <Button onClick={() => setModal({ type: 'activate', id: member.id })}>Activate</Button>
+                                                ) : <span className="text-slate-500">No action needed</span>}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </Card>
+                </>
+            );
+            break;
+
+        case 'reports':
+            content = (
+                <>
+                    {pageTitle('Reports', 'A demo summary of borrowing and inventory activity.')}
+                    <div className="grid gap-4 md:grid-cols-3">
+                        <Card><p className="text-sm text-slate-600 dark:text-neutral-400">Active loans</p><p className="mt-2 text-3xl font-bold">{loans.filter((loan) => !loan.returnedAt).length}</p></Card>
+                        <Card><p className="text-sm text-slate-600 dark:text-neutral-400">Pending requests</p><p className="mt-2 text-3xl font-bold">{pendingCount}</p></Card>
+                        <Card><p className="text-sm text-slate-600 dark:text-neutral-400">Overdue loans</p><p className="mt-2 text-3xl font-bold">{overdueLoans.length}</p></Card>
+                    </div>
+                    <Card className="mt-5">
+                        <h2 className="font-semibold">Inventory by format</h2>
+                        <div className="mt-5 grid gap-4">
+                            {(['Physical', 'Digital'] as const).map((type) => {
+                                const count = books.filter((book) => book.type === type && !book.archived).length;
+                                return (
+                                    <div key={type}>
+                                        <div className="mb-1 flex justify-between text-sm"><span>{type}</span><span>{count} titles</span></div>
+                                        <div className="h-3 rounded-full bg-slate-100 dark:bg-neutral-800"><div className="h-3 rounded-full bg-[#1ba243]" style={{ width: `${Math.max(count * 25, 15)}%` }} /></div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </Card>
+                </>
+            );
+            break;
+
+        case 'profile':
+            content = (
+                <>
+                    {pageTitle('My profile', 'Manage your borrower details.')}
+                    <Card className="max-w-2xl">
+                        <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); setNotice('Profile saved in this demo.'); }}>
+                            <Field label="Student ID" value="2024-0186" readOnly />
+                            <Field label="Full name" value={borrowerName} onChange={(event) => setBorrowerName(event.target.value)} required />
+                            <Field label="Email address" type="email" value="juan.delacruz@example.edu" readOnly />
+                            <Button type="submit">Save profile</Button>
+                        </form>
+                    </Card>
+                </>
+            );
+            break;
+
+        default:
+            content = null;
+    }
+
+    const modalTitle = modal
+        ? {
+            request: 'Request this book?',
+            cancel: 'Cancel this request?',
+            approve: 'Approve this request?',
+            reject: 'Reject this request?',
+            release: 'Release this book?',
+            return: 'Record this return?',
+            activate: 'Activate this account?',
+            archive: 'Archive this book?',
+        }[modal.type]
+        : '';
+
+    const modalMessage = modal
+        ? {
+            request: 'A librarian will review your request. If approved, claim the book within 3 days.',
+            cancel: 'This request will no longer be active.',
+            approve: 'A copy will be placed on hold for 3 days. Availability will update now.',
+            reject: 'Add a short reason that the borrower can see.',
+            release: 'The loan period is 7 days. Confirm the borrower’s student ID first.',
+            return: 'Choose the condition of the returned copy.',
+            activate: 'The borrower can sign in after activation.',
+            archive: 'This title will be removed from the active catalog.',
+        }[modal.type]
+        : '';
 
     return (
         <>
-            <Head title="Welcome" />
-            <div className="flex min-h-screen flex-col items-center bg-[#FDFDFC] p-6 text-[#1b1b18] lg:justify-center lg:p-8 dark:bg-[#0a0a0a]">
-                <header className="mb-6 w-full max-w-[335px] text-sm not-has-[nav]:hidden lg:max-w-4xl">
-                    <nav className="flex items-center justify-end gap-4">
-                        {auth.user ? (
-                            <Link
-                                href={dashboard()}
-                                className="inline-block rounded-sm border border-[#19140035] px-5 py-1.5 text-sm leading-normal text-[#1b1b18] hover:border-[#1915014a] dark:border-[#3E3E3A] dark:text-[#EDEDEC] dark:hover:border-[#62605b]"
-                            >
-                                Dashboard
-                            </Link>
-                        ) : (
-                            <>
-                                <Link
-                                    href={login()}
-                                    className="inline-block rounded-sm border border-transparent px-5 py-1.5 text-sm leading-normal text-[#1b1b18] hover:border-[#19140035] dark:text-[#EDEDEC] dark:hover:border-[#3E3E3A]"
-                                >
-                                    Log in
-                                </Link>
-                                <Link
-                                    href={register()}
-                                    className="inline-block rounded-sm border border-[#19140035] px-5 py-1.5 text-sm leading-normal text-[#1b1b18] hover:border-[#1915014a] dark:border-[#3E3E3A] dark:text-[#EDEDEC] dark:hover:border-[#62605b]"
-                                >
-                                    Register
-                                </Link>
-                            </>
+            <Head title="PLBS Wireframe" />
+            <div className="min-h-screen bg-slate-50 text-slate-950 dark:bg-neutral-950 dark:text-neutral-100">
+                <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/95">
+                    <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
+                        <button className="flex min-h-11 items-center gap-2 font-bold" onClick={() => go(loggedIn ? (isStaff ? 'staffDashboard' : 'dashboard') : 'login')}>
+                            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#126b2c] text-white"><BookOpen size={20} /></span>
+                            <span>PLP Library</span>
+                        </button>
+
+                        {loggedIn && !isStaff && (
+                            <nav className="flex items-center gap-1 overflow-x-auto" aria-label="Borrower navigation">
+                                {[
+                                    ['Dashboard', 'dashboard'],
+                                    ['Catalog', 'catalog'],
+                                    ['My Borrowings', 'borrowings'],
+                                ].map(([label, target]) => (
+                                    <button key={target} className={`min-h-11 whitespace-nowrap rounded-lg px-3 text-sm font-semibold ${screen === target ? 'bg-green-100 text-green-950 dark:bg-green-950 dark:text-green-100' : 'text-slate-700 hover:bg-slate-100 dark:text-neutral-300 dark:hover:bg-neutral-800'}`} onClick={() => go(target as Screen)}>{label}</button>
+                                ))}
+                            </nav>
                         )}
-                    </nav>
+
+                        <div className="flex items-center gap-1">
+                            <button
+                                className="grid h-11 w-11 place-items-center rounded-xl hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#126b2c] dark:hover:bg-neutral-800"
+                                aria-label="Toggle light or dark mode"
+                                onClick={() => document.documentElement.classList.toggle('dark')}
+                            >
+                                <Sun className="hidden dark:block" size={19} />
+                                <Moon className="dark:hidden" size={19} />
+                            </button>
+                            {loggedIn && (
+                                <div className="relative">
+                                    <button
+                                        className="grid h-11 w-11 place-items-center rounded-xl hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#126b2c] dark:hover:bg-neutral-800"
+                                        aria-label="Notifications"
+                                        aria-expanded={notificationOpen}
+                                        onClick={() => setNotificationOpen((open) => !open)}
+                                    >
+                                        <Bell size={19} />
+                                    </button>
+                                    {notificationOpen && (
+                                        <div className="absolute right-0 z-30 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-4 shadow-xl dark:border-neutral-800 dark:bg-neutral-900">
+                                            <p className="font-semibold">Notifications</p>
+                                            <p className="mt-3 text-sm">Your request statuses are shown in My Borrowings.</p>
+                                            <button className="mt-2 text-sm font-semibold text-[#126b2c] underline" onClick={() => { setNotificationOpen(false); go('borrowings'); }}>View borrowings</button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                            {!loggedIn && screen === 'login' && (
+                                <Button tone="secondary" onClick={() => go('staff-login')}>Staff login</Button>
+                            )}
+                            {loggedIn && (
+                                <Button tone="ghost" className="hidden sm:inline-flex" onClick={() => go(isStaff ? 'staff-login' : 'profile')}>
+                                    {isStaff ? 'Staff' : borrowerName.split(' ')[0]}
+                                </Button>
+                            )}
+                        </div>
+                    </div>
                 </header>
-                <div className="flex w-full items-center justify-center opacity-100 transition-opacity duration-750 lg:grow starting:opacity-0">
-                    <main className="flex w-full max-w-[335px] flex-col-reverse lg:max-w-4xl lg:flex-row">
-                        <div className="flex-1 rounded-br-lg rounded-bl-lg bg-white p-6 pb-12 text-[13px] leading-[20px] shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.16)] lg:rounded-tl-lg lg:rounded-br-none lg:p-20 dark:bg-[#161615] dark:text-[#EDEDEC] dark:shadow-[inset_0px_0px_0px_1px_#fffaed2d]">
-                            <h1 className="mb-1 font-medium">
-                                Let's get started
-                            </h1>
-                            <p className="mb-2 text-[#706f6c] dark:text-[#A1A09A]">
-                                Laravel has an incredibly rich ecosystem.
-                                <br />
-                                We suggest starting with the following.
-                            </p>
-                            <ul className="mb-4 flex flex-col lg:mb-6">
-                                <li className="relative flex items-center gap-4 py-2 before:absolute before:top-1/2 before:bottom-0 before:left-[0.4rem] before:border-l before:border-[#e3e3e0] dark:before:border-[#3E3E3A]">
-                                    <span className="relative bg-white py-1 dark:bg-[#161615]">
-                                        <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[#e3e3e0] bg-[#FDFDFC] shadow-[0px_0px_1px_0px_rgba(0,0,0,0.03),0px_1px_2px_0px_rgba(0,0,0,0.06)] dark:border-[#3E3E3A] dark:bg-[#161615]">
-                                            <span className="h-1.5 w-1.5 rounded-full bg-[#dbdbd7] dark:bg-[#3E3E3A]" />
-                                        </span>
-                                    </span>
-                                    <span>
-                                        Read the
-                                        <a
-                                            href="https://laravel.com/docs"
-                                            target="_blank"
-                                            className="ml-1 inline-flex items-center space-x-1 font-medium text-[#f53003] underline underline-offset-4 dark:text-[#FF4433]"
-                                        >
-                                            <span>Documentation</span>
-                                            <svg
-                                                width={10}
-                                                height={11}
-                                                viewBox="0 0 10 11"
-                                                fill="none"
-                                                xmlns="http://www.w3.org/2000/svg"
-                                                className="h-2.5 w-2.5"
-                                            >
-                                                <path
-                                                    d="M7.70833 6.95834V2.79167H3.54167M2.5 8L7.5 3.00001"
-                                                    stroke="currentColor"
-                                                    strokeLinecap="square"
-                                                />
-                                            </svg>
-                                        </a>
-                                    </span>
-                                </li>
-                                <li className="relative flex items-center gap-4 py-2 before:absolute before:top-0 before:bottom-1/2 before:left-[0.4rem] before:border-l before:border-[#e3e3e0] dark:before:border-[#3E3E3A]">
-                                    <span className="relative bg-white py-1 dark:bg-[#161615]">
-                                        <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[#e3e3e0] bg-[#FDFDFC] shadow-[0px_0px_1px_0px_rgba(0,0,0,0.03),0px_1px_2px_0px_rgba(0,0,0,0.06)] dark:border-[#3E3E3A] dark:bg-[#161615]">
-                                            <span className="h-1.5 w-1.5 rounded-full bg-[#dbdbd7] dark:bg-[#3E3E3A]" />
-                                        </span>
-                                    </span>
-                                    <span>
-                                        Watch video tutorials at
-                                        <a
-                                            href="https://laracasts.com"
-                                            target="_blank"
-                                            className="ml-1 inline-flex items-center space-x-1 font-medium text-[#f53003] underline underline-offset-4 dark:text-[#FF4433]"
-                                        >
-                                            <span>Laracasts</span>
-                                            <svg
-                                                width={10}
-                                                height={11}
-                                                viewBox="0 0 10 11"
-                                                fill="none"
-                                                xmlns="http://www.w3.org/2000/svg"
-                                                className="h-2.5 w-2.5"
-                                            >
-                                                <path
-                                                    d="M7.70833 6.95834V2.79167H3.54167M2.5 8L7.5 3.00001"
-                                                    stroke="currentColor"
-                                                    strokeLinecap="square"
-                                                />
-                                            </svg>
-                                        </a>
-                                    </span>
-                                </li>
-                            </ul>
-                            <ul className="flex gap-3 text-sm leading-normal">
-                                <li>
-                                    <a
-                                        href="https://cloud.laravel.com"
-                                        target="_blank"
-                                        className="inline-block rounded-sm border border-black bg-[#1b1b18] px-5 py-1.5 text-sm leading-normal text-white hover:border-black hover:bg-black dark:border-[#eeeeec] dark:bg-[#eeeeec] dark:text-[#1C1C1A] dark:hover:border-white dark:hover:bg-white"
-                                    >
-                                        Deploy now
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
-                        <div className="relative -mb-px aspect-[335/364] w-full shrink-0 overflow-hidden rounded-t-lg bg-[#fff2f2] lg:mb-0 lg:-ml-px lg:aspect-auto lg:w-[438px] lg:rounded-t-none lg:rounded-r-lg dark:bg-[#1D0002]">
-                            {/* Laravel Logo */}
-                            <svg
-                                className="w-full max-w-none translate-y-0 text-[#F53003] opacity-100 transition-all duration-750 dark:text-[#F61500] starting:opacity-0 motion-safe:starting:translate-y-6"
-                                viewBox="0 0 438 104"
-                                fill="none"
-                                xmlns="http://www.w3.org/2000/svg"
-                            >
-                                <path
-                                    d="M17.2036 -3H0V102.197H49.5189V86.7187H17.2036V-3Z"
-                                    fill="currentColor"
-                                />
-                                <path
-                                    d="M110.256 41.6337C108.061 38.1275 104.945 35.3731 100.905 33.3681C96.8667 31.3647 92.8016 30.3618 88.7131 30.3618C83.4247 30.3618 78.5885 31.3389 74.201 33.2923C69.8111 35.2456 66.0474 37.928 62.9059 41.3333C59.7643 44.7401 57.3198 48.6726 55.5754 53.1293C53.8287 57.589 52.9572 62.274 52.9572 67.1813C52.9572 72.1925 53.8287 76.8995 55.5754 81.3069C57.3191 85.7173 59.7636 89.6241 62.9059 93.0293C66.0474 96.4361 69.8119 99.1155 74.201 101.069C78.5885 103.022 83.4247 103.999 88.7131 103.999C92.8016 103.999 96.8667 102.997 100.905 100.994C104.945 98.9911 108.061 96.2359 110.256 92.7282V102.195H126.563V32.1642H110.256V41.6337ZM108.76 75.7472C107.762 78.4531 106.366 80.8078 104.572 82.8112C102.776 84.8161 100.606 86.4183 98.0637 87.6206C95.5202 88.823 92.7004 89.4238 89.6103 89.4238C86.5178 89.4238 83.7252 88.823 81.2324 87.6206C78.7388 86.4183 76.5949 84.8161 74.7998 82.8112C73.004 80.8078 71.6319 78.4531 70.6856 75.7472C69.7356 73.0421 69.2644 70.1868 69.2644 67.1821C69.2644 64.1758 69.7356 61.3205 70.6856 58.6154C71.6319 55.9102 73.004 53.5571 74.7998 51.5522C76.5949 49.5495 78.738 47.9451 81.2324 46.7427C83.7252 45.5404 86.5178 44.9396 89.6103 44.9396C92.7012 44.9396 95.5202 45.5404 98.0637 46.7427C100.606 47.9451 102.776 49.5487 104.572 51.5522C106.367 53.5571 107.762 55.9102 108.76 58.6154C109.756 61.3205 110.256 64.1758 110.256 67.1821C110.256 70.1868 109.756 73.0421 108.76 75.7472Z"
-                                    fill="currentColor"
-                                />
-                                <path
-                                    d="M242.805 41.6337C240.611 38.1275 237.494 35.3731 233.455 33.3681C229.416 31.3647 225.351 30.3618 221.262 30.3618C215.974 30.3618 211.138 31.3389 206.75 33.2923C202.36 35.2456 198.597 37.928 195.455 41.3333C192.314 44.7401 189.869 48.6726 188.125 53.1293C186.378 57.589 185.507 62.274 185.507 67.1813C185.507 72.1925 186.378 76.8995 188.125 81.3069C189.868 85.7173 192.313 89.6241 195.455 93.0293C198.597 96.4361 202.361 99.1155 206.75 101.069C211.138 103.022 215.974 103.999 221.262 103.999C225.351 103.999 229.416 102.997 233.455 100.994C237.494 98.9911 240.611 96.2359 242.805 92.7282V102.195H259.112V32.1642H242.805V41.6337ZM241.31 75.7472C240.312 78.4531 238.916 80.8078 237.122 82.8112C235.326 84.8161 233.156 86.4183 230.614 87.6206C228.07 88.823 225.251 89.4238 222.16 89.4238C219.068 89.4238 216.275 88.823 213.782 87.6206C211.289 86.4183 209.145 84.8161 207.35 82.8112C205.554 80.8078 204.182 78.4531 203.236 75.7472C202.286 73.0421 201.814 70.1868 201.814 67.1821C201.814 64.1758 202.286 61.3205 203.236 58.6154C204.182 55.9102 205.554 53.5571 207.35 51.5522C209.145 49.5495 211.288 47.9451 213.782 46.7427C216.275 45.5404 219.068 44.9396 222.16 44.9396C225.251 44.9396 228.07 45.5404 230.614 46.7427C233.156 47.9451 235.326 49.5487 237.122 51.5522C238.917 53.5571 240.312 55.9102 241.31 58.6154C242.306 61.3205 242.806 64.1758 242.806 67.1821C242.805 70.1868 242.305 73.0421 241.31 75.7472Z"
-                                    fill="currentColor"
-                                />
-                                <path
-                                    d="M438 -3H421.694V102.197H438V-3Z"
-                                    fill="currentColor"
-                                />
-                                <path
-                                    d="M139.43 102.197H155.735V48.2834H183.712V32.1665H139.43V102.197Z"
-                                    fill="currentColor"
-                                />
-                                <path
-                                    d="M324.49 32.1665L303.995 85.794L283.498 32.1665H266.983L293.748 102.197H314.242L341.006 32.1665H324.49Z"
-                                    fill="currentColor"
-                                />
-                                <path
-                                    d="M376.571 30.3656C356.603 30.3656 340.797 46.8497 340.797 67.1828C340.797 89.6597 356.094 104 378.661 104C391.29 104 399.354 99.1488 409.206 88.5848L398.189 80.0226C398.183 80.031 389.874 90.9895 377.468 90.9895C363.048 90.9895 356.977 79.3111 356.977 73.269H411.075C413.917 50.1328 398.775 30.3656 376.571 30.3656ZM357.02 61.0967C357.145 59.7487 359.023 43.3761 376.442 43.3761C393.861 43.3761 395.978 59.7464 396.099 61.0967H357.02Z"
-                                    fill="currentColor"
-                                />
-                            </svg>
 
-                            {/* 13 */}
-                            <svg
-                                className="relative -mt-[6.6rem] -ml-8 w-[438px] max-w-none [--stroke-color:#1B1B18] lg:ml-0 dark:[--stroke-color:#FF750F]"
-                                viewBox="0 0 440 392"
-                                fill="none"
-                                xmlns="http://www.w3.org/2000/svg"
-                            >
-                                <g className="text-[#1B1B18] opacity-100 mix-blend-darken transition-all delay-300 duration-750 dark:text-black dark:mix-blend-normal starting:opacity-0">
-                                    <mask
-                                        id="path-1-mask"
-                                        maskUnits="userSpaceOnUse"
-                                        x="-0.328613"
-                                        y="103"
-                                        width="338"
-                                        height="299"
-                                        fill="black"
-                                    >
-                                        <rect
-                                            fill="white"
-                                            x="-0.328613"
-                                            y="103"
-                                            width="338"
-                                            height="299"
-                                        />
-                                        <path d="M234.936 400.8C204.136 400.8 178.936 392.4 159.336 375.6C140.136 358.8 130.536 337 130.536 310.2H200.736C200.736 318.2 203.736 324.8 209.736 330C215.736 335.2 223.736 337.8 233.736 337.8C243.336 337.8 251.136 335 257.136 329.4C263.536 323.8 266.736 316.6 266.736 307.8C266.736 299.8 263.936 293.2 258.336 288C252.736 282.8 245.536 280.2 236.736 280.2H199.536V218.4H236.736C243.536 218.4 249.336 216 254.136 211.2C258.936 206.4 261.336 200.4 261.336 193.2C261.336 184.8 258.736 178.2 253.536 173.4C248.336 168.6 241.736 166.2 233.736 166.2C226.536 166.2 220.336 168.4 215.136 172.8C210.336 177.2 207.936 182.8 207.936 189.6H141.336C141.336 164.8 150.136 144.6 167.736 129C185.336 113 207.936 105 235.536 105C263.136 105 285.536 112.2 302.736 126.6C320.336 141 329.136 160 329.136 183.6C329.136 200.8 324.536 214.8 315.336 225.6C306.136 236 294.336 243.2 279.936 247.2C297.136 252 310.736 260.2 320.736 271.8C331.136 283.4 336.336 298 336.336 315.6C336.336 340.4 326.936 360.8 308.136 376.8C289.336 392.8 264.936 400.8 234.936 400.8Z" />
-                                        <path d="M26.8714 167.6H1.67139V105.2H94.6714V400.2H26.8714V167.6Z" />
-                                    </mask>
-                                    <path
-                                        d="M234.936 400.8C204.136 400.8 178.936 392.4 159.336 375.6C140.136 358.8 130.536 337 130.536 310.2H200.736C200.736 318.2 203.736 324.8 209.736 330C215.736 335.2 223.736 337.8 233.736 337.8C243.336 337.8 251.136 335 257.136 329.4C263.536 323.8 266.736 316.6 266.736 307.8C266.736 299.8 263.936 293.2 258.336 288C252.736 282.8 245.536 280.2 236.736 280.2H199.536V218.4H236.736C243.536 218.4 249.336 216 254.136 211.2C258.936 206.4 261.336 200.4 261.336 193.2C261.336 184.8 258.736 178.2 253.536 173.4C248.336 168.6 241.736 166.2 233.736 166.2C226.536 166.2 220.336 168.4 215.136 172.8C210.336 177.2 207.936 182.8 207.936 189.6H141.336C141.336 164.8 150.136 144.6 167.736 129C185.336 113 207.936 105 235.536 105C263.136 105 285.536 112.2 302.736 126.6C320.336 141 329.136 160 329.136 183.6C329.136 200.8 324.536 214.8 315.336 225.6C306.136 236 294.336 243.2 279.936 247.2C297.136 252 310.736 260.2 320.736 271.8C331.136 283.4 336.336 298 336.336 315.6C336.336 340.4 326.936 360.8 308.136 376.8C289.336 392.8 264.936 400.8 234.936 400.8Z"
-                                        fill="currentColor"
-                                    />
-                                    <path
-                                        d="M26.8714 167.6H1.67139V105.2H94.6714V400.2H26.8714V167.6Z"
-                                        fill="currentColor"
-                                    />
-                                    <path
-                                        d="M234.936 400.8C204.136 400.8 178.936 392.4 159.336 375.6C140.136 358.8 130.536 337 130.536 310.2H200.736C200.736 318.2 203.736 324.8 209.736 330C215.736 335.2 223.736 337.8 233.736 337.8C243.336 337.8 251.136 335 257.136 329.4C263.536 323.8 266.736 316.6 266.736 307.8C266.736 299.8 263.936 293.2 258.336 288C252.736 282.8 245.536 280.2 236.736 280.2H199.536V218.4H236.736C243.536 218.4 249.336 216 254.136 211.2C258.936 206.4 261.336 200.4 261.336 193.2C261.336 184.8 258.736 178.2 253.536 173.4C248.336 168.6 241.736 166.2 233.736 166.2C226.536 166.2 220.336 168.4 215.136 172.8C210.336 177.2 207.936 182.8 207.936 189.6H141.336C141.336 164.8 150.136 144.6 167.736 129C185.336 113 207.936 105 235.536 105C263.136 105 285.536 112.2 302.736 126.6C320.336 141 329.136 160 329.136 183.6C329.136 200.8 324.536 214.8 315.336 225.6C306.136 236 294.336 243.2 279.936 247.2C297.136 252 310.736 260.2 320.736 271.8C331.136 283.4 336.336 298 336.336 315.6C336.336 340.4 326.936 360.8 308.136 376.8C289.336 392.8 264.936 400.8 234.936 400.8Z"
-                                        stroke="var(--stroke-color)"
-                                        strokeWidth="2.4"
-                                        mask="url(#path-1-mask)"
-                                    />
-                                    <path
-                                        d="M26.8714 167.6H1.67139V105.2H94.6714V400.2H26.8714V167.6Z"
-                                        stroke="var(--stroke-color)"
-                                        strokeWidth="2.4"
-                                        mask="url(#path-1-mask)"
-                                    />
-                                </g>
+                {notice && (
+                    <div role="status" className="mx-auto mt-4 flex max-w-7xl items-start justify-between gap-3 rounded-xl border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-950 dark:border-green-900 dark:bg-green-950 dark:text-green-100">
+                        <span>{notice}</span>
+                        <button aria-label="Dismiss message" onClick={() => setNotice('')}><X size={18} /></button>
+                    </div>
+                )}
 
-                                <g className="text-[#F3BEC7] opacity-100 transition-all delay-400 duration-750 dark:text-[#4B0600] starting:opacity-0 motion-safe:starting:-translate-x-[26px]">
-                                    <mask
-                                        id="path-2-mask"
-                                        maskUnits="userSpaceOnUse"
-                                        x="25.3357"
-                                        y="103"
-                                        width="338"
-                                        height="299"
-                                        fill="black"
-                                    >
-                                        <rect
-                                            fill="white"
-                                            x="25.3357"
-                                            y="103"
-                                            width="338"
-                                            height="299"
-                                        />
-                                        <path d="M260.6 400.8C229.8 400.8 204.6 392.4 185 375.6C165.8 358.8 156.2 337 156.2 310.2H226.4C226.4 318.2 229.4 324.8 235.4 330C241.4 335.2 249.4 337.8 259.4 337.8C269 337.8 276.8 335 282.8 329.4C289.2 323.8 292.4 316.6 292.4 307.8C292.4 299.8 289.6 293.2 284 288C278.4 282.8 271.2 280.2 262.4 280.2H225.2V218.4H262.4C269.2 218.4 275 216 279.8 211.2C284.6 206.4 287 200.4 287 193.2C287 184.8 284.4 178.2 279.2 173.4C274 168.6 267.4 166.2 259.4 166.2C252.2 166.2 246 168.4 240.8 172.8C236 177.2 233.6 182.8 233.6 189.6H167C167 164.8 175.8 144.6 193.4 129C211 113 233.6 105 261.2 105C288.8 105 311.2 112.2 328.4 126.6C346 141 354.8 160 354.8 183.6C354.8 200.8 350.2 214.8 341 225.6C331.8 236 320 243.2 305.6 247.2C322.8 252 336.4 260.2 346.4 271.8C356.8 283.4 362 298 362 315.6C362 340.4 352.6 360.8 333.8 376.8C315 392.8 290.6 400.8 260.6 400.8Z" />
-                                        <path d="M52.5357 167.6H27.3357V105.2H120.336V400.2H52.5357V167.6Z" />
-                                    </mask>
-                                    <path
-                                        d="M260.6 400.8C229.8 400.8 204.6 392.4 185 375.6C165.8 358.8 156.2 337 156.2 310.2H226.4C226.4 318.2 229.4 324.8 235.4 330C241.4 335.2 249.4 337.8 259.4 337.8C269 337.8 276.8 335 282.8 329.4C289.2 323.8 292.4 316.6 292.4 307.8C292.4 299.8 289.6 293.2 284 288C278.4 282.8 271.2 280.2 262.4 280.2H225.2V218.4H262.4C269.2 218.4 275 216 279.8 211.2C284.6 206.4 287 200.4 287 193.2C287 184.8 284.4 178.2 279.2 173.4C274 168.6 267.4 166.2 259.4 166.2C252.2 166.2 246 168.4 240.8 172.8C236 177.2 233.6 182.8 233.6 189.6H167C167 164.8 175.8 144.6 193.4 129C211 113 233.6 105 261.2 105C288.8 105 311.2 112.2 328.4 126.6C346 141 354.8 160 354.8 183.6C354.8 200.8 350.2 214.8 341 225.6C331.8 236 320 243.2 305.6 247.2C322.8 252 336.4 260.2 346.4 271.8C356.8 283.4 362 298 362 315.6C362 340.4 352.6 360.8 333.8 376.8C315 392.8 290.6 400.8 260.6 400.8Z"
-                                        fill="currentColor"
-                                    />
-                                    <path
-                                        d="M52.5357 167.6H27.3357V105.2H120.336V400.2H52.5357V167.6Z"
-                                        fill="currentColor"
-                                    />
-                                    <path
-                                        d="M260.6 400.8C229.8 400.8 204.6 392.4 185 375.6C165.8 358.8 156.2 337 156.2 310.2H226.4C226.4 318.2 229.4 324.8 235.4 330C241.4 335.2 249.4 337.8 259.4 337.8C269 337.8 276.8 335 282.8 329.4C289.2 323.8 292.4 316.6 292.4 307.8C292.4 299.8 289.6 293.2 284 288C278.4 282.8 271.2 280.2 262.4 280.2H225.2V218.4H262.4C269.2 218.4 275 216 279.8 211.2C284.6 206.4 287 200.4 287 193.2C287 184.8 284.4 178.2 279.2 173.4C274 168.6 267.4 166.2 259.4 166.2C252.2 166.2 246 168.4 240.8 172.8C236 177.2 233.6 182.8 233.6 189.6H167C167 164.8 175.8 144.6 193.4 129C211 113 233.6 105 261.2 105C288.8 105 311.2 112.2 328.4 126.6C346 141 354.8 160 354.8 183.6C354.8 200.8 350.2 214.8 341 225.6C331.8 236 320 243.2 305.6 247.2C322.8 252 336.4 260.2 346.4 271.8C356.8 283.4 362 298 362 315.6C362 340.4 352.6 360.8 333.8 376.8C315 392.8 290.6 400.8 260.6 400.8Z"
-                                        stroke="var(--stroke-color)"
-                                        strokeWidth="2.4"
-                                        mask="url(#path-2-mask)"
-                                    />
-                                    <path
-                                        d="M52.5357 167.6H27.3357V105.2H120.336V400.2H52.5357V167.6Z"
-                                        stroke="var(--stroke-color)"
-                                        strokeWidth="2.4"
-                                        mask="url(#path-2-mask)"
-                                    />
-                                </g>
+                {isStaff ? (
+                    <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[220px_1fr]">
+                        <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900">
+                            <p className="px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-500">Staff workspace</p>
+                            <nav className="grid gap-1" aria-label="Staff navigation">
+                                {staffNav.map((item) => (
+                                    <button key={item.screen} className={`flex min-h-11 items-center justify-between rounded-xl px-3 text-left text-sm font-semibold ${screen === item.screen ? 'bg-green-100 text-green-950 dark:bg-green-950 dark:text-green-100' : 'text-slate-700 hover:bg-slate-100 dark:text-neutral-300 dark:hover:bg-neutral-800'}`} onClick={() => go(item.screen)}>
+                                        <span className="flex items-center gap-3">{item.icon}{item.label}</span>
+                                        {!!item.count && <span className="rounded-full bg-white px-2 py-0.5 text-xs dark:bg-neutral-900">{item.count}</span>}
+                                    </button>
+                                ))}
+                            </nav>
+                            <Button tone="secondary" className="mt-4 w-full" onClick={() => go('login')}>Borrower view</Button>
+                        </aside>
+                        <main className="min-w-0 py-1">{content}</main>
+                    </div>
+                ) : (
+                    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{content}</main>
+                )}
 
-                                <g className="text-[#F8B803] opacity-100 mix-blend-color transition-all delay-400 duration-750 dark:text-[#391800] dark:mix-blend-hard-light starting:opacity-0 motion-safe:starting:-translate-x-[51px]">
-                                    <mask
-                                        id="path-3-mask"
-                                        maskUnits="userSpaceOnUse"
-                                        x="51"
-                                        y="103"
-                                        width="338"
-                                        height="299"
-                                        fill="black"
-                                    >
-                                        <rect
-                                            fill="white"
-                                            x="51"
-                                            y="103"
-                                            width="338"
-                                            height="299"
-                                        />
-                                        <path d="M286.264 400.8C255.464 400.8 230.264 392.4 210.664 375.6C191.464 358.8 181.864 337 181.864 310.2H252.064C252.064 318.2 255.064 324.8 261.064 330C267.064 335.2 275.064 337.8 285.064 337.8C294.664 337.8 302.464 335 308.464 329.4C314.864 323.8 318.064 316.6 318.064 307.8C318.064 299.8 315.264 293.2 309.664 288C304.064 282.8 296.864 280.2 288.064 280.2H250.864V218.4H288.064C294.864 218.4 300.664 216 305.464 211.2C310.264 206.4 312.664 200.4 312.664 193.2C312.664 184.8 310.064 178.2 304.864 173.4C299.664 168.6 293.064 166.2 285.064 166.2C277.864 166.2 271.664 168.4 266.464 172.8C261.664 177.2 259.264 182.8 259.264 189.6H192.664C192.664 164.8 201.464 144.6 219.064 129C236.664 113 259.264 105 286.864 105C314.464 105 336.864 112.2 354.064 126.6C371.664 141 380.464 160 380.464 183.6C380.464 200.8 375.864 214.8 366.664 225.6C357.464 236 345.664 243.2 331.264 247.2C348.464 252 362.064 260.2 372.064 271.8C382.464 283.4 387.664 298 387.664 315.6C387.664 340.4 378.264 360.8 359.464 376.8C340.664 392.8 316.264 400.8 286.264 400.8Z" />
-                                        <path d="M78.2 167.6H53V105.2H146V400.2H78.2V167.6Z" />
-                                    </mask>
-                                    <path
-                                        d="M286.264 400.8C255.464 400.8 230.264 392.4 210.664 375.6C191.464 358.8 181.864 337 181.864 310.2H252.064C252.064 318.2 255.064 324.8 261.064 330C267.064 335.2 275.064 337.8 285.064 337.8C294.664 337.8 302.464 335 308.464 329.4C314.864 323.8 318.064 316.6 318.064 307.8C318.064 299.8 315.264 293.2 309.664 288C304.064 282.8 296.864 280.2 288.064 280.2H250.864V218.4H288.064C294.864 218.4 300.664 216 305.464 211.2C310.264 206.4 312.664 200.4 312.664 193.2C312.664 184.8 310.064 178.2 304.864 173.4C299.664 168.6 293.064 166.2 285.064 166.2C277.864 166.2 271.664 168.4 266.464 172.8C261.664 177.2 259.264 182.8 259.264 189.6H192.664C192.664 164.8 201.464 144.6 219.064 129C236.664 113 259.264 105 286.864 105C314.464 105 336.864 112.2 354.064 126.6C371.664 141 380.464 160 380.464 183.6C380.464 200.8 375.864 214.8 366.664 225.6C357.464 236 345.664 243.2 331.264 247.2C348.464 252 362.064 260.2 372.064 271.8C382.464 283.4 387.664 298 387.664 315.6C387.664 340.4 378.264 360.8 359.464 376.8C340.664 392.8 316.264 400.8 286.264 400.8Z"
-                                        fill="currentColor"
-                                    />
-                                    <path
-                                        d="M78.2 167.6H53V105.2H146V400.2H78.2V167.6Z"
-                                        fill="currentColor"
-                                    />
-                                    <path
-                                        d="M286.264 400.8C255.464 400.8 230.264 392.4 210.664 375.6C191.464 358.8 181.864 337 181.864 310.2H252.064C252.064 318.2 255.064 324.8 261.064 330C267.064 335.2 275.064 337.8 285.064 337.8C294.664 337.8 302.464 335 308.464 329.4C314.864 323.8 318.064 316.6 318.064 307.8C318.064 299.8 315.264 293.2 309.664 288C304.064 282.8 296.864 280.2 288.064 280.2H250.864V218.4H288.064C294.864 218.4 300.664 216 305.464 211.2C310.264 206.4 312.664 200.4 312.664 193.2C312.664 184.8 310.064 178.2 304.864 173.4C299.664 168.6 293.064 166.2 285.064 166.2C277.864 166.2 271.664 168.4 266.464 172.8C261.664 177.2 259.264 182.8 259.264 189.6H192.664C192.664 164.8 201.464 144.6 219.064 129C236.664 113 259.264 105 286.864 105C314.464 105 336.864 112.2 354.064 126.6C371.664 141 380.464 160 380.464 183.6C380.464 200.8 375.864 214.8 366.664 225.6C357.464 236 345.664 243.2 331.264 247.2C348.464 252 362.064 260.2 372.064 271.8C382.464 283.4 387.664 298 387.664 315.6C387.664 340.4 378.264 360.8 359.464 376.8C340.664 392.8 316.264 400.8 286.264 400.8Z"
-                                        stroke="var(--stroke-color)"
-                                        strokeWidth="2.4"
-                                        mask="url(#path-3-mask)"
-                                    />
-                                    <path
-                                        d="M78.2 167.6H53V105.2H146V400.2H78.2V167.6Z"
-                                        stroke="var(--stroke-color)"
-                                        strokeWidth="2.4"
-                                        mask="url(#path-3-mask)"
-                                    />
-                                </g>
+                <footer className="mx-auto max-w-7xl px-4 py-8 text-xs text-slate-500 sm:px-6">
+                    PLBS clickable wireframe · Demo data only
+                </footer>
 
-                                <g className="text-[#F3BEC7] opacity-100 mix-blend-multiply transition-all delay-400 duration-750 dark:text-[#733000] dark:mix-blend-normal starting:opacity-0 motion-safe:starting:-translate-x-[78px]">
-                                    <mask
-                                        id="path-4-mask"
-                                        maskUnits="userSpaceOnUse"
-                                        x="76.6643"
-                                        y="103"
-                                        width="338"
-                                        height="299"
-                                        fill="black"
-                                    >
-                                        <rect
-                                            fill="white"
-                                            x="76.6643"
-                                            y="103"
-                                            width="338"
-                                            height="299"
-                                        />
-                                        <path d="M311.929 400.8C281.129 400.8 255.929 392.4 236.329 375.6C217.129 358.8 207.529 337 207.529 310.2H277.729C277.729 318.2 280.729 324.8 286.729 330C292.729 335.2 300.729 337.8 310.729 337.8C320.329 337.8 328.129 335 334.129 329.4C340.529 323.8 343.729 316.6 343.729 307.8C343.729 299.8 340.929 293.2 335.329 288C329.729 282.8 322.529 280.2 313.729 280.2H276.529V218.4H313.729C320.529 218.4 326.329 216 331.129 211.2C335.929 206.4 338.329 200.4 338.329 193.2C338.329 184.8 335.729 178.2 330.529 173.4C325.329 168.6 318.729 166.2 310.729 166.2C303.529 166.2 297.329 168.4 292.129 172.8C287.329 177.2 284.929 182.8 284.929 189.6H218.329C218.329 164.8 227.129 144.6 244.729 129C262.329 113 284.929 105 312.529 105C340.129 105 362.529 112.2 379.729 126.6C397.329 141 406.129 160 406.129 183.6C406.129 200.8 401.529 214.8 392.329 225.6C383.129 236 371.329 243.2 356.929 247.2C374.129 252 387.729 260.2 397.729 271.8C408.129 283.4 413.329 298 413.329 315.6C413.329 340.4 403.929 360.8 385.129 376.8C366.329 392.8 341.929 400.8 311.929 400.8Z" />
-                                        <path d="M103.864 167.6H78.6643V105.2H171.664V400.2H103.864V167.6Z" />
-                                    </mask>
-                                    <path
-                                        d="M311.929 400.8C281.129 400.8 255.929 392.4 236.329 375.6C217.129 358.8 207.529 337 207.529 310.2H277.729C277.729 318.2 280.729 324.8 286.729 330C292.729 335.2 300.729 337.8 310.729 337.8C320.329 337.8 328.129 335 334.129 329.4C340.529 323.8 343.729 316.6 343.729 307.8C343.729 299.8 340.929 293.2 335.329 288C329.729 282.8 322.529 280.2 313.729 280.2H276.529V218.4H313.729C320.529 218.4 326.329 216 331.129 211.2C335.929 206.4 338.329 200.4 338.329 193.2C338.329 184.8 335.729 178.2 330.529 173.4C325.329 168.6 318.729 166.2 310.729 166.2C303.529 166.2 297.329 168.4 292.129 172.8C287.329 177.2 284.929 182.8 284.929 189.6H218.329C218.329 164.8 227.129 144.6 244.729 129C262.329 113 284.929 105 312.529 105C340.129 105 362.529 112.2 379.729 126.6C397.329 141 406.129 160 406.129 183.6C406.129 200.8 401.529 214.8 392.329 225.6C383.129 236 371.329 243.2 356.929 247.2C374.129 252 387.729 260.2 397.729 271.8C408.129 283.4 413.329 298 413.329 315.6C413.329 340.4 403.929 360.8 385.129 376.8C366.329 392.8 341.929 400.8 311.929 400.8Z"
-                                        fill="currentColor"
-                                    />
-                                    <path
-                                        d="M103.864 167.6H78.6643V105.2H171.664V400.2H103.864V167.6Z"
-                                        fill="currentColor"
-                                    />
-                                    <path
-                                        d="M311.929 400.8C281.129 400.8 255.929 392.4 236.329 375.6C217.129 358.8 207.529 337 207.529 310.2H277.729C277.729 318.2 280.729 324.8 286.729 330C292.729 335.2 300.729 337.8 310.729 337.8C320.329 337.8 328.129 335 334.129 329.4C340.529 323.8 343.729 316.6 343.729 307.8C343.729 299.8 340.929 293.2 335.329 288C329.729 282.8 322.529 280.2 313.729 280.2H276.529V218.4H313.729C320.529 218.4 326.329 216 331.129 211.2C335.929 206.4 338.329 200.4 338.329 193.2C338.329 184.8 335.729 178.2 330.529 173.4C325.329 168.6 318.729 166.2 310.729 166.2C303.529 166.2 297.329 168.4 292.129 172.8C287.329 177.2 284.929 182.8 284.929 189.6H218.329C218.329 164.8 227.129 144.6 244.729 129C262.329 113 284.929 105 312.529 105C340.129 105 362.529 112.2 379.729 126.6C397.329 141 406.129 160 406.129 183.6C406.129 200.8 401.529 214.8 392.329 225.6C383.129 236 371.329 243.2 356.929 247.2C374.129 252 387.729 260.2 397.729 271.8C408.129 283.4 413.329 298 413.329 315.6C413.329 340.4 403.929 360.8 385.129 376.8C366.329 392.8 341.929 400.8 311.929 400.8Z"
-                                        stroke="var(--stroke-color)"
-                                        strokeWidth="2.4"
-                                        mask="url(#path-4-mask)"
-                                    />
-                                    <path
-                                        d="M103.864 167.6H78.6643V105.2H171.664V400.2H103.864V167.6Z"
-                                        stroke="var(--stroke-color)"
-                                        strokeWidth="2.4"
-                                        mask="url(#path-4-mask)"
-                                    />
-                                </g>
+                {modal && (
+                    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(null); }}>
+                        <section role="dialog" aria-modal="true" aria-labelledby="modal-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-neutral-900">
+                            <div className="flex items-start justify-between gap-3">
+                                <div>
+                                    <h2 id="modal-title" className="text-xl font-bold">{modalTitle}</h2>
+                                    <p className="mt-2 text-sm text-slate-600 dark:text-neutral-400">{modalMessage}</p>
+                                </div>
+                                <button aria-label="Close dialog" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg hover:bg-slate-100 dark:hover:bg-neutral-800" onClick={() => setModal(null)}><X size={18} /></button>
+                            </div>
 
-                                <g className="text-[#F3BEC7] opacity-100 mix-blend-hard-light transition-all delay-400 duration-750 dark:text-[#4B0600] starting:opacity-0 motion-safe:starting:-translate-x-[102px]">
-                                    <mask
-                                        id="path-5-mask"
-                                        maskUnits="userSpaceOnUse"
-                                        x="102.329"
-                                        y="103"
-                                        width="338"
-                                        height="299"
-                                        fill="black"
-                                    >
-                                        <rect
-                                            fill="white"
-                                            x="102.329"
-                                            y="103"
-                                            width="338"
-                                            height="299"
-                                        />
-                                        <path d="M337.593 400.8C306.793 400.8 281.593 392.4 261.993 375.6C242.793 358.8 233.193 337 233.193 310.2H303.393C303.393 318.2 306.393 324.8 312.393 330C318.393 335.2 326.393 337.8 336.393 337.8C345.993 337.8 353.793 335 359.793 329.4C366.193 323.8 369.393 316.6 369.393 307.8C369.393 299.8 366.593 293.2 360.993 288C355.393 282.8 348.193 280.2 339.393 280.2H302.193V218.4H339.393C346.193 218.4 351.993 216 356.793 211.2C361.593 206.4 363.993 200.4 363.993 193.2C363.993 184.8 361.393 178.2 356.193 173.4C350.993 168.6 344.393 166.2 336.393 166.2C329.193 166.2 322.993 168.4 317.793 172.8C312.993 177.2 310.593 182.8 310.593 189.6H243.993C243.993 164.8 252.793 144.6 270.393 129C287.993 113 310.593 105 338.193 105C365.793 105 388.193 112.2 405.393 126.6C422.993 141 431.793 160 431.793 183.6C431.793 200.8 427.193 214.8 417.993 225.6C408.793 236 396.993 243.2 382.593 247.2C399.793 252 413.393 260.2 423.393 271.8C433.793 283.4 438.993 298 438.993 315.6C438.993 340.4 429.593 360.8 410.793 376.8C391.993 392.8 367.593 400.8 337.593 400.8Z" />
-                                        <path d="M129.529 167.6H104.329V105.2H197.329V400.2H129.529V167.6Z" />
-                                    </mask>
-                                    <path
-                                        d="M337.593 400.8C306.793 400.8 281.593 392.4 261.993 375.6C242.793 358.8 233.193 337 233.193 310.2H303.393C303.393 318.2 306.393 324.8 312.393 330C318.393 335.2 326.393 337.8 336.393 337.8C345.993 337.8 353.793 335 359.793 329.4C366.193 323.8 369.393 316.6 369.393 307.8C369.393 299.8 366.593 293.2 360.993 288C355.393 282.8 348.193 280.2 339.393 280.2H302.193V218.4H339.393C346.193 218.4 351.993 216 356.793 211.2C361.593 206.4 363.993 200.4 363.993 193.2C363.993 184.8 361.393 178.2 356.193 173.4C350.993 168.6 344.393 166.2 336.393 166.2C329.193 166.2 322.993 168.4 317.793 172.8C312.993 177.2 310.593 182.8 310.593 189.6H243.993C243.993 164.8 252.793 144.6 270.393 129C287.993 113 310.593 105 338.193 105C365.793 105 388.193 112.2 405.393 126.6C422.993 141 431.793 160 431.793 183.6C431.793 200.8 427.193 214.8 417.993 225.6C408.793 236 396.993 243.2 382.593 247.2C399.793 252 413.393 260.2 423.393 271.8C433.793 283.4 438.993 298 438.993 315.6C438.993 340.4 429.593 360.8 410.793 376.8C391.993 392.8 367.593 400.8 337.593 400.8Z"
-                                        fill="currentColor"
+                            {modal.type === 'reject' && (
+                                <label className="mt-4 grid gap-1.5 text-sm font-medium">
+                                    <span>Reason for rejection</span>
+                                    <textarea
+                                        className="min-h-24 rounded-xl border border-slate-300 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-950"
+                                        value={rejectReason}
+                                        onChange={(event) => setRejectReason(event.target.value)}
+                                        placeholder="For example: no copies available."
                                     />
-                                    <path
-                                        d="M129.529 167.6H104.329V105.2H197.329V400.2H129.529V167.6Z"
-                                        fill="currentColor"
-                                    />
-                                    <path
-                                        d="M337.593 400.8C306.793 400.8 281.593 392.4 261.993 375.6C242.793 358.8 233.193 337 233.193 310.2H303.393C303.393 318.2 306.393 324.8 312.393 330C318.393 335.2 326.393 337.8 336.393 337.8C345.993 337.8 353.793 335 359.793 329.4C366.193 323.8 369.393 316.6 369.393 307.8C369.393 299.8 366.593 293.2 360.993 288C355.393 282.8 348.193 280.2 339.393 280.2H302.193V218.4H339.393C346.193 218.4 351.993 216 356.793 211.2C361.593 206.4 363.993 200.4 363.993 193.2C363.993 184.8 361.393 178.2 356.193 173.4C350.993 168.6 344.393 166.2 336.393 166.2C329.193 166.2 322.993 168.4 317.793 172.8C312.993 177.2 310.593 182.8 310.593 189.6H243.993C243.993 164.8 252.793 144.6 270.393 129C287.993 113 310.593 105 338.193 105C365.793 105 388.193 112.2 405.393 126.6C422.993 141 431.793 160 431.793 183.6C431.793 200.8 427.193 214.8 417.993 225.6C408.793 236 396.993 243.2 382.593 247.2C399.793 252 413.393 260.2 423.393 271.8C433.793 283.4 438.993 298 438.993 315.6C438.993 340.4 429.593 360.8 410.793 376.8C391.993 392.8 367.593 400.8 337.593 400.8Z"
-                                        stroke="var(--stroke-color)"
-                                        strokeWidth="2.4"
-                                        mask="url(#path-5-mask)"
-                                    />
-                                    <path
-                                        d="M129.529 167.6H104.329V105.2H197.329V400.2H129.529V167.6Z"
-                                        stroke="var(--stroke-color)"
-                                        strokeWidth="2.4"
-                                        mask="url(#path-5-mask)"
-                                    />
-                                </g>
-                            </svg>
-                            <div className="absolute inset-0 rounded-t-lg shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.16)] lg:rounded-t-none lg:rounded-r-lg dark:shadow-[inset_0px_0px_0px_1px_#fffaed2d]"></div>
-                        </div>
-                    </main>
-                </div>
-                <div className="hidden h-14.5 lg:block"></div>
+                                </label>
+                            )}
+
+                            {modal.type === 'release' && (
+                                <label className="mt-4 flex min-h-11 items-center gap-3 text-sm">
+                                    <input type="checkbox" checked={modal.verified ?? false} onChange={(event) => setModal({ ...modal, verified: event.target.checked })} />
+                                    I verified the borrower’s student ID
+                                </label>
+                            )}
+
+                            {modal.type === 'return' && (
+                                <label className="mt-4 grid gap-1.5 text-sm font-medium">
+                                    <span>Copy condition</span>
+                                    <select className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 dark:border-neutral-700 dark:bg-neutral-950" value={modal.condition ?? 'Good'} onChange={(event) => setModal({ ...modal, condition: event.target.value as ModalState['condition'] })}>
+                                        <option>Good</option><option>Damaged</option><option>Lost</option>
+                                    </select>
+                                </label>
+                            )}
+
+                            <div className="mt-6 flex justify-end gap-2">
+                                <Button tone="secondary" onClick={() => setModal(null)}>Cancel</Button>
+                                <Button
+                                    tone={modal.type === 'reject' || modal.type === 'archive' ? 'danger' : 'primary'}
+                                    disabled={modal.type === 'release' && !modal.verified}
+                                    onClick={confirmModal}
+                                >
+                                    {modal.type === 'request' ? 'Send request' : 'Confirm'}
+                                </Button>
+                            </div>
+                        </section>
+                    </div>
+                )}
             </div>
         </>
     );
