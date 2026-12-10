@@ -1,8 +1,8 @@
-import { BookOpen } from 'lucide-react';
-import { useState } from 'react';
-import { cn } from '@/lib/utils';
+import { BookOpen } from "lucide-react";
+import { useState } from "react";
+import { cn } from "@/lib/utils";
 
-export const DEFAULT_BOOK_COVER_URL = '/storage/clean_code.jpg';
+export const DEFAULT_BOOK_COVER_URL = "/storage/clean_code.jpg";
 
 type BookCoverProps = {
     title: string;
@@ -24,7 +24,7 @@ export function BookCover({ title, coverUrl, className }: BookCoverProps) {
                 loading="lazy"
                 onError={() => setFailedSrc(resolvedSrc)}
                 className={cn(
-                    'aspect-[3/4] w-full rounded-lg border border-border bg-muted object-cover',
+                    "aspect-[3/4] w-full rounded-lg border border-border bg-muted object-cover",
                     className,
                 )}
             />
@@ -35,7 +35,7 @@ export function BookCover({ title, coverUrl, className }: BookCoverProps) {
         <div
             aria-hidden="true"
             className={cn(
-                'flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 rounded-lg border border-border bg-primary/10 p-4 text-center text-primary',
+                "flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 rounded-lg border border-border bg-primary/10 p-4 text-center text-primary",
                 className,
             )}
         >

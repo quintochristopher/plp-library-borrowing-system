@@ -226,9 +226,15 @@ class Book extends Model
 
     public function getCoverUrlAttribute(): ?string
     {
-        return $this->cover_image_path !== null
-            ? Storage::disk('public')->url($this->cover_image_path)
-            : null;
+        if ($this->cover_image_path === null) {
+            return null;
+        }
+
+        if (str_starts_with($this->cover_image_path, 'assets/') || str_starts_with($this->cover_image_path, '/')) {
+            return asset(ltrim($this->cover_image_path, '/'));
+        }
+
+        return Storage::disk('public')->url($this->cover_image_path);
     }
 
     public function getIsArchivedAttribute(): bool
