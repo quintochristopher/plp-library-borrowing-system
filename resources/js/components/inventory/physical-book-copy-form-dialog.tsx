@@ -83,7 +83,7 @@ export function PhysicalBookCopyFormDialog({
                             className="h-11"
                             name="accession_number"
                             required
-                            maxLength={255}
+                            maxLength={50}
                             readOnly={form.processing}
                             autoComplete="off"
                             aria-invalid={Boolean(form.errors.accession_number)}

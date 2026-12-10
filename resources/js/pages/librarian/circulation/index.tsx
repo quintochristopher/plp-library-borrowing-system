@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { BookCheck, BookOpenCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import AlertError from '@/components/alert-error';
@@ -6,6 +6,7 @@ import { BookReleaseDialog } from '@/components/borrowing/book-release-dialog';
 import { BookReturnForm } from '@/components/borrowing/book-return-form';
 import { BorrowingTransactionTable } from '@/components/borrowing/borrowing-transaction-table';
 import Heading from '@/components/heading';
+import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -21,12 +22,16 @@ import type {
     BorrowingRequest,
     BorrowingTransaction,
 } from '@/types/borrowing';
+import type { ReportPagination } from '@/types/reporting';
 
 type LibrarianCirculationIndexProps = {
     approvedRequests?: BorrowingRequest[];
     activeTransactions?: BorrowingTransaction[];
     allowCustomDays?: boolean;
     error?: string | null;
+    tab: 'release' | 'return';
+    timing: 'all' | 'overdue' | 'on-time';
+    pagination?: ReportPagination;
 };
 
 // PLBS Phase 3.4 (F20–F22): Librarian circulation desk for releasing approved requests
@@ -36,8 +41,10 @@ export default function LibrarianCirculationIndex({
     activeTransactions = [],
     allowCustomDays = false,
     error = null,
+    tab: activeTab,
+    timing,
+    pagination,
 }: LibrarianCirculationIndexProps) {
-    const [activeTab, setActiveTab] = useState<'release' | 'return'>('release');
     const [requestToRelease, setRequestToRelease] =
         useState<BorrowingRequest | null>(null);
     const [transactionToReturn, setTransactionToReturn] =
@@ -106,24 +113,41 @@ export default function LibrarianCirculationIndex({
 
                 <div className="flex flex-wrap gap-2 border-b border-border pb-3">
                     <Button
-                        type="button"
+                        asChild
                         variant={activeTab === 'release' ? 'default' : 'outline'}
                         className="h-11"
-                        onClick={() => setActiveTab('release')}
                     >
-                        <BookOpenCheck className="size-4" aria-hidden="true" />
-                        Ready for Release ({approvedRequests.length})
+                        <Link href="/librarian/circulation">
+                            <BookOpenCheck className="size-4" aria-hidden="true" />
+                            Ready for Release
+                        </Link>
                     </Button>
                     <Button
-                        type="button"
+                        asChild
                         variant={activeTab === 'return' ? 'default' : 'outline'}
                         className="h-11"
-                        onClick={() => setActiveTab('return')}
                     >
-                        <BookCheck className="size-4" aria-hidden="true" />
-                        Active Loans ({activeTransactions.length})
+                        <Link href="/librarian/circulation?tab=return">
+                            <BookCheck className="size-4" aria-hidden="true" />
+                            Record Returns
+                        </Link>
                     </Button>
                 </div>
+
+                {activeTab === 'return' && (
+                    <nav className="flex flex-wrap gap-2" aria-label="Loan timing">
+                        {([['all', 'All active'], ['overdue', 'Overdue'], ['on-time', 'On time']] as const).map(([value, label]) => (
+                            <Button asChild key={value} size="sm" variant={timing === value ? 'secondary' : 'outline'}>
+                                <Link
+                                    href={`/librarian/circulation?tab=return&timing=${value}`}
+                                    aria-current={timing === value ? 'page' : undefined}
+                                >
+                                    {label}
+                                </Link>
+                            </Button>
+                        ))}
+                    </nav>
+                )}
 
                 {error && (
                     <AlertError
@@ -191,7 +215,7 @@ export default function LibrarianCirculationIndex({
                                 aria-hidden="true"
                             />
                             <h2 className="text-lg font-semibold">
-                                No active loans
+                                    No matching active loans
                             </h2>
                             <p className="text-sm text-muted-foreground">
                                 Released physical books awaiting return will appear here.
@@ -204,6 +228,8 @@ export default function LibrarianCirculationIndex({
                         onReturnClick={openReturnDialog}
                     />
                 )}
+
+                {pagination && <ResultsPagination page={pagination} label="Circulation pages" />}
 
                 <BookReleaseDialog
                     request={requestToRelease}

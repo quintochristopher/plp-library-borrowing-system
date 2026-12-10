@@ -59,6 +59,7 @@ export function StaffDashboard({
                                 label="Active loans"
                                 value={summary?.active_loans}
                                 loading={loading}
+                                href={links?.activeLoans}
                             />
                             <DashboardSummaryCard
                                 label="Overdue loans"

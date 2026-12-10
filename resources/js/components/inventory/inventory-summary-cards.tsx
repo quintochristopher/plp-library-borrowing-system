@@ -5,6 +5,7 @@ import type { InventorySummary } from '@/types/inventory';
 const metrics = [
     ['total', 'Total copies'],
     ['available', 'Available status'],
+    ['reserved', 'Reserved'],
     ['borrowed', 'Borrowed'],
     ['damaged', 'Damaged'],
     ['lost', 'Lost'],
@@ -26,7 +27,7 @@ export function InventorySummaryCards({
                     Inventory totals are unavailable.
                 </p>
             ) : (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                     {metrics.map(([key, label]) => (
                         <Card key={key} className="py-4">
                             <CardContent className="px-4">

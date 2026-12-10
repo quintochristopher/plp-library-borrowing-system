@@ -138,11 +138,13 @@ export function BookReleaseDialog({
                                         : undefined
                                 }
                             >
-                                <SelectValue placeholder="First available copy" />
+                                <SelectValue placeholder="Reserved copy" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value={AUTO_COPY_VALUE}>
-                                    First available copy (automatic)
+                                    {request?.reserved_accession_number
+                                        ? `Reserved copy (${request.reserved_accession_number})`
+                                        : 'Reserved copy'}
                                 </SelectItem>
                                 {availableCopies.map((copy) => (
                                     <SelectItem

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { BorrowRequestCard } from '@/components/borrowing/borrow-request-card';
 import Heading from '@/components/heading';
+import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -97,6 +98,8 @@ export default function BorrowerRequestsIndex({
                                 <SelectItem value="rejected">
                                     Rejected
                                 </SelectItem>
+                                <SelectItem value="released">Released</SelectItem>
+                                <SelectItem value="cancelled">Cancelled</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
@@ -145,6 +148,7 @@ export default function BorrowerRequestsIndex({
                         ))}
                     </div>
                 )}
+                {requests && !loading && <ResultsPagination page={requests} label="My request pages" />}
             </div>
         </>
     );

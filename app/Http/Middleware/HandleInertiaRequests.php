@@ -60,9 +60,13 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
             ],
+            'accountsUrl' => $user?->isActive() && $user->hasVerifiedEmail() && $user->isStaff()
+                ? route($user->isAdmin() ? 'admin.accounts.index' : 'librarian.borrowers.index', absolute: false)
+                : null,
+            'accountsLabel' => $user?->isAdmin() ? 'Accounts' : 'Borrowers',
             // Share only capability decisions; controllers and policies still enforce access.
             'capabilities' => [
-                'canViewCatalog' => Route::has('books.index'),
+                'canViewCatalog' => $user?->isActive() && $user->hasVerifiedEmail() && Route::has('books.index'),
                 'canManageBooks' => $user?->can('manage-books') ?? false,
                 'canManageCategories' => $user?->can('manage-categories') ?? false,
                 // PLBS Phase 3.4 (F17–F23): Borrowing navigation and action affordances.

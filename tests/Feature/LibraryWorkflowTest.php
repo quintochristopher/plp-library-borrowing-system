@@ -1,0 +1,198 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\CopyStatus;
+use App\Enums\BorrowingRequestStatus;
+use App\Enums\BorrowingTransactionStatus;
+use App\Http\Middleware\HandleInertiaRequests;
+use App\Models\Book;
+use App\Models\BookCategory;
+use App\Models\BorrowingTransaction;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+class LibraryWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_staff_can_create_catalog_records_and_borrower_sees_real_availability(): void
+    {
+        $administrator = User::factory()->administrator()->create();
+        $librarian = User::factory()->librarian()->create();
+        $borrower = User::factory()->create();
+
+        $this->actingAs($administrator)->post(route('admin.categories.store'), ['name' => 'Reference'])
+            ->assertRedirect(route('admin.categories.index'))->assertSessionHasNoErrors();
+        $category = BookCategory::query()->firstOrFail();
+        $this->inertiaGet(route('admin.categories.index'))->assertJsonPath('props.categories.0.id', $category->id);
+
+        $this->actingAs($librarian)->post(route('librarian.books.store'), [
+            'title' => 'Practical Library Science',
+            'author' => 'A. Author',
+            'category_id' => $category->id,
+            'publication_year' => 2025,
+        ])->assertRedirect(route('librarian.books.index'))->assertSessionHasNoErrors();
+        $book = Book::query()->firstOrFail();
+        $this->inertiaGet(route('librarian.books.create'))->assertJsonPath('props.categories.0.id', $category->id);
+        $this->inertiaGet(route('librarian.books.edit', $book))->assertJsonPath('props.book.id', $book->id);
+        $this->inertiaGet(route('librarian.books.index'))->assertJsonPath('props.books.data.0.id', $book->id);
+
+        $copiesUrl = route('librarian.books.copies.index', $book);
+        $this->post(route('librarian.books.copies.store', $book), ['accession_number' => 'PLP-0042'])
+            ->assertRedirect($copiesUrl)->assertSessionHasNoErrors();
+        $copy = $book->physicalCopies()->firstOrFail();
+        $this->patch(route('librarian.books.copies.update', [$book, $copy]), ['accession_number' => 'PLP-0043'])
+            ->assertRedirect($copiesUrl)->assertSessionHasNoErrors();
+        $this->inertiaGet($copiesUrl)->assertJsonPath('props.copies.0.accession_number', 'PLP-0043');
+
+        $this->actingAs($borrower);
+        $this->inertiaGet(route('books.index', ['search' => 'Library', 'availability' => 'available']))
+            ->assertJsonPath('props.books.total', 1)
+            ->assertJsonPath('props.books.data.0.available_copies', 1);
+        $this->inertiaGet(route('books.show', $book))->assertJsonPath('props.book.availability_status', 'available');
+        $this->getJson(route('librarian.books.index'))->assertForbidden();
+        $this->getJson(route('librarian.inventory.index'))->assertForbidden();
+    }
+
+    public function test_inventory_filters_reserved_copies_and_rejects_mismatched_book_and_copy(): void
+    {
+        $librarian = User::factory()->librarian()->create();
+        $book = Book::query()->create(['title' => 'Book', 'author' => 'Author']);
+        $otherBook = Book::query()->create(['title' => 'Other Book', 'author' => 'Author']);
+        $copy = $book->physicalCopies()->create(['accession_number' => 'RES-1', 'status' => CopyStatus::Reserved]);
+
+        $this->actingAs($librarian);
+        $this->inertiaGet(route('librarian.inventory.index', ['status' => 'reserved', 'condition' => 'good']))
+            ->assertJsonPath('props.summary.reserved', 1)
+            ->assertJsonPath('props.copies.data.0.id', $copy->id);
+        $this->patchJson(route('librarian.books.copies.update', [$otherBook, $copy]), ['accession_number' => 'INVALID'])
+            ->assertNotFound();
+        $this->assertSame('RES-1', $copy->fresh()->accession_number);
+    }
+
+    public function test_archived_book_stays_in_staff_records_and_is_hidden_from_borrower(): void
+    {
+        $administrator = User::factory()->administrator()->create();
+        $borrower = User::factory()->create();
+        $book = Book::query()->create(['title' => 'Book', 'author' => 'Author']);
+
+        $this->actingAs($administrator)->delete(route('librarian.books.archive', $book))
+            ->assertRedirect(route('librarian.books.index'));
+        $this->inertiaGet(route('librarian.books.index', ['archived' => 1]))
+            ->assertJsonPath('props.books.data.0.id', $book->id);
+
+        $this->actingAs($borrower)->getJson(route('books.show', $book))->assertNotFound();
+        $this->inertiaGet(route('books.index'))->assertJsonPath('props.books.total', 0);
+    }
+
+    public function test_physical_loan_workflow_preserves_reservations_ownership_and_returns(): void
+    {
+        $firstBorrower = User::factory()->create();
+        $secondBorrower = User::factory()->create();
+        $librarian = User::factory()->librarian()->create();
+        $book = Book::query()->create(['title' => 'Physical Book', 'author' => 'Author']);
+        $copy = $book->physicalCopies()->create(['accession_number' => 'LOAN-1']);
+        $details = route('books.show', $book);
+
+        $this->actingAs($firstBorrower);
+        $this->inertiaGet($details)->assertJsonPath('props.borrowing.canRequest', true);
+        $this->from($details)->post(route('books.requests.store', $book))->assertSessionHasNoErrors();
+        $first = $firstBorrower->borrowingRequests()->firstOrFail();
+        $this->postJson(route('books.requests.store', $book))->assertUnprocessable()->assertJsonValidationErrors('request');
+
+        $this->actingAs($secondBorrower)->patchJson(route('borrower.requests.cancel', $first))->assertNotFound();
+        $this->from($details)->post(route('books.requests.store', $book))->assertSessionHasNoErrors();
+        $second = $secondBorrower->borrowingRequests()->firstOrFail();
+        $this->inertiaGet(route('borrower.requests.index'))
+            ->assertJsonPath('props.requests.total', 1)
+            ->assertJsonPath('props.requests.data.0.id', $second->id);
+
+        $this->actingAs($librarian);
+        $queue = route('librarian.requests.index');
+        $this->inertiaGet($queue)->assertJsonPath('props.requests.total', 2);
+        $this->from($queue)->post(route('librarian.requests.approve', $first))->assertSessionHasNoErrors();
+        $this->assertSame(CopyStatus::Reserved, $copy->fresh()->status);
+        $this->postJson(route('librarian.requests.approve', $second))->assertUnprocessable()->assertJsonValidationErrors('request');
+        $this->assertSame(BorrowingRequestStatus::Pending, $second->fresh()->status);
+        $this->from($queue)->post(route('librarian.requests.reject', $second), ['reason' => 'No other copy available'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(BorrowingRequestStatus::Rejected, $second->fresh()->status);
+
+        $circulation = route('librarian.circulation.index');
+        $this->inertiaGet($circulation)->assertJsonPath('props.approvedRequests.0.id', $first->id);
+        $this->from($circulation)->post(route('librarian.requests.release', $first))->assertSessionHasNoErrors();
+        $loan = BorrowingTransaction::query()->firstOrFail();
+        $this->assertSame(CopyStatus::Borrowed, $copy->fresh()->status);
+        $this->assertSame(BorrowingRequestStatus::Released, $first->fresh()->status);
+
+        $this->travel(8)->days();
+        $overdue = route('librarian.circulation.index', ['tab' => 'return', 'timing' => 'overdue']);
+        $this->inertiaGet($overdue)->assertJsonPath('props.activeTransactions.0.transaction_status', 'overdue');
+        $this->inertiaGet(route('dashboard'))
+            ->assertJsonPath('props.dashboardData.summary.overdue_loans', 1)
+            ->assertJsonPath('props.dashboardData.links.overdue', '/librarian/circulation?tab=return&timing=overdue');
+        $this->get(route('librarian.overdue.index'))->assertRedirect('/librarian/circulation?tab=return&timing=overdue');
+        $returnUrl = route('librarian.transactions.return', $loan);
+        $this->from($overdue)->post($returnUrl, ['book_condition' => 'good'])->assertSessionHasNoErrors();
+        $this->assertSame(BorrowingTransactionStatus::Returned, $loan->fresh()->status);
+        $this->assertSame(CopyStatus::Available, $copy->fresh()->status);
+        $this->postJson($returnUrl, ['book_condition' => 'lost'])->assertUnprocessable()->assertJsonValidationErrors('book_condition');
+        $this->assertSame(CopyStatus::Available, $copy->fresh()->status);
+
+        $this->inertiaGet(route('librarian.history.index', ['search' => 'LOAN-1', 'status' => 'returned']))
+            ->assertJsonPath('props.transactions.data.0.borrower.id', $firstBorrower->id);
+        $this->inertiaGet(route('librarian.reports.borrowing', ['start_date' => now()->toDateString()]))
+            ->assertJsonPath('props.totals.released', 0)
+            ->assertJsonPath('props.totals.returned', 1)
+            ->assertJsonPath('props.rows.data.0.returned', 1);
+        $this->inertiaGet(route('librarian.reports.inventory', ['status' => 'available']))
+            ->assertJsonPath('props.summary.total', 1)
+            ->assertJsonPath('props.rows.data.0.borrowable_copies', 1);
+
+        $this->actingAs($firstBorrower);
+        $this->inertiaGet(route('borrower.requests.index', ['status' => 'released']))
+            ->assertJsonPath('props.requests.data.0.transaction.transaction_status', 'returned');
+        $this->inertiaGet(route('borrower.history.index'))
+            ->assertJsonPath('props.transactions.data.0.id', $loan->id)
+            ->assertJsonMissingPath('props.transactions.data.0.borrower');
+
+        $this->actingAs($secondBorrower);
+        $this->inertiaGet(route('borrower.history.index'))->assertJsonPath('props.transactions.total', 0);
+        $this->getJson(route('librarian.history.index'))->assertForbidden();
+
+        $administrator = User::factory()->administrator()->create();
+        $this->actingAs($administrator)->getJson(route('librarian.history.index'))->assertForbidden();
+        $this->getJson(route('librarian.reports.borrowing'))->assertForbidden();
+        $this->getJson(route('librarian.reports.inventory'))->assertForbidden();
+        $this->getJson(route('borrower.history.index'))->assertForbidden();
+    }
+
+    public function test_borrower_cancellation_releases_an_approved_copy(): void
+    {
+        $borrower = User::factory()->create();
+        $librarian = User::factory()->librarian()->create();
+        $book = Book::query()->create(['title' => 'Book', 'author' => 'Author']);
+        $copy = $book->physicalCopies()->create(['accession_number' => 'CANCEL-1']);
+        $this->actingAs($borrower)->from(route('books.show', $book))->post(route('books.requests.store', $book))
+            ->assertSessionHasNoErrors();
+        $request = $borrower->borrowingRequests()->firstOrFail();
+        $this->actingAs($librarian)->from(route('librarian.requests.index'))->post(route('librarian.requests.approve', $request))
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($borrower)->from(route('borrower.requests.index'))->patch(route('borrower.requests.cancel', $request))
+            ->assertSessionHasNoErrors();
+        $this->assertSame(BorrowingRequestStatus::Cancelled, $request->fresh()->status);
+        $this->assertSame(CopyStatus::Available, $copy->fresh()->status);
+    }
+
+    private function inertiaGet(string $url): TestResponse
+    {
+        $version = app(HandleInertiaRequests::class)->version(Request::create($url));
+
+        return $this->get($url, ['X-Inertia' => 'true', 'X-Inertia-Version' => $version ?? ''])->assertOk();
+    }
+}

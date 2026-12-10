@@ -13,13 +13,11 @@ import type { AccountDetail } from '@/types/account';
 type AccountEditProps = {
     account: AccountDetail;
     updateUrl: string;
-    canUpdate: boolean;
 };
 
 export default function AccountEdit({
     account,
     updateUrl,
-    canUpdate,
 }: AccountEditProps) {
     return (
         <>
@@ -27,7 +25,7 @@ export default function AccountEdit({
             <div className="mx-auto max-w-2xl space-y-6">
                 <div>
                     <Button asChild variant="ghost" className="-ml-3">
-                        <Link href={`/admin/accounts/${account.id}`}>
+                        <Link href={account.showUrl}>
                             Back to account
                         </Link>
                     </Button>
@@ -44,21 +42,7 @@ export default function AccountEdit({
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        {/* The server must still authorize the update endpoint. */}
-                        {canUpdate ? (
-                            <AccountEditForm
-                                account={account}
-                                actionUrl={updateUrl}
-                            />
-                        ) : (
-                            <p
-                                role="alert"
-                                className="text-sm text-destructive"
-                            >
-                                You do not have permission to update this
-                                account.
-                            </p>
-                        )}
+                        <AccountEditForm account={account} actionUrl={updateUrl} />
                     </CardContent>
                 </Card>
             </div>

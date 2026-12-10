@@ -16,17 +16,22 @@ type RequestReviewDialogProps = {
     action: 'approve' | 'reject' | null;
     open: boolean;
     processing?: boolean;
+    reason: string;
+    error?: string | null;
+    onReasonChange: (reason: string) => void;
     onOpenChange: (open: boolean) => void;
     onConfirm: () => void;
 };
 
 // PLBS Phase 3.4 (F19): Confirmation dialog for librarian approve/reject actions.
-// Intentionally omits a rejection-reason field because the current schema has no reason column.
 export function RequestReviewDialog({
     request,
     action,
     open,
     processing = false,
+    reason,
+    error,
+    onReasonChange,
     onOpenChange,
     onConfirm,
 }: RequestReviewDialogProps) {
@@ -52,7 +57,7 @@ export function RequestReviewDialog({
                                 <span className="font-semibold text-foreground">
                                     {request?.book.title ?? 'this book'}
                                 </span>
-                                ? Approving marks the request ready for counter release; it does not reserve a copy.
+                                ? Approving reserves an available copy for pickup.
                             </>
                         ) : (
                             <>
@@ -69,6 +74,19 @@ export function RequestReviewDialog({
                         )}
                     </DialogDescription>
                 </DialogHeader>
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                {!isApprove && (
+                    <label className="grid gap-1 text-sm font-medium">
+                        Rejection reason (optional)
+                        <textarea
+                            value={reason}
+                            maxLength={255}
+                            onChange={(event) => onReasonChange(event.target.value)}
+                            className="rounded-md border bg-background p-2"
+                            disabled={processing}
+                        />
+                    </label>
+                )}
                 <DialogFooter>
                     <DialogClose asChild>
                         <Button

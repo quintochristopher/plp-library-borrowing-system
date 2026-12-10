@@ -1,5 +1,5 @@
 import { Badge } from '@/components/ui/badge';
-import type { AccountStatus } from '@/types/account';
+import { accountStatusLabels, type AccountStatus } from '@/types/account';
 
 export default function AccountStatusBadge({
     status,
@@ -16,7 +16,7 @@ export default function AccountStatusBadge({
                     : 'border-slate-500 text-slate-700 dark:border-slate-400 dark:text-slate-300'
             }
         >
-            {status === 'active' ? 'Active' : 'Inactive'}
+            {accountStatusLabels[status]}
         </Badge>
     );
 }

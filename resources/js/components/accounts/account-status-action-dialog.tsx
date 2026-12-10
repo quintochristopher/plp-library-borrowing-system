@@ -10,14 +10,10 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import type { AccountStatus } from '@/types/account';
+import type { AccountListItem } from '@/types/account';
 
 type AccountStatusActionDialogProps = {
-    account: {
-        id: number;
-        name: string;
-        status: AccountStatus;
-    };
+    account: AccountListItem;
     actionUrl: string;
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -30,18 +26,19 @@ export default function AccountStatusActionDialog({
     onOpenChange,
 }: AccountStatusActionDialogProps) {
     const errorSummaryRef = useRef<HTMLDivElement>(null);
-    // Submit the new state only after the administrator confirms the action.
-    const nextStatus: AccountStatus =
-        account.status === 'active' ? 'inactive' : 'active';
-    const action = nextStatus === 'active' ? 'Activate' : 'Deactivate';
+    const [nextStatus] = account.statusOptions;
+    const reviewing = account.status === 'pending';
+    const action = nextStatus === 'inactive' ? 'Deactivate' : 'Activate';
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{action} account?</DialogTitle>
+                    <DialogTitle>{reviewing ? 'Review borrower registration' : `${action} account?`}</DialogTitle>
                     <DialogDescription>
-                        {nextStatus === 'active'
+                        {reviewing
+                            ? `Review the registration for ${account.name}.`
+                            : nextStatus === 'active'
                             ? `This will allow ${account.name} to use their account again.`
                             : `${account.name} will no longer be able to use their account.`}
                     </DialogDescription>
@@ -62,14 +59,25 @@ export default function AccountStatusActionDialog({
                             >
                                 <FormErrorSummary
                                     errors={errors}
-                                    title={`Unable to ${action.toLowerCase()} this account.`}
+                                    title="Unable to update account status."
                                 />
                             </div>
-                            <input
-                                type="hidden"
-                                name="status"
-                                value={nextStatus}
-                            />
+                            {reviewing ? (
+                                <>
+                                    <label className="grid gap-1">
+                                        Decision
+                                        <select name="status" defaultValue="" required className="rounded-md border bg-background p-2">
+                                            <option value="" disabled>Select a decision</option>
+                                            <option value="active">Approve</option>
+                                            <option value="rejected">Reject</option>
+                                        </select>
+                                    </label>
+                                    <label className="grid gap-1">
+                                        Rejection reason (optional)
+                                        <textarea name="rejection_reason" maxLength={255} className="rounded-md border bg-background p-2" />
+                                    </label>
+                                </>
+                            ) : <input type="hidden" name="status" value={nextStatus} />}
                             <DialogFooter>
                                 <Button
                                     type="button"
@@ -87,7 +95,7 @@ export default function AccountStatusActionDialog({
                                     }
                                     disabled={processing}
                                 >
-                                    {processing ? 'Saving…' : action}
+                                    {processing ? 'Saving…' : reviewing ? 'Save decision' : action}
                                 </Button>
                             </DialogFooter>
                         </>

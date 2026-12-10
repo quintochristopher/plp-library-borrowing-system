@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -24,6 +26,16 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        Gate::define('manage-books', fn (User $user) => $user->isStaff());
+        Gate::define('manage-categories', fn (User $user) => $user->isAdmin());
+        Gate::define('manage-inventory', fn (User $user) => $user->isLibrarian());
+        Gate::define('request-physical-borrowing', fn (User $user) => $user->isBorrower());
+        Gate::define('view-borrowing-requests', fn (User $user) => $user->isBorrower());
+        Gate::define('manage-borrowing', fn (User $user) => $user->isStaff());
+        Gate::define('view-own-borrowing-history', fn (User $user) => $user->isBorrower());
+        Gate::define('view-library-borrowing-history', fn (User $user) => $user->isLibrarian());
+        Gate::define('view-library-reports', fn (User $user) => $user->isLibrarian());
     }
 
     /**

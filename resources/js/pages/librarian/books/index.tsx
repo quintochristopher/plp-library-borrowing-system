@@ -5,6 +5,7 @@ import AlertError from '@/components/alert-error';
 import { ArchiveBookDialog } from '@/components/books/archive-book-dialog';
 import { BookTable } from '@/components/books/book-table';
 import Heading from '@/components/heading';
+import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -137,6 +138,8 @@ export default function LibrarianBooksIndex({
                         canArchive={permissions.canArchive}
                     />
                 )}
+
+                {books && !loading && <ResultsPagination page={books} label="Manage books pages" />}
 
                 <ArchiveBookDialog
                     book={bookToArchive}

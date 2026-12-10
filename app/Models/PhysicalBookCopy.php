@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\BorrowingTransactionStatus;
+use App\Enums\BookCondition;
 use App\Enums\CopyStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -93,5 +94,14 @@ class PhysicalBookCopy extends Model
     public function isAvailable(): bool
     {
         return $this->status === CopyStatus::Available;
+    }
+
+    public function condition(): BookCondition
+    {
+        return match ($this->status) {
+            CopyStatus::Damaged => BookCondition::Damaged,
+            CopyStatus::Lost => BookCondition::Lost,
+            default => BookCondition::Good,
+        };
     }
 }

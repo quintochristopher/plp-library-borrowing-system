@@ -2,7 +2,7 @@ import type { Book, PaginationLink } from '@/types/book';
 
 // PLBS Phase 3.4 (F17–F23): Canonical borrowing status and condition unions
 // matching app/Enums/{BorrowingRequestStatus,BorrowingTransactionStatus,BookCondition}.
-export type BorrowingRequestStatus = 'pending' | 'approved' | 'rejected';
+export type BorrowingRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled' | 'released';
 
 export type BorrowingTransactionStatus = 'borrowed' | 'returned' | 'overdue';
 
@@ -46,11 +46,15 @@ export type BorrowingTransaction = {
 export type BorrowingRequest = {
     id: number;
     borrower: BorrowingUserSummary;
-    book: Pick<Book, 'id' | 'title' | 'author' | 'availability_status'>;
+    book: Pick<Book, 'id' | 'title' | 'author' | 'availability_status' | 'is_archived'>;
     request_status: BorrowingRequestStatus;
     request_date: string;
     reviewed_by?: BorrowingUserSummary | null;
     reviewed_at?: string | null;
+    pickup_deadline?: string | null;
+    rejection_reason?: string | null;
+    cancel_url?: string | null;
+    reserved_accession_number?: string | null;
     // Populated only after a librarian releases a physical copy at the counter.
     transaction?: BorrowingTransaction | null;
     available_copies?: PhysicalBookCopySummary[];
@@ -69,6 +73,8 @@ export type PaginatedBorrowingRequests = {
     total: number;
     from: number | null;
     to: number | null;
+    prev_page_url: string | null;
+    next_page_url: string | null;
     links?: PaginationLink[];
 };
 

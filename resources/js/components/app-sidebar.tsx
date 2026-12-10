@@ -1,6 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
-    AlertTriangle,
     BookCopy,
     BookOpen,
     BookOpenCheck,
@@ -11,6 +10,7 @@ import {
     Inbox,
     LayoutGrid,
     Package,
+    Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
@@ -36,8 +36,12 @@ export function AppSidebar() {
         librarianHistoryUrl,
         borrowingReportUrl,
         inventoryReportUrl,
+        accountsUrl,
+        accountsLabel,
     } = usePage<{
         capabilities: CatalogCapabilities;
+        accountsUrl: string | null;
+        accountsLabel: string;
     }>().props;
     // Keep management links hidden unless the server reports the matching capability.
     const mainNavItems: NavItem[] = [
@@ -46,6 +50,7 @@ export function AppSidebar() {
             href: dashboard(),
             icon: LayoutGrid,
         },
+        ...(accountsUrl ? [{ title: accountsLabel, href: accountsUrl, icon: Users }] : []),
         ...(capabilities.canViewCatalog
             ? [
                   {
@@ -72,7 +77,7 @@ export function AppSidebar() {
             ? [
                   {
                       title: 'Manage Books',
-                      href: '/admin/books',
+                      href: '/librarian/books',
                       icon: BookCopy,
                   },
               ]
@@ -98,11 +103,6 @@ export function AppSidebar() {
                       title: 'Circulation',
                       href: '/librarian/circulation',
                       icon: BookOpenCheck,
-                  },
-                  {
-                      title: 'Overdue',
-                      href: '/librarian/overdue',
-                      icon: AlertTriangle,
                   },
               ]
             : []),

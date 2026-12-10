@@ -1,6 +1,7 @@
-import { Link } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import { RequestStatusBadge } from '@/components/borrowing/request-status-badge';
 import { TransactionStatusBadge } from '@/components/borrowing/transaction-status-badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { BorrowingRequest } from '@/types/borrowing';
 
@@ -16,18 +17,19 @@ export function BorrowRequestCard({
     bookHref,
 }: BorrowRequestCardProps) {
     const targetHref = bookHref ?? `/books/${request.book.id}`;
+    const cancellation = useForm<{ request?: string }>({});
 
     return (
         <Card className="py-4">
             <CardContent className="space-y-3 px-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1">
-                        <Link
+                        {request.book.is_archived ? <p className="font-semibold">{request.book.title}</p> : <Link
                             href={targetHref}
                             className="font-semibold hover:text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
                         >
                             {request.book.title}
-                        </Link>
+                        </Link>}
                         <p className="text-sm text-muted-foreground">
                             {request.book.author}
                         </p>
@@ -56,6 +58,24 @@ export function BorrowRequestCard({
                         </div>
                     )}
                 </dl>
+
+                {request.request_status === 'approved' && request.pickup_deadline && (
+                    <p className="text-sm">Pick up by {request.pickup_deadline}.</p>
+                )}
+                {request.rejection_reason && <p className="text-sm">Reason for rejection: {request.rejection_reason}</p>}
+                {request.cancel_url && (
+                    <div className="space-y-2">
+                        {cancellation.errors.request && <p role="alert" className="text-sm text-destructive">{cancellation.errors.request}</p>}
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={cancellation.processing}
+                            onClick={() => request.cancel_url && cancellation.patch(request.cancel_url, { preserveScroll: true })}
+                        >
+                            Cancel request
+                        </Button>
+                    </div>
+                )}
 
                 {request.transaction && (
                     <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3 text-xs">

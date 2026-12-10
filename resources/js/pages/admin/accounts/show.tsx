@@ -15,18 +15,13 @@ import type { AccountDetail } from '@/types/account';
 
 type AccountShowProps = {
     account: AccountDetail;
-    statusActionUrl: string;
-    // These flags control visibility only; the server must enforce permissions.
-    canUpdate: boolean;
-    canChangeStatus: boolean;
+    indexUrl: string;
     errorMessage?: string;
 };
 
 export default function AccountShow({
     account,
-    statusActionUrl,
-    canUpdate,
-    canChangeStatus,
+    indexUrl,
     errorMessage,
 }: AccountShowProps) {
     const [statusDialogOpen, setStatusDialogOpen] = useState(false);
@@ -35,6 +30,9 @@ export default function AccountShow({
         <>
             <Head title={`Account: ${account.name}`} />
             <div className="mx-auto max-w-3xl space-y-6">
+                <Button asChild variant="ghost">
+                    <Link href={indexUrl}>Back to list</Link>
+                </Button>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-semibold">
@@ -45,16 +43,16 @@ export default function AccountShow({
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        {canUpdate && (
+                        {account.editUrl && (
                             <Button asChild variant="outline">
                                 <Link
-                                    href={`/admin/accounts/${account.id}/edit`}
+                                    href={account.editUrl}
                                 >
                                     Edit account
                                 </Link>
                             </Button>
                         )}
-                        {canChangeStatus && (
+                        {account.statusUrl && (
                             <Button
                                 variant={
                                     account.status === 'active'
@@ -63,7 +61,9 @@ export default function AccountShow({
                                 }
                                 onClick={() => setStatusDialogOpen(true)}
                             >
-                                {account.status === 'active'
+                                {account.status === 'pending'
+                                    ? 'Review registration'
+                                    : account.status === 'active'
                                     ? 'Deactivate account'
                                     : 'Activate account'}
                             </Button>
@@ -112,6 +112,18 @@ export default function AccountShow({
                                         : 'Not verified'}
                                 </dd>
                             </div>
+                            {account.student_id && (
+                                <div>
+                                    <dt className="text-sm text-muted-foreground">Student ID</dt>
+                                    <dd>{account.student_id}</dd>
+                                </div>
+                            )}
+                            {account.rejection_reason && (
+                                <div>
+                                    <dt className="text-sm text-muted-foreground">Rejection reason</dt>
+                                    <dd>{account.rejection_reason}</dd>
+                                </div>
+                            )}
                             <div>
                                 <dt className="text-sm text-muted-foreground">
                                     Created
@@ -127,13 +139,10 @@ export default function AccountShow({
                 </Card>
             </div>
 
-            {canChangeStatus && (
+            {account.statusUrl && (
                 <AccountStatusActionDialog
                     account={account}
-                    actionUrl={statusActionUrl.replace(
-                        ':account',
-                        String(account.id),
-                    )}
+                    actionUrl={account.statusUrl}
                     open={statusDialogOpen}
                     onOpenChange={setStatusDialogOpen}
                 />

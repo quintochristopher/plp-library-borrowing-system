@@ -15,7 +15,6 @@ type BorrowRequestActionProps = {
 };
 
 // PLBS Phase 3.4 (F17): Book-detail action for submitting a physical borrowing request.
-// Approval does not reserve a copy, and the server remains authoritative if availability changes.
 export function BorrowRequestAction({
     book,
     borrowingState,
@@ -81,7 +80,7 @@ export function BorrowRequestAction({
                         </p>
                     ) : (
                         <p className="text-sm text-muted-foreground">
-                            Submit a request for librarian review. Approval does not hold a copy until counter release.
+                            Submit a request for staff review. An approved request reserves a copy for pickup.
                         </p>
                     )}
                 </div>

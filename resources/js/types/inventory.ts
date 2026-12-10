@@ -5,6 +5,7 @@ import type { BookCondition, PhysicalBookCopySummary } from '@/types/borrowing';
 // while condition shares the vocabulary used by circulation.
 export const copyStatuses = [
     'available',
+    'reserved',
     'borrowed',
     'damaged',
     'lost',

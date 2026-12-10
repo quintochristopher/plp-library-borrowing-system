@@ -31,6 +31,8 @@ const STATUS_META: Record<
         variant: 'destructive',
         Icon: XCircle,
     },
+    cancelled: { label: 'Cancelled', variant: 'outline', Icon: XCircle },
+    released: { label: 'Released', variant: 'default', Icon: CheckCircle2 },
 };
 
 // PLBS Phase 3.4 (F18–F19): Pairs icon and text with semantic color so request state

@@ -65,6 +65,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
             'status' => $request->session()->get('status'),
+            'awaitingApproval' => $request->user()?->isPendingApproval() ?? false,
         ]));
 
         Fortify::registerView(fn () => Inertia::render('auth/register', [

@@ -4,6 +4,7 @@ import type { CopyStatus } from '@/types/inventory';
 
 const statusDisplay = {
     available: { label: 'Available', icon: CircleCheck, variant: 'secondary' },
+    reserved: { label: 'Reserved', icon: Clock, variant: 'outline' },
     borrowed: { label: 'Borrowed', icon: Clock, variant: 'outline' },
     damaged: { label: 'Damaged', icon: CircleAlert, variant: 'outline' },
     lost: { label: 'Lost', icon: CircleMinus, variant: 'destructive' },

@@ -33,7 +33,7 @@ export type BorrowerDashboardData = DashboardState & {
 export type StaffDashboardData = DashboardState & {
     variant: 'staff';
     inventory?: InventorySummary;
-    links?: { requests?: string; circulation?: string; overdue?: string };
+    links?: { requests?: string; circulation?: string; activeLoans?: string; overdue?: string };
 };
 
 export type DashboardData = BorrowerDashboardData | StaffDashboardData;

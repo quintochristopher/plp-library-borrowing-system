@@ -5,6 +5,7 @@ import AlertError from '@/components/alert-error';
 import { BorrowRequestTable } from '@/components/borrowing/borrow-request-table';
 import { RequestReviewDialog } from '@/components/borrowing/request-review-dialog';
 import Heading from '@/components/heading';
+import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -48,13 +49,14 @@ export default function LibrarianRequestsIndex({
         'approve' | 'reject' | null
     >(null);
     const [reviewing, setReviewing] = useState(false);
+    const [reason, setReason] = useState('');
     const [actionError, setActionError] = useState<string | null>(null);
 
     const items = requests?.data ?? [];
 
     const applyFilters = (nextStatus: string, nextSearch: string) => {
         const query: Record<string, string> = {};
-        if (nextStatus !== ALL_STATUS) query.status = nextStatus;
+        query.status = nextStatus;
         if (nextSearch.trim()) query.search = nextSearch.trim();
 
         router.get('/librarian/requests', query, {
@@ -82,7 +84,7 @@ export default function LibrarianRequestsIndex({
 
         router.post(
             endpoint,
-            {},
+            reviewAction === 'reject' ? { reason } : {},
             {
                 preserveScroll: true,
                 onStart: () => setReviewing(true),
@@ -156,6 +158,8 @@ export default function LibrarianRequestsIndex({
                                 <SelectItem value="rejected">
                                     Rejected
                                 </SelectItem>
+                                <SelectItem value="released">Released</SelectItem>
+                                <SelectItem value="cancelled">Cancelled</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
@@ -200,21 +204,29 @@ export default function LibrarianRequestsIndex({
                     <BorrowRequestTable
                         requests={items}
                         onApproveClick={(req) => {
+                            setActionError(null);
                             setSelectedRequest(req);
                             setReviewAction('approve');
                         }}
                         onRejectClick={(req) => {
+                            setActionError(null);
+                            setReason('');
                             setSelectedRequest(req);
                             setReviewAction('reject');
                         }}
                     />
                 )}
 
+                {requests && !loading && <ResultsPagination page={requests} label="Borrowing request pages" />}
+
                 <RequestReviewDialog
                     request={selectedRequest}
                     action={reviewAction}
                     open={Boolean(selectedRequest && reviewAction)}
                     processing={reviewing}
+                    reason={reason}
+                    error={actionError}
+                    onReasonChange={setReason}
                     onOpenChange={(open) => {
                         if (!open) {
                             setSelectedRequest(null);

@@ -4,7 +4,7 @@ import FormErrorSummary from '@/components/forms/form-error-summary';
 import FormField from '@/components/forms/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import type { AccountDetail } from '@/types/account';
+import { accountRoleLabels, type AccountDetail } from '@/types/account';
 
 type AccountEditFormProps = {
     account: AccountDetail;
@@ -72,7 +72,7 @@ export default function AccountEditForm({
                             />
                         )}
                     </FormField>
-                    <FormField id="role" label="Role" error={errors.role}>
+                    {account.canChangeRole ? <FormField id="role" label="Role" error={errors.role}>
                         {(attributes) => (
                             <select
                                 {...attributes}
@@ -81,15 +81,12 @@ export default function AccountEditForm({
                                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                                 required
                             >
-                                <option value="administrator">
-                                    Administrator
-                                </option>
-                                <option value="borrower">
-                                    Student / Borrower
-                                </option>
+                                {Object.entries(accountRoleLabels).map(([role, label]) => (
+                                    <option key={role} value={role}>{label}</option>
+                                ))}
                             </select>
                         )}
-                    </FormField>
+                    </FormField> : <input type="hidden" name="role" value={account.role} />}
                     <Button type="submit" disabled={processing}>
                         {processing ? 'Saving…' : 'Save changes'}
                     </Button>

@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\CopyStatus;
 use App\Models\BorrowingRequest;
 use App\Models\BorrowingTransaction;
-use App\Models\PhysicalBookCopy;
 use App\Models\User;
+use App\Services\InventoryService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,12 +13,12 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, InventoryService $inventory): Response
     {
         $user = $request->user();
 
         $dashboardData = match (true) {
-            $user->isStaff() => $this->staffDashboard(),
+            $user->isStaff() => $this->staffDashboard($inventory),
             $user->isBorrower() => $this->borrowerDashboard($user),
             default => null,
         };
@@ -38,6 +37,11 @@ class DashboardController extends Controller
         return [
             'variant' => 'borrower',
             'summary' => $this->borrowingSummary($requests, $loans),
+            'links' => [
+                'catalog' => route('books.index', absolute: false),
+                'requests' => route('borrower.requests.index', absolute: false),
+                'history' => route('borrower.history.index', absolute: false),
+            ],
             'dueLoans' => $loans->active()->with('book')
                 ->orderBy('due_at')
                 ->orderBy('id')
@@ -55,22 +59,18 @@ class DashboardController extends Controller
         ];
     }
 
-    private function staffDashboard(): array
+    private function staffDashboard(InventoryService $inventory): array
     {
-        $counts = PhysicalBookCopy::query()->toBase()
-            ->selectRaw('status, count(*) as total')
-            ->groupBy('status')
-            ->pluck('total', 'status');
-
-        $inventory = ['total' => (int) $counts->sum()];
-        foreach (CopyStatus::cases() as $status) {
-            $inventory[$status->value] = (int) $counts->get($status->value, 0);
-        }
-
         return [
             'variant' => 'staff',
             'summary' => $this->borrowingSummary(BorrowingRequest::query(), BorrowingTransaction::query()),
-            'inventory' => $inventory,
+            'inventory' => $inventory->statusSummary(),
+            'links' => [
+                'requests' => route('librarian.requests.index', absolute: false),
+                'circulation' => route('librarian.circulation.index', absolute: false),
+                'activeLoans' => route('librarian.circulation.index', ['tab' => 'return'], absolute: false),
+                'overdue' => route('librarian.circulation.index', ['tab' => 'return', 'timing' => 'overdue'], absolute: false),
+            ],
         ];
     }
 
