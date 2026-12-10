@@ -26,6 +26,11 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
+        $studentId = $input['student_id'] ?? null;
+        if (is_string($studentId) && preg_match('/^[0-9]{2}-[0-9]{5}$/', $studentId) === 1) {
+            $input['student_id'] = str_replace('-', '', $studentId);
+        }
+
         Validator::make($input, [
             ...$this->profileRules(),
             'student_id' => [

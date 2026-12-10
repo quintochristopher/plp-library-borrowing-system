@@ -91,13 +91,20 @@ export default function Register({ passwordRules }: Props) {
                                         required
                                         name="student_id"
                                         inputMode="numeric"
-                                        minLength={7}
-                                        maxLength={7}
-                                        pattern="[0-9]{7}"
+                                        minLength={8}
+                                        maxLength={8}
+                                        pattern="[0-9]{2}-[0-9]{5}"
                                         onChange={(event) => {
-                                            event.currentTarget.value = event.currentTarget.value
-                                                .replace(/[^0-9]/g, '')
-                                                .slice(0, 7);
+                                            const input = event.currentTarget;
+                                            const raw = input.value;
+                                            const digits = raw.replace(/[^0-9]/g, '').slice(0, 7);
+                                            const formatted = digits.length > 2
+                                                ? `${digits.slice(0, 2)}-${digits.slice(2)}`
+                                                : digits.length === 2 && raw.includes('-')
+                                                  ? `${digits}-`
+                                                  : digits;
+
+                                            input.value = formatted;
                                         }}
                                         className="h-11"
                                         aria-invalid={Boolean(errors.student_id)}

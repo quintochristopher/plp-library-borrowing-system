@@ -37,7 +37,7 @@ class RegistrationTest extends TestCase
         $response = $this->post(route('register.store'), [
             'name' => 'Test User',
             'email' => 'test@example.com',
-            'student_id' => '2300123',
+            'student_id' => '23-00789',
             'password' => 'password',
             'password_confirmation' => 'password',
         ]);
@@ -53,7 +53,7 @@ class RegistrationTest extends TestCase
         $this->assertFalse(Route::has('verification.notice'));
         $this->assertDatabaseHas('users', [
             'email' => 'test@example.com',
-            'student_id' => '2300123',
+            'student_id' => '2300789',
         ]);
     }
 
@@ -84,7 +84,7 @@ class RegistrationTest extends TestCase
 
     public function test_student_id_must_be_exactly_seven_digits(): void
     {
-        foreach (['230012', '23001234', '23a0123', '23-00123'] as $index => $studentId) {
+        foreach (['230012', '23001234', '23a0123', '23--00789'] as $index => $studentId) {
             $this->from(route('register'))->post(route('register.store'), [
                 'name' => 'Test User',
                 'email' => "test{$index}@example.com",
