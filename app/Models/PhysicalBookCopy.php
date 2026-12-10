@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use App\Enums\BorrowingTransactionStatus;
 use App\Enums\BookCondition;
+use App\Enums\BorrowingTransactionStatus;
 use App\Enums\CopyStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string $accession_number
  * @property CopyStatus $status
  * @property string|null $notes
+ * @property bool $repair_flagged
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -31,6 +32,7 @@ class PhysicalBookCopy extends Model
         'accession_number',
         'status',
         'notes',
+        'repair_flagged',
     ];
 
     /**
@@ -40,6 +42,7 @@ class PhysicalBookCopy extends Model
     {
         return [
             'status' => CopyStatus::class,
+            'repair_flagged' => 'boolean',
         ];
     }
 

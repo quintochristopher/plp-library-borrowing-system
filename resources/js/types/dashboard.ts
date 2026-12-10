@@ -56,7 +56,56 @@ export type BorrowerDashboardData = DashboardState & {
 export type StaffDashboardData = DashboardState & {
     variant: 'staff';
     inventory?: InventorySummary;
-    links?: { requests?: string; circulation?: string; activeLoans?: string; overdue?: string };
+    links?: {
+        requests?: string;
+        circulation?: string;
+        activeLoans?: string;
+        overdue?: string;
+    };
+    admin?: {
+        trends: DashboardTrends;
+        inventoryHealth: DashboardInventoryHealth;
+        mostBorrowed: MostBorrowedBook[];
+    };
+};
+
+type DashboardBook = {
+    id: number;
+    title: string;
+    href: string;
+};
+
+export type MostBorrowedBook = DashboardBook & {
+    coverUrl: string | null;
+    checkoutCount: number;
+};
+
+export type DashboardTrends = {
+    volume: Record<
+        'daily' | 'weekly' | 'monthly',
+        { date: string; count: number }[]
+    >;
+    hours: number[][];
+    averageDays: number | null;
+    returns: {
+        date: string;
+        onTime: number;
+        late: number;
+        averageDays: number | null;
+    }[];
+};
+
+export type DashboardInventoryHealth = {
+    activeTitles: number;
+    repairFlagged: number;
+    lostThisMonth: number;
+    damagedThisMonth: number;
+    neverBorrowedCount: number;
+    neverBorrowed: DashboardBook[];
+    lowStock: (DashboardBook & {
+        availableCopies: number;
+        checkoutCount: number;
+    })[];
 };
 
 export type DashboardData = BorrowerDashboardData | StaffDashboardData;
