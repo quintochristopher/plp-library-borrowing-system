@@ -1,5 +1,4 @@
-import { Search, X } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { Loader2, Search, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,23 +16,25 @@ type BookCatalogToolbarProps = {
     filters: BookFilters;
     categories: BookCategory[];
     years: number[];
+    onSearchChange: (search: string) => void;
     onFilterChange: (next: BookFilters) => void;
     onClearFilters: () => void;
-    disabled?: boolean;
+    loading?: boolean;
 };
 
 // Sentinel value because Radix SelectItem rejects empty string values.
 const ALL_VALUE = 'all';
 
-// PLBS Phase 3.2 (F7–F8): Labelled search and category/year/availability filter controls
-// designed to sync with URL query parameters via the parent page.
+// PLBS Phase 3.2 (F7–F8): Live search and category/year/availability filter controls
+// designed to sync with URL query parameters via the parent page without interrupting typing.
 export function BookCatalogToolbar({
     filters,
     categories,
     years,
+    onSearchChange,
     onFilterChange,
     onClearFilters,
-    disabled = false,
+    loading = false,
 }: BookCatalogToolbarProps) {
     const hasActiveFilters = Boolean(
         filters.search ||
@@ -42,11 +43,6 @@ export function BookCatalogToolbar({
             filters.availability,
     );
 
-    const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        onFilterChange(filters);
-    };
-
     const selectedCategoryLabel = categories.find(
         (cat) => String(cat.id) === filters.category,
     )?.name;
@@ -54,42 +50,30 @@ export function BookCatalogToolbar({
     return (
         <section
             aria-label="Catalog search and filters"
-            className="space-y-4 rounded-xl border border-border bg-card p-4"
+            className="space-y-4 rounded-xl border border-border/80 bg-card p-4 shadow-xs"
         >
-            <form
-                onSubmit={handleSearchSubmit}
-                className="grid gap-4 md:grid-cols-2 lg:grid-cols-5"
-            >
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
                 <div className="space-y-2 lg:col-span-2">
                     <Label htmlFor="catalog-search">Search catalog</Label>
-                    <div className="relative flex gap-2">
-                        <div className="relative flex-1">
-                            <Search
-                                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                    <div className="relative">
+                        <Search
+                            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <Input
+                            id="catalog-search"
+                            type="search"
+                            value={filters.search ?? ''}
+                            onChange={(e) => onSearchChange(e.target.value)}
+                            placeholder="Search by title or author..."
+                            className="h-11 pr-9 pl-9"
+                        />
+                        {loading && (
+                            <Loader2
+                                className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
                                 aria-hidden="true"
                             />
-                            <Input
-                                id="catalog-search"
-                                type="search"
-                                value={filters.search ?? ''}
-                                onChange={(e) =>
-                                    onFilterChange({
-                                        ...filters,
-                                        search: e.target.value,
-                                    })
-                                }
-                                placeholder="Search by title or author"
-                                className="h-11 pl-9"
-                                disabled={disabled}
-                            />
-                        </div>
-                        <Button
-                            type="submit"
-                            className="h-11"
-                            disabled={disabled}
-                        >
-                            Search
-                        </Button>
+                        )}
                     </div>
                 </div>
 
@@ -103,9 +87,11 @@ export function BookCatalogToolbar({
                                 category: value === ALL_VALUE ? '' : value,
                             })
                         }
-                        disabled={disabled}
                     >
-                        <SelectTrigger id="catalog-category" className="h-11 w-full">
+                        <SelectTrigger
+                            id="catalog-category"
+                            className="h-11 w-full"
+                        >
                             <SelectValue placeholder="All categories" />
                         </SelectTrigger>
                         <SelectContent>
@@ -134,7 +120,6 @@ export function BookCatalogToolbar({
                                 year: value === ALL_VALUE ? '' : value,
                             })
                         }
-                        disabled={disabled}
                     >
                         <SelectTrigger id="catalog-year" className="h-11 w-full">
                             <SelectValue placeholder="All years" />
@@ -160,7 +145,6 @@ export function BookCatalogToolbar({
                                 availability: value === ALL_VALUE ? '' : value,
                             })
                         }
-                        disabled={disabled}
                     >
                         <SelectTrigger
                             id="catalog-availability"
@@ -179,7 +163,7 @@ export function BookCatalogToolbar({
                         </SelectContent>
                     </Select>
                 </div>
-            </form>
+            </div>
 
             {hasActiveFilters && (
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
@@ -212,9 +196,8 @@ export function BookCatalogToolbar({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="min-h-11"
+                        className="h-9"
                         onClick={onClearFilters}
-                        disabled={disabled}
                     >
                         <X className="size-4" aria-hidden="true" />
                         Clear filters

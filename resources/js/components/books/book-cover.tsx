@@ -1,5 +1,8 @@
 import { BookOpen } from 'lucide-react';
+import { useState } from 'react';
 import { cn } from '@/lib/utils';
+
+export const DEFAULT_BOOK_COVER_URL = '/storage/clean_code.jpg';
 
 type BookCoverProps = {
     title: string;
@@ -7,16 +10,21 @@ type BookCoverProps = {
     className?: string;
 };
 
-// PLBS Phase 3.2 (F6, F9, F10): Render an approved cover image when present;
-// otherwise render a decorative semantic placeholder hidden from screen readers.
+// PLBS Phase 3.2 (F6, F9, F10): Render the book's cover image or the default
+// placeholder cover, falling back to a semantic placeholder if loading fails.
 export function BookCover({ title, coverUrl, className }: BookCoverProps) {
-    if (coverUrl) {
+    const resolvedSrc = coverUrl || DEFAULT_BOOK_COVER_URL;
+    const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+    if (failedSrc !== resolvedSrc) {
         return (
             <img
-                src={coverUrl}
+                src={resolvedSrc}
                 alt={`Cover of ${title}`}
+                loading="lazy"
+                onError={() => setFailedSrc(resolvedSrc)}
                 className={cn(
-                    'aspect-[3/4] w-full rounded-lg border border-border object-cover bg-muted',
+                    'aspect-[3/4] w-full rounded-lg border border-border bg-muted object-cover',
                     className,
                 )}
             />
