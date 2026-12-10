@@ -16,7 +16,22 @@ export type BorrowingDashboardSummary = Partial<
 export type DashboardLoan = Pick<
     BorrowingTransaction,
     'id' | 'book' | 'due_date' | 'transaction_status'
->;
+> & {
+    copy?: { accession_number: string } | null;
+    overdue_days?: number;
+};
+
+export type DashboardPickupRequest = {
+    id: number;
+    book: {
+        id: number;
+        title: string;
+        author: string;
+    };
+    copy?: { accession_number: string } | null;
+    pickup_deadline?: string | null;
+    approved_at?: string | null;
+};
 
 type DashboardState = {
     summary?: BorrowingDashboardSummary;
@@ -27,7 +42,15 @@ type DashboardState = {
 export type BorrowerDashboardData = DashboardState & {
     variant: 'borrower';
     dueLoans?: DashboardLoan[];
-    links?: { catalog?: string; requests?: string; history?: string };
+    readyForPickup?: DashboardPickupRequest[];
+    links?: {
+        catalog?: string;
+        requests?: string;
+        pendingRequests?: string;
+        readyForPickup?: string;
+        history?: string;
+        overdueLoans?: string;
+    };
 };
 
 export type StaffDashboardData = DashboardState & {

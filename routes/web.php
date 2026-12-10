@@ -5,6 +5,7 @@ use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CirculationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LibraryReportingController;
+use App\Http\Controllers\StudentDashboardController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -21,7 +22,7 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
     })->name('dashboard');
 
     Route::middleware('role:borrower')->group(function () {
-        Route::inertia('student', 'student/dashboard')->name('student.dashboard');
+        Route::get('student', StudentDashboardController::class)->name('student.dashboard');
     });
 
     Route::middleware('role:librarian,administrator')->group(function () {

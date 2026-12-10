@@ -40,9 +40,12 @@ class DashboardController extends Controller
             'links' => [
                 'catalog' => route('books.index', absolute: false),
                 'requests' => route('borrower.requests.index', absolute: false),
+                'pendingRequests' => route('borrower.requests.index', ['status' => 'pending'], absolute: false),
+                'readyForPickup' => route('borrower.requests.index', ['status' => 'approved'], absolute: false),
                 'history' => route('borrower.history.index', absolute: false),
+                'overdueLoans' => route('borrower.history.index', ['status' => 'overdue'], absolute: false),
             ],
-            'dueLoans' => $loans->active()->with('book')
+            'dueLoans' => (clone $loans)->active()->with(['book', 'copy'])
                 ->orderBy('due_at')
                 ->orderBy('id')
                 ->get()
@@ -53,9 +56,36 @@ class DashboardController extends Controller
                         'title' => $loan->book->title,
                         'author' => $loan->book->author,
                     ],
+                    'copy' => $loan->copy ? [
+                        'accession_number' => $loan->copy->accession_number,
+                    ] : null,
                     'due_date' => $loan->due_at->toDateString(),
                     'transaction_status' => $loan->isOverdue() ? 'overdue' : $loan->status->value,
-                ]),
+                    'overdue_days' => $loan->daysOverdue(),
+                ])
+                ->values()
+                ->all(),
+            'readyForPickup' => (clone $requests)->readyForPickup()->with(['book', 'copy'])
+                ->orderByRaw('pickup_deadline is null')
+                ->orderBy('pickup_deadline')
+                ->orderBy('reviewed_at')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (BorrowingRequest $borrowingRequest): array => [
+                    'id' => $borrowingRequest->getKey(),
+                    'book' => [
+                        'id' => $borrowingRequest->book->getKey(),
+                        'title' => $borrowingRequest->book->title,
+                        'author' => $borrowingRequest->book->author,
+                    ],
+                    'copy' => $borrowingRequest->copy ? [
+                        'accession_number' => $borrowingRequest->copy->accession_number,
+                    ] : null,
+                    'pickup_deadline' => $borrowingRequest->pickup_deadline?->toDateString(),
+                    'approved_at' => $borrowingRequest->reviewed_at?->toDateString(),
+                ])
+                ->values()
+                ->all(),
         ];
     }
 

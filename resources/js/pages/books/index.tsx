@@ -1,13 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { BookOpen } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { BookCard } from '@/components/books/book-card';
 import { BookCatalogToolbar } from '@/components/books/book-catalog-toolbar';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import type { BookCategory, BookFilters, PaginatedBooks } from '@/types/book';
 
 type BooksIndexProps = {
@@ -17,6 +16,8 @@ type BooksIndexProps = {
     filters?: BookFilters;
     error?: string | null;
 };
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 // PLBS Phase 3.2 (F6–F8): All-role book catalog page.
 // Expects paginated catalog data and filter options from Inertia props;
@@ -30,6 +31,15 @@ export default function BooksIndex({
 }: BooksIndexProps) {
     const [filters, setFilters] = useState<BookFilters>(initialFilters);
     const [loading, setLoading] = useState(false);
+    const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (debounceRef.current) {
+                clearTimeout(debounceRef.current);
+            }
+        };
+    }, []);
 
     const hasActiveFilters = Boolean(
         filters.search ||
@@ -38,9 +48,7 @@ export default function BooksIndex({
             filters.availability,
     );
 
-    const applyFilters = (next: BookFilters) => {
-        setFilters(next);
-
+    const requestCatalog = (next: BookFilters) => {
         const query: Record<string, string> = {};
         if (next.search) query.search = next.search;
         if (next.category) query.category = next.category;
@@ -52,9 +60,31 @@ export default function BooksIndex({
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            only: ['books', 'filters'],
             onStart: () => setLoading(true),
             onFinish: () => setLoading(false),
         });
+    };
+
+    const handleSearchChange = (search: string) => {
+        const next = { ...filters, search };
+        setFilters(next);
+
+        if (debounceRef.current) {
+            clearTimeout(debounceRef.current);
+        }
+
+        debounceRef.current = setTimeout(() => {
+            requestCatalog(next);
+        }, SEARCH_DEBOUNCE_MS);
+    };
+
+    const applyFilters = (next: BookFilters) => {
+        if (debounceRef.current) {
+            clearTimeout(debounceRef.current);
+        }
+        setFilters(next);
+        requestCatalog(next);
     };
 
     const clearFilters = () => {
@@ -77,27 +107,20 @@ export default function BooksIndex({
                     filters={filters}
                     categories={categories}
                     years={years}
+                    onSearchChange={handleSearchChange}
                     onFilterChange={applyFilters}
                     onClearFilters={clearFilters}
-                    disabled={loading}
+                    loading={loading}
                 />
 
-                {error && <AlertError title="Unable to load catalog" errors={[error]} />}
+                {error && (
+                    <AlertError
+                        title="Unable to load catalog"
+                        errors={[error]}
+                    />
+                )}
 
-                {loading ? (
-                    <div
-                        aria-label="Loading catalog"
-                        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-                    >
-                        {Array.from({ length: 8 }).map((_, index) => (
-                            <Card key={index} className="p-4">
-                                <Skeleton className="aspect-[3/4] w-full rounded-lg" />
-                                <Skeleton className="mt-4 h-5 w-3/4" />
-                                <Skeleton className="mt-2 h-4 w-1/2" />
-                            </Card>
-                        ))}
-                    </div>
-                ) : items.length === 0 ? (
+                {items.length === 0 ? (
                     <Card>
                         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
                             <BookOpen
@@ -130,7 +153,12 @@ export default function BooksIndex({
                     </Card>
                 ) : (
                     <>
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        <div
+                            aria-busy={loading}
+                            className={`grid grid-cols-2 gap-4 transition-opacity duration-150 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 ${
+                                loading ? 'opacity-60' : 'opacity-100'
+                            }`}
+                        >
                             {items.map((book) => (
                                 <BookCard
                                     key={book.id}
