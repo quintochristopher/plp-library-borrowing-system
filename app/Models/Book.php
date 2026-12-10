@@ -226,7 +226,9 @@ class Book extends Model
 
     public function getCoverUrlAttribute(): ?string
     {
-        if ($this->cover_image_path === null) {
+        $path = trim((string) $this->cover_image_path);
+
+        if ($path === '') {
             return null;
         }
 
@@ -238,7 +240,7 @@ class Book extends Model
             return asset(ltrim($this->cover_image_path, '/'));
         }
 
-        return Storage::disk('public')->url($this->cover_image_path);
+        return Storage::disk('public')->url($normalizedPath);
     }
 
     public function getIsArchivedAttribute(): bool
@@ -269,6 +271,6 @@ class Book extends Model
      */
     public function canBeDownloaded(): bool
     {
-        return ! $this->is_archived && $this->hasDigitalFormat();
+        return ! $this->is_archived && ($this->digitalFile?->existsOnDisk() ?? false);
     }
 }

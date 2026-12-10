@@ -74,18 +74,12 @@ class CatalogController extends Controller
         abort_if($book->is_archived && ! $request->user()->can('manage-books'), 404);
 
         $digitalFile = $book->digitalFile;
-        abort_if($digitalFile === null, 404);
+        abort_if($digitalFile === null || ! $digitalFile->existsOnDisk(), 404, 'Digital file is not available on disk.');
 
-        foreach (['local', 'public'] as $disk) {
-            if (Storage::disk($disk)->exists($digitalFile->file_path)) {
-                return Storage::disk($disk)->download(
-                    $digitalFile->file_path,
-                    $digitalFile->original_name,
-                );
-            }
-        }
-
-        abort(404, 'Digital file is not available on disk.');
+        return Storage::disk('local')->download(
+            $digitalFile->file_path,
+            $digitalFile->original_name,
+        );
     }
 
     public function manage(Request $request): Response
@@ -258,7 +252,9 @@ class CatalogController extends Controller
     private function bookProps(Book $book): array
     {
         $available = $book->is_archived ? 0 : (int) $book->available_copies;
-        $hasDigitalCopy = ! $book->is_archived && $book->digitalFile !== null;
+        $hasDigitalCopy = ! $book->is_archived
+            && $book->digitalFile !== null
+            && $book->digitalFile->existsOnDisk();
 
         return [
             ...$book->only('id', 'title', 'author', 'isbn', 'category_id', 'publication_year', 'description', 'cover_url', 'is_archived', 'archived_at'),
