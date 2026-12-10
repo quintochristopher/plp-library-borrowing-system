@@ -92,7 +92,6 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
         Route::post('/', [CatalogController::class, 'storeCategory'])->name('store');
         Route::put('{category}', [CatalogController::class, 'updateCategory'])->name('update');
     });
-    });
-});
+ });
 
 require __DIR__.'/settings.php';
