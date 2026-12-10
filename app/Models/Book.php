@@ -2,46 +2,51 @@
 
 namespace App\Models;
 
-use App\Enums\BookStatus;
 use App\Enums\CopyStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 /**
- * Bibliographic record for a library book (both physical and digital versions
- * attach to this parent record via `physical_book_copies` and `digital_book_files`).
+ * Master catalog record — ONE row per title.
  *
- * @property int $book_id
- * @property int $category_id
+ * Formats are derived from child records, never duplicated:
+ *   physical copies -> `physical_book_copies` (many)
+ *   digital PDF     -> `digital_book_files`   (at most one)
+ *
+ * @property int $id
+ * @property int|null $category_id
  * @property string $title
  * @property string $author
- * @property string|null $publisher
  * @property string|null $isbn
+ * @property string|null $publisher
  * @property int|null $publication_year
  * @property string|null $description
- * @property BookStatus $book_status
+ * @property string|null $cover_image_path
+ * @property Carbon|null $archived_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read string|null $cover_url
+ * @property-read bool $is_archived
  */
 class Book extends Model
 {
-    protected $table = 'books';
-
-    protected $primaryKey = 'book_id';
-
     /** @var list<string> */
     protected $fillable = [
         'category_id',
         'title',
         'author',
-        'publisher',
         'isbn',
+        'publisher',
         'publication_year',
         'description',
-        'book_status',
+        'cover_image_path',
+        'archived_at',
     ];
 
     /**
@@ -51,7 +56,7 @@ class Book extends Model
     {
         return [
             'publication_year' => 'integer',
-            'book_status' => BookStatus::class,
+            'archived_at' => 'datetime',
         ];
     }
 
@@ -60,68 +65,200 @@ class Book extends Model
     // -------------------------------------------------------------------------
 
     /**
-     * Category this book belongs to.
-     *
      * @return BelongsTo<BookCategory, $this>
      */
     public function category(): BelongsTo
     {
-        return $this->belongsTo(BookCategory::class, 'category_id', 'category_id');
+        return $this->belongsTo(BookCategory::class, 'category_id');
     }
 
     /**
-     * Digital files (e.g., PDFs) attached to this book.
-     *
-     * @return HasMany<DigitalBookFile, $this>
-     */
-    public function digitalBookFiles(): HasMany
-    {
-        return $this->hasMany(DigitalBookFile::class, 'book_id', 'book_id');
-    }
-
-    /**
-     * All physical copies of this book (including borrowed, damaged, or lost).
+     * Every physical copy of this title (any status).
      *
      * @return HasMany<PhysicalBookCopy, $this>
      */
-    public function physicalBookCopies(): HasMany
+    public function physicalCopies(): HasMany
     {
-        return $this->hasMany(PhysicalBookCopy::class, 'book_id', 'book_id');
+        return $this->hasMany(PhysicalBookCopy::class);
     }
 
     /**
-     * Only the physical copies currently available for borrowing (Business Rule R16).
+     * Physical copies currently on the shelf and requestable.
      *
      * @return HasMany<PhysicalBookCopy, $this>
      */
     public function availablePhysicalCopies(): HasMany
     {
-        return $this->physicalBookCopies()->where('copy_status', CopyStatus::Available->value);
+        return $this->physicalCopies()->where('status', CopyStatus::Available->value);
     }
 
     /**
-     * All borrowing requests submitted for this book.
+     * The single downloadable PDF of this title (if any).
+     *
+     * @return HasOne<DigitalBookFile, $this>
+     */
+    public function digitalFile(): HasOne
+    {
+        return $this->hasOne(DigitalBookFile::class);
+    }
+
+    /**
+     * Requests submitted for this title.
      *
      * @return HasMany<BorrowingRequest, $this>
      */
     public function borrowingRequests(): HasMany
     {
-        return $this->hasMany(BorrowingRequest::class, 'book_id', 'book_id');
+        return $this->hasMany(BorrowingRequest::class);
+    }
+
+    /**
+     * Loans of this title, reached through its physical copies (Most Borrowed report).
+     *
+     * @return HasManyThrough<BorrowingTransaction, PhysicalBookCopy, $this>
+     */
+    public function borrowingTransactions(): HasManyThrough
+    {
+        return $this->hasManyThrough(BorrowingTransaction::class, PhysicalBookCopy::class);
     }
 
     // -------------------------------------------------------------------------
-    // Query Scopes
+    // Query Scopes (catalog search & filters)
     // -------------------------------------------------------------------------
 
     /**
-     * Scope query to only active (non-archived) books.
-     * Usage: Book::active()->get();
+     * Titles visible in the student catalog (not archived).
      *
      * @param  Builder<Book>  $query
      * @return Builder<Book>
      */
     public function scopeActive(Builder $query): Builder
     {
-        return $query->where('book_status', BookStatus::Active->value);
+        return $query->whereNull('archived_at');
+    }
+
+    /**
+     * @param  Builder<Book>  $query
+     * @return Builder<Book>
+     */
+    public function scopeArchived(Builder $query): Builder
+    {
+        return $query->whereNotNull('archived_at');
+    }
+
+    /**
+     * Search by title, author, ISBN, publisher, or category name.
+     *
+     * @param  Builder<Book>  $query
+     * @return Builder<Book>
+     */
+    public function scopeSearch(Builder $query, ?string $term): Builder
+    {
+        $term = trim((string) $term);
+
+        if ($term === '') {
+            return $query;
+        }
+
+        $like = '%'.mb_strtolower($term).'%';
+
+        return $query->where(function (Builder $q) use ($like) {
+            $q->whereRaw('LOWER(title) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(author) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(isbn) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(publisher) LIKE ?', [$like])
+                ->orWhereHas('category', fn (Builder $c) => $c->whereRaw('LOWER(name) LIKE ?', [$like]));
+        });
+    }
+
+    /**
+     * Titles that have at least one physical copy (any status).
+     *
+     * @param  Builder<Book>  $query
+     * @return Builder<Book>
+     */
+    public function scopeHasPhysicalFormat(Builder $query): Builder
+    {
+        return $query->whereHas('physicalCopies');
+    }
+
+    /**
+     * Titles that have a downloadable PDF.
+     *
+     * @param  Builder<Book>  $query
+     * @return Builder<Book>
+     */
+    public function scopeHasDigitalFormat(Builder $query): Builder
+    {
+        return $query->whereHas('digitalFile');
+    }
+
+    /**
+     * Titles with at least one physical copy on the shelf right now.
+     *
+     * @param  Builder<Book>  $query
+     * @return Builder<Book>
+     */
+    public function scopeAvailableForRequest(Builder $query): Builder
+    {
+        return $query->whereHas('availablePhysicalCopies');
+    }
+
+    /**
+     * Eager-load the counts and digital file the catalog cards/details need.
+     *
+     * @param  Builder<Book>  $query
+     * @return Builder<Book>
+     */
+    public function scopeWithCatalogAvailability(Builder $query): Builder
+    {
+        return $query
+            ->with(['category', 'digitalFile'])
+            ->withCount([
+                'physicalCopies as total_copies',
+                'availablePhysicalCopies as available_copies',
+            ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Accessors & helpers (front-end action rules)
+    // -------------------------------------------------------------------------
+
+    public function getCoverUrlAttribute(): ?string
+    {
+        return $this->cover_image_path !== null
+            ? Storage::disk('public')->url($this->cover_image_path)
+            : null;
+    }
+
+    public function getIsArchivedAttribute(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    public function hasPhysicalFormat(): bool
+    {
+        return $this->physicalCopies()->exists();
+    }
+
+    public function hasDigitalFormat(): bool
+    {
+        return $this->digitalFile()->exists();
+    }
+
+    /**
+     * "Request Book" is shown only for active titles with an available copy.
+     */
+    public function canBeRequested(): bool
+    {
+        return ! $this->is_archived && $this->availablePhysicalCopies()->exists();
+    }
+
+    /**
+     * "Download PDF" is shown only for active titles with a digital file.
+     */
+    public function canBeDownloaded(): bool
+    {
+        return ! $this->is_archived && $this->hasDigitalFormat();
     }
 }

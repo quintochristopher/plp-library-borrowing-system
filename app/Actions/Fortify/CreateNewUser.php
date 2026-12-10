@@ -4,8 +4,12 @@ namespace App\Actions\Fortify;
 
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Enums\AccountStatus;
+use App\Enums\RoleName;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 
 class CreateNewUser implements CreatesNewUsers
@@ -13,7 +17,10 @@ class CreateNewUser implements CreatesNewUsers
     use PasswordValidationRules, ProfileValidationRules;
 
     /**
-     * Validate and create a newly registered user.
+     * Validate and create a newly registered student/borrower account.
+     *
+     * Student self-registrations are assigned the `borrower` role and start
+     * in `pending` status until reviewed and approved by staff.
      *
      * @param  array<string, string>  $input
      */
@@ -21,13 +28,25 @@ class CreateNewUser implements CreatesNewUsers
     {
         Validator::make($input, [
             ...$this->profileRules(),
+            'student_id' => ['nullable', 'string', 'max:30', Rule::unique(User::class, 'student_id')],
             'password' => $this->passwordRules(),
         ])->validate();
 
+        $borrowerRole = Role::firstOrCreate(
+            ['name' => RoleName::Borrower->value],
+            [
+                'display_name' => 'Borrower / Student',
+                'description' => 'Can browse the catalog, request physical books, download digital books, and manage borrowing activities.',
+            ],
+        );
+
         return User::create([
+            'role_id' => $borrowerRole->id,
+            'student_id' => $input['student_id'] ?? null,
             'name' => $input['name'],
             'email' => $input['email'],
             'password' => $input['password'],
+            'account_status' => AccountStatus::Pending,
         ]);
     }
 }

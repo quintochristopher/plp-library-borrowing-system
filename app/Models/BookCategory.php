@@ -4,35 +4,34 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
- * Category used to organize and filter library books (Feature F8, F11).
+ * Category / genre used to organise and filter the catalog.
  *
- * @property int $category_id
- * @property string $category_name
+ * @property int $id
+ * @property string $name
+ * @property string $slug
  * @property string|null $description
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class BookCategory extends Model
 {
-    protected $table = 'book_categories';
-
-    protected $primaryKey = 'category_id';
-
-    public $timestamps = false;
-
     /** @var list<string> */
     protected $fillable = [
-        'category_name',
+        'name',
+        'slug',
         'description',
     ];
 
     /**
-     * All books that belong to this category.
+     * Catalog titles in this category.
      *
      * @return HasMany<Book, $this>
      */
     public function books(): HasMany
     {
-        return $this->hasMany(Book::class, 'category_id', 'category_id');
+        return $this->hasMany(Book::class, 'category_id');
     }
 }

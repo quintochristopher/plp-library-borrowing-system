@@ -2,40 +2,47 @@
 
 namespace App\Models;
 
+use App\Enums\RoleName;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
- * System role used for Role-Based Access Control (Feature F3, Business Rule R2).
+ * RBAC role (administrator, librarian, borrower). Each user has exactly one role.
  *
- * @property int $role_id
- * @property string $role_name
+ * @property int $id
+ * @property string $name
+ * @property string $display_name
  * @property string|null $description
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class Role extends Model
 {
-    protected $table = 'roles';
-
-    protected $primaryKey = 'role_id';
-
-    /**
-     * The `roles` table does not have `created_at` / `updated_at` columns in the SDD.
-     */
-    public $timestamps = false;
-
     /** @var list<string> */
     protected $fillable = [
-        'role_name',
+        'name',
+        'display_name',
         'description',
     ];
 
     /**
-     * Users assigned to this role via the `user_roles` pivot table.
+     * Users assigned to this role.
      *
-     * @return BelongsToMany<User, $this>
+     * @return HasMany<User, $this>
      */
-    public function users(): BelongsToMany
+    public function users(): HasMany
     {
-        return $this->belongsToMany(User::class, 'user_roles', 'role_id', 'user_id');
+        return $this->hasMany(User::class);
+    }
+
+    /**
+     * Look up a role by its enum value (e.g., Role::findByName(RoleName::Borrower)).
+     */
+    public static function findByName(RoleName|string $name): ?self
+    {
+        $value = $name instanceof RoleName ? $name->value : $name;
+
+        return static::query()->where('name', $value)->first();
     }
 }

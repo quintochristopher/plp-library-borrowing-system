@@ -3,24 +3,22 @@
 namespace App\Services;
 
 use App\Enums\BookCondition;
-use App\Enums\BookStatus;
 use App\Enums\CopyStatus;
 use App\Models\Book;
 use App\Models\PhysicalBookCopy;
 
 /**
- * Service layer for physical book inventory and availability tracking.
- * Implements SDD Business Rules R6, R11, R12, and R16.
+ * Service layer for physical book inventory and copy availability tracking.
  */
 class InventoryService
 {
     /**
-     * Count how many physical copies of a book are currently available to borrow.
-     * Archived books and damaged/lost/borrowed copies are excluded (Business Rule R16).
+     * Count how many physical copies of a book are currently available to request.
+     * Archived titles and reserved/borrowed/damaged/lost copies are excluded.
      */
     public function countAvailableCopies(Book $book): int
     {
-        if ($book->book_status !== BookStatus::Active) {
+        if ($book->is_archived) {
             return 0;
         }
 
@@ -28,7 +26,7 @@ class InventoryService
     }
 
     /**
-     * Determine whether at least one physical copy can be requested (Business Rule R6).
+     * Determine whether at least one physical copy can be requested.
      */
     public function hasAvailableCopy(Book $book): bool
     {
@@ -36,49 +34,65 @@ class InventoryService
     }
 
     /**
-     * Find the next available physical copy of a book ready to be released.
+     * Find the next available physical copy of a book ready to be reserved or released.
      */
     public function findFirstAvailableCopy(Book $book): ?PhysicalBookCopy
     {
-        if ($book->book_status !== BookStatus::Active) {
+        if ($book->is_archived) {
             return null;
         }
 
         return $book->availablePhysicalCopies()
-            ->orderBy('copy_id')
+            ->orderBy('id')
             ->first();
     }
 
     /**
-     * Mark a physical copy as borrowed when released to a borrower (Business Rule R11).
+     * Reserve a physical copy when a borrowing request is approved.
      */
-    public function markCopyAsBorrowed(PhysicalBookCopy $copy): PhysicalBookCopy
+    public function markCopyAsReserved(PhysicalBookCopy $copy): PhysicalBookCopy
     {
         $copy->update([
-            'copy_status' => CopyStatus::Borrowed,
+            'status' => CopyStatus::Reserved,
         ]);
 
         return $copy;
     }
 
     /**
-     * Update a physical copy's status and condition when returned (Business Rules R11, R12, R16).
-     *
-     * - Good condition    -> copy becomes `available` again
-     * - Damaged condition -> copy is marked `damaged` (excluded from available inventory)
-     * - Lost condition    -> copy is marked `lost` (excluded from available inventory)
+     * Return a reserved copy to the shelf (e.g., if the approved request is cancelled).
+     */
+    public function markCopyAsAvailable(PhysicalBookCopy $copy): PhysicalBookCopy
+    {
+        $copy->update([
+            'status' => CopyStatus::Available,
+        ]);
+
+        return $copy;
+    }
+
+    /**
+     * Mark a physical copy as borrowed when released to a borrower.
+     */
+    public function markCopyAsBorrowed(PhysicalBookCopy $copy): PhysicalBookCopy
+    {
+        $copy->update([
+            'status' => CopyStatus::Borrowed,
+        ]);
+
+        return $copy;
+    }
+
+    /**
+     * Update a physical copy's status when returned based on its inspected condition:
+     *   good    -> available
+     *   damaged -> damaged
+     *   lost    -> lost
      */
     public function markCopyAsReturned(PhysicalBookCopy $copy, BookCondition $condition): PhysicalBookCopy
     {
-        $newStatus = match ($condition) {
-            BookCondition::Good => CopyStatus::Available,
-            BookCondition::Damaged => CopyStatus::Damaged,
-            BookCondition::Lost => CopyStatus::Lost,
-        };
-
         $copy->update([
-            'copy_status' => $newStatus,
-            'condition' => $condition,
+            'status' => $condition->toCopyStatus(),
         ]);
 
         return $copy;

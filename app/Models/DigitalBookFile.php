@@ -2,42 +2,33 @@
 
 namespace App\Models;
 
-use App\Enums\DigitalAccessStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Digital book file (e.g., PDF) linked to a parent `Book` record (Features F12–F16).
+ * The single downloadable PDF attached to a catalog title.
  *
- * @property int $digital_file_id
+ * @property int $id
  * @property int $book_id
- * @property string $file_name
+ * @property string $original_name
  * @property string $file_path
- * @property string $file_format
- * @property DigitalAccessStatus $access_status
- * @property Carbon $uploaded_at
+ * @property string $mime_type
+ * @property int|null $file_size
+ * @property int|null $uploaded_by
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class DigitalBookFile extends Model
 {
-    protected $table = 'digital_book_files';
-
-    protected $primaryKey = 'digital_file_id';
-
-    /**
-     * Uses a single `uploaded_at` column instead of Laravel's `created_at`/`updated_at`.
-     */
-    public $timestamps = false;
-
     /** @var list<string> */
     protected $fillable = [
         'book_id',
-        'file_name',
+        'original_name',
         'file_path',
-        'file_format',
-        'access_status',
-        'uploaded_at',
+        'mime_type',
+        'file_size',
+        'uploaded_by',
     ];
 
     /**
@@ -46,36 +37,25 @@ class DigitalBookFile extends Model
     protected function casts(): array
     {
         return [
-            'access_status' => DigitalAccessStatus::class,
-            'uploaded_at' => 'datetime',
+            'file_size' => 'integer',
         ];
     }
 
     /**
-     * The parent book this digital file belongs to.
-     *
      * @return BelongsTo<Book, $this>
      */
     public function book(): BelongsTo
     {
-        return $this->belongsTo(Book::class, 'book_id', 'book_id');
+        return $this->belongsTo(Book::class);
     }
 
     /**
-     * Borrower access logs for this digital file.
+     * Staff member who uploaded / last replaced the file.
      *
-     * @return HasMany<DigitalAccessRecord, $this>
+     * @return BelongsTo<User, $this>
      */
-    public function accessRecords(): HasMany
+    public function uploader(): BelongsTo
     {
-        return $this->hasMany(DigitalAccessRecord::class, 'digital_file_id', 'digital_file_id');
-    }
-
-    /**
-     * Check if borrowers are currently allowed to open this file.
-     */
-    public function isAvailable(): bool
-    {
-        return $this->access_status === DigitalAccessStatus::Available;
+        return $this->belongsTo(User::class, 'uploaded_by');
     }
 }

@@ -3,12 +3,13 @@
 namespace App\Enums;
 
 /**
- * Possible values for `physical_book_copies.copy_status`.
- * Only `Available` copies count toward borrowing availability (Business Rule R16).
+ * Values for `physical_book_copies.status`.
+ * Only Available copies can be reserved for a new request.
  */
 enum CopyStatus: string
 {
     case Available = 'available';
+    case Reserved = 'reserved';
     case Borrowed = 'borrowed';
     case Damaged = 'damaged';
     case Lost = 'lost';

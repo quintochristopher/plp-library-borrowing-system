@@ -2,83 +2,144 @@
 
 namespace Database\Seeders;
 
+use App\Enums\AccountStatus;
+use App\Enums\RoleName;
+use App\Models\Role;
+use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
+        $adminRoleId = Role::where('name', RoleName::Administrator->value)->value('id');
+        $librarianRoleId = Role::where('name', RoleName::Librarian->value)->value('id');
+        $borrowerRoleId = Role::where('name', RoleName::Borrower->value)->value('id');
+
+        $password = Hash::make('password');
         $now = now();
 
-        // Fetch role IDs as a key-valye map: ['administrator' => 1, 'librarian' => 2, 'student' => 3]
-        $roles = DB::table('roles')->pluck('role_id', 'role_name');
+        // 1. Default Administrator
+        $admin = User::updateOrCreate(
+            ['email' => 'admin@plp.edu.ph'],
+            [
+                'role_id' => $adminRoleId,
+                'student_id' => null,
+                'name' => 'Library Administrator',
+                'password' => $password,
+                'email_verified_at' => $now,
+                'account_status' => AccountStatus::Active,
+                'account_reviewed_by' => null,
+                'account_reviewed_at' => $now,
+                'rejection_reason' => null,
+            ],
+        );
 
-        // Hash::make() securely hashes passwords with bcrypt (all sample accounts use "password")
-        $password = Hash::make('password');
+        // 2. Default Librarian / Staff
+        $librarian = User::updateOrCreate(
+            ['email' => 'librarian@plp.edu.ph'],
+            [
+                'role_id' => $librarianRoleId,
+                'student_id' => null,
+                'name' => 'Maria Santos',
+                'password' => $password,
+                'email_verified_at' => $now,
+                'account_status' => AccountStatus::Active,
+                'account_reviewed_by' => $admin->id,
+                'account_reviewed_at' => $now,
+                'rejection_reason' => null,
+            ],
+        );
 
-        // Insert each user and capture its generated 'user_id' (2nd arg required by PostgreSQL!)
-        $adminId = DB::table('users')->insertGetId([
-            'student_id' => null,
-            'full_name' => 'Admin User',
-            'email' => 'admin@plp.edu.ph',
-            'password_hash' => $password,
-            'account_status' => 'active',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ], 'user_id');
+        // 3. Approved / Active Borrower Accounts
+        $borrowers = [
+            [
+                'email' => 'juan.delacruz@plp.edu.ph',
+                'student_id' => '2024-0186',
+                'name' => 'Juan Dela Cruz',
+                'account_status' => AccountStatus::Active,
+                'account_reviewed_by' => $admin->id,
+                'account_reviewed_at' => $now->copy()->subDays(30),
+                'rejection_reason' => null,
+            ],
+            [
+                'email' => 'mia.santos@plp.edu.ph',
+                'student_id' => '2023-0442',
+                'name' => 'Mia Santos',
+                'account_status' => AccountStatus::Active,
+                'account_reviewed_by' => $admin->id,
+                'account_reviewed_at' => $now->copy()->subDays(28),
+                'rejection_reason' => null,
+            ],
+            [
+                'email' => 'paolo.reyes@plp.edu.ph',
+                'student_id' => '2024-0310',
+                'name' => 'Paolo Reyes',
+                'account_status' => AccountStatus::Active,
+                'account_reviewed_by' => $librarian->id,
+                'account_reviewed_at' => $now->copy()->subDays(25),
+                'rejection_reason' => null,
+            ],
 
-        $librarianId = DB::table('users')->insertGetId([
-            'student_id' => 'EMP-001',
-            'full_name' => 'Maria Santos',
-            'email' => 'librarian@plp.edu.ph',
-            'password_hash' => $password,
-            'account_status' => 'active',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ], 'user_id');
+            // 4. Pending Borrower Registrations (awaiting staff approval)
+            [
+                'email' => 'ana.cruz@plp.edu.ph',
+                'student_id' => '2025-0117',
+                'name' => 'Ana Cruz',
+                'account_status' => AccountStatus::Pending,
+                'account_reviewed_by' => null,
+                'account_reviewed_at' => null,
+                'rejection_reason' => null,
+            ],
+            [
+                'email' => 'mark.lim@plp.edu.ph',
+                'student_id' => '2025-0121',
+                'name' => 'Mark Lim',
+                'account_status' => AccountStatus::Pending,
+                'account_reviewed_by' => null,
+                'account_reviewed_at' => null,
+                'rejection_reason' => null,
+            ],
 
-        $juanId = DB::table('users')->insertGetId([
-            'student_id' => '2024-0186',
-            'full_name' => 'Juan Dela Cruz',
-            'email' => 'juan.delacruz@plp.edu.ph',
-            'password_hash' => $password,
-            'account_status' => 'active',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ], 'user_id');
+            // 5. Rejected Borrower Registration (retained for administrative tracking)
+            [
+                'email' => 'carlo.mendoza@plp.edu.ph',
+                'student_id' => '2025-0999',
+                'name' => 'Carlo Mendoza',
+                'account_status' => AccountStatus::Rejected,
+                'account_reviewed_by' => $admin->id,
+                'account_reviewed_at' => $now->copy()->subDays(2),
+                'rejection_reason' => 'Student ID does not match current enrollment records.',
+            ],
 
-        $miaId = DB::table('users')->insertGetId([
-            'student_id' => '2023-0442',
-            'full_name' => 'Mia Santos',
-            'email' => 'mia.santos@plp.edu.ph',
-            'password_hash' => $password,
-            'account_status' => 'active',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ], 'user_id');
+            // 6. Deactivated / Inactive Borrower Account
+            [
+                'email' => 'elena.garcia@plp.edu.ph',
+                'student_id' => '2021-0088',
+                'name' => 'Elena Garcia',
+                'account_status' => AccountStatus::Inactive,
+                'account_reviewed_by' => $admin->id,
+                'account_reviewed_at' => $now->copy()->subDays(60),
+                'rejection_reason' => null,
+            ],
+        ];
 
-        $anaId = DB::table('users')->insertGetId([
-            'student_id' => '2025-0117',
-            'full_name' => 'Ana Cruz',
-            'email' => 'ana.cruz@plp.edu.ph',
-            'password_hash' => $password,
-            'account_status' => 'inactive', // Useful for testing inactive account checks
-            'created_at' => $now,
-            'updated_at' => $now,
-        ], 'user_id');
-
-        // Link each user to their role in the user_roles pivot table
-        DB::table('user_roles')->insert([
-            ['user_id' => $adminId, 'role_id' => $roles['administrator']],
-            ['user_id' => $librarianId, 'role_id' => $roles['librarian']],
-            ['user_id' => $juanId, 'role_id' => $roles['student']],
-            ['user_id' => $miaId, 'role_id' => $roles['student']],
-            ['user_id' => $anaId, 'role_id' => $roles['student']],
-        ]);
+        foreach ($borrowers as $borrower) {
+            User::updateOrCreate(
+                ['email' => $borrower['email']],
+                [
+                    'role_id' => $borrowerRoleId,
+                    'student_id' => $borrower['student_id'],
+                    'name' => $borrower['name'],
+                    'password' => $password,
+                    'email_verified_at' => $borrower['account_status'] === AccountStatus::Active ? $now : null,
+                    'account_status' => $borrower['account_status'],
+                    'account_reviewed_by' => $borrower['account_reviewed_by'],
+                    'account_reviewed_at' => $borrower['account_reviewed_at'],
+                    'rejection_reason' => $borrower['rejection_reason'],
+                ],
+            );
+        }
     }
 }

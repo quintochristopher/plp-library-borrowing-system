@@ -2,130 +2,269 @@
 
 namespace Database\Seeders;
 
+use App\Enums\BookCondition;
+use App\Enums\BorrowingRequestStatus;
+use App\Enums\BorrowingTransactionStatus;
+use App\Models\Book;
+use App\Models\BorrowingRequest;
+use App\Models\BorrowingTransaction;
+use App\Models\PhysicalBookCopy;
+use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 
 class BorrowingSeeder extends Seeder
 {
     public function run(): void
     {
-        // Look up existing IDs seeded by UserSeeder and CatalogSeeder
-        $librarianId = DB::table('users')->where('email', 'librarian@plp.edu.ph')->value('user_id');
-        $juanId = DB::table('users')->where('email', 'juan.delacruz@plp.edu.ph')->value('user_id');
-        $miaId = DB::table('users')->where('email', 'mia.santos@plp.edu.ph')->value('user_id');
+        $librarianId = User::where('email', 'librarian@plp.edu.ph')->value('id');
+        $juanId = User::where('email', 'juan.delacruz@plp.edu.ph')->value('id');
+        $miaId = User::where('email', 'mia.santos@plp.edu.ph')->value('id');
+        $paoloId = User::where('email', 'paolo.reyes@plp.edu.ph')->value('id');
 
-        $cleanCodeId = DB::table('books')->where('title', 'Clean Code')->value('book_id');
-        $dsaId = DB::table('books')->where('title', 'Data Structures and Algorithms')->value('book_id');
-        $phHistoryId = DB::table('books')->where('title', 'Philippine History')->value('book_id');
+        $cleanCodeId = Book::where('isbn', '978-0132350884')->value('id');
+        $dsaId = Book::where('isbn', '978-0262033848')->value('id');
+        $phHistoryId = Book::where('isbn', '978-9715840002')->value('id');
+        $discreteMathId = Book::where('isbn', '978-1259676512')->value('id');
 
-        $copyCleanCode = DB::table('physical_book_copies')->where('accession_number', 'PLP-0002')->value('copy_id');
-        $copyDsa = DB::table('physical_book_copies')->where('accession_number', 'PLP-0010')->value('copy_id');
-        $copyPhHistory = DB::table('physical_book_copies')->where('accession_number', 'PLP-0042')->value('copy_id');
+        $copyCleanCodeBorrowed = PhysicalBookCopy::where('accession_number', 'PLP-0002')->value('id');
+        $copyDsaBorrowed = PhysicalBookCopy::where('accession_number', 'PLP-0010')->value('id');
+        $copyPhReserved = PhysicalBookCopy::where('accession_number', 'PLP-0042')->value('id');
+        $copyPhDamaged = PhysicalBookCopy::where('accession_number', 'PLP-0043')->value('id');
+        $copyPhReturned = PhysicalBookCopy::where('accession_number', 'PLP-0044')->value('id');
 
-        $psychDigitalId = DB::table('digital_book_files')
-            ->where('file_name', 'introduction-to-psychology.pdf')
-            ->value('digital_file_id');
+        $now = now();
 
-        // 1. Borrowing Requests
-        // Case A: Pending request (not yet reviewed by a librarian)
-        DB::table('borrowing_requests')->insert([
-            'borrower_id' => $miaId,
-            'book_id' => $cleanCodeId,
-            'reviewed_by' => null,
-            'request_status' => 'pending',
-            'request_date' => now()->subDay(),
-            'reviewed_at' => null,
-        ]);
-
-        // Case B: Approved request ready for pickup (no transaction yet — Business Rule R9)
-        DB::table('borrowing_requests')->insert([
-            'borrower_id' => $juanId,
-            'book_id' => $phHistoryId,
-            'reviewed_by' => $librarianId,
-            'request_status' => 'approved',
-            'request_date' => now()->subDays(2),
-            'reviewed_at' => now()->subDay(),
-        ]);
-
-        // Case C: Approved request -> Active borrowed transaction (not yet due)
-        $activeRequestId = DB::table('borrowing_requests')->insertGetId([
-            'borrower_id' => $juanId,
-            'book_id' => $dsaId,
-            'reviewed_by' => $librarianId,
-            'request_status' => 'approved',
-            'request_date' => now()->subDays(5),
-            'reviewed_at' => now()->subDays(4),
-        ], 'request_id');
-
-        // Case D: Approved request -> Overdue transaction (due date already passed)
-        $overdueRequestId = DB::table('borrowing_requests')->insertGetId([
-            'borrower_id' => $miaId,
-            'book_id' => $cleanCodeId,
-            'reviewed_by' => $librarianId,
-            'request_status' => 'approved',
-            'request_date' => now()->subDays(12),
-            'reviewed_at' => now()->subDays(11),
-        ], 'request_id');
-
-        // Case E: Approved request -> Returned transaction (completed)
-        $returnedRequestId = DB::table('borrowing_requests')->insertGetId([
-            'borrower_id' => $juanId,
-            'book_id' => $phHistoryId,
-            'reviewed_by' => $librarianId,
-            'request_status' => 'approved',
-            'request_date' => now()->subDays(20),
-            'reviewed_at' => now()->subDays(19),
-        ], 'request_id');
-
-        // 2. Borrowing Transactions (linked to Cases C, D, and E)
-        DB::table('borrowing_transactions')->insert([
-            'request_id' => $activeRequestId,
-            'borrower_id' => $juanId,
-            'copy_id' => $copyDsa,
-            'borrow_date' => now()->subDays(4),
-            'due_date' => now()->addDays(3), // Due in 3 days
-            'transaction_status' => 'borrowed',
-        ]);
-
-        DB::table('borrowing_transactions')->insert([
-            'request_id' => $overdueRequestId,
-            'borrower_id' => $miaId,
-            'copy_id' => $copyCleanCode,
-            'borrow_date' => now()->subDays(11),
-            'due_date' => now()->subDays(4), // 4 days overdue
-            'transaction_status' => 'overdue',
-        ]);
-
-        $returnedTxId = DB::table('borrowing_transactions')->insertGetId([
-            'request_id' => $returnedRequestId,
-            'borrower_id' => $juanId,
-            'copy_id' => $copyPhHistory,
-            'borrow_date' => now()->subDays(18),
-            'due_date' => now()->subDays(11),
-            'transaction_status' => 'returned',
-        ], 'transaction_id');
-
-        // 3. Book Returns (completes Case E)
-        DB::table('book_returns')->insert([
-            'transaction_id' => $returnedTxId,
-            'received_by' => $librarianId,
-            'return_date' => now()->subDays(12),
-            'book_condition' => 'good',
-            'remarks' => 'Returned on time in good condition.',
-        ]);
-
-        // 4. Digital Access Records (borrowers reading digital PDFs)
-        DB::table('digital_access_records')->insert([
+        // ---------------------------------------------------------------------
+        // 1. Pending Borrowing Requests (Requests page queue)
+        // ---------------------------------------------------------------------
+        BorrowingRequest::firstOrCreate(
             [
-                'borrower_id' => $juanId,
-                'digital_file_id' => $psychDigitalId,
-                'accessed_at' => now()->subHours(5),
+                'user_id' => $miaId,
+                'book_id' => $dsaId,
+                'status' => BorrowingRequestStatus::Pending,
             ],
             [
-                'borrower_id' => $miaId,
-                'digital_file_id' => $psychDigitalId,
-                'accessed_at' => now()->subDay(),
+                'physical_book_copy_id' => null,
+                'requested_at' => $now->copy()->subDay(),
+                'reviewed_by' => null,
+                'reviewed_at' => null,
+                'rejection_reason' => null,
+                'pickup_deadline' => null,
+                'cancelled_at' => null,
             ],
-        ]);
+        );
+
+        BorrowingRequest::firstOrCreate(
+            [
+                'user_id' => $paoloId,
+                'book_id' => $cleanCodeId,
+                'status' => BorrowingRequestStatus::Pending,
+            ],
+            [
+                'physical_book_copy_id' => null,
+                'requested_at' => $now->copy()->subHours(6),
+                'reviewed_by' => null,
+                'reviewed_at' => null,
+                'rejection_reason' => null,
+                'pickup_deadline' => null,
+                'cancelled_at' => null,
+            ],
+        );
+
+        // ---------------------------------------------------------------------
+        // 2. Approved Request Awaiting Pickup (Circulation > Release tab)
+        //    Copy PLP-0042 is reserved; no BorrowingTransaction exists yet.
+        // ---------------------------------------------------------------------
+        BorrowingRequest::firstOrCreate(
+            [
+                'user_id' => $juanId,
+                'book_id' => $phHistoryId,
+                'status' => BorrowingRequestStatus::Approved,
+            ],
+            [
+                'physical_book_copy_id' => $copyPhReserved,
+                'requested_at' => $now->copy()->subDays(2),
+                'reviewed_by' => $librarianId,
+                'reviewed_at' => $now->copy()->subDay(),
+                'rejection_reason' => null,
+                'pickup_deadline' => $now->copy()->addDays(2)->toDateString(),
+                'cancelled_at' => null,
+            ],
+        );
+
+        // ---------------------------------------------------------------------
+        // 3. Rejected & Cancelled Requests (for borrower history visibility)
+        // ---------------------------------------------------------------------
+        BorrowingRequest::firstOrCreate(
+            [
+                'user_id' => $paoloId,
+                'book_id' => $phHistoryId,
+                'status' => BorrowingRequestStatus::Rejected,
+            ],
+            [
+                'physical_book_copy_id' => null,
+                'requested_at' => $now->copy()->subDays(6),
+                'reviewed_by' => $librarianId,
+                'reviewed_at' => $now->copy()->subDays(5),
+                'rejection_reason' => 'No available copies remained at the time of review.',
+                'pickup_deadline' => null,
+                'cancelled_at' => null,
+            ],
+        );
+
+        BorrowingRequest::firstOrCreate(
+            [
+                'user_id' => $miaId,
+                'book_id' => $discreteMathId,
+                'status' => BorrowingRequestStatus::Cancelled,
+            ],
+            [
+                'physical_book_copy_id' => null,
+                'requested_at' => $now->copy()->subDays(4),
+                'reviewed_by' => null,
+                'reviewed_at' => null,
+                'rejection_reason' => null,
+                'pickup_deadline' => null,
+                'cancelled_at' => $now->copy()->subDays(3),
+            ],
+        );
+
+        // ---------------------------------------------------------------------
+        // 4. Active On-Time Loan (Circulation > Return tab, Not Overdue)
+        // ---------------------------------------------------------------------
+        $activeRequest = BorrowingRequest::firstOrCreate(
+            [
+                'user_id' => $juanId,
+                'book_id' => $dsaId,
+                'physical_book_copy_id' => $copyDsaBorrowed,
+                'status' => BorrowingRequestStatus::Released,
+            ],
+            [
+                'requested_at' => $now->copy()->subDays(4),
+                'reviewed_by' => $librarianId,
+                'reviewed_at' => $now->copy()->subDays(3)->subHours(2),
+                'rejection_reason' => null,
+                'pickup_deadline' => $now->copy()->toDateString(),
+                'cancelled_at' => null,
+            ],
+        );
+
+        BorrowingTransaction::firstOrCreate(
+            ['borrowing_request_id' => $activeRequest->id],
+            [
+                'physical_book_copy_id' => $copyDsaBorrowed,
+                'released_by' => $librarianId,
+                'released_at' => $now->copy()->subDays(3),
+                'due_at' => $now->copy()->addDays(4),
+                'received_by' => null,
+                'returned_at' => null,
+                'return_condition' => null,
+                'return_remarks' => null,
+                'status' => BorrowingTransactionStatus::Borrowed,
+            ],
+        );
+
+        // ---------------------------------------------------------------------
+        // 5. Active Overdue Loan (Circulation > Return tab, Overdue filter)
+        //    status = 'borrowed' AND due_at < now() -> dynamically overdue
+        // ---------------------------------------------------------------------
+        $overdueRequest = BorrowingRequest::firstOrCreate(
+            [
+                'user_id' => $miaId,
+                'book_id' => $cleanCodeId,
+                'physical_book_copy_id' => $copyCleanCodeBorrowed,
+                'status' => BorrowingRequestStatus::Released,
+            ],
+            [
+                'requested_at' => $now->copy()->subDays(12),
+                'reviewed_by' => $librarianId,
+                'reviewed_at' => $now->copy()->subDays(11)->subHours(3),
+                'rejection_reason' => null,
+                'pickup_deadline' => $now->copy()->subDays(8)->toDateString(),
+                'cancelled_at' => null,
+            ],
+        );
+
+        BorrowingTransaction::firstOrCreate(
+            ['borrowing_request_id' => $overdueRequest->id],
+            [
+                'physical_book_copy_id' => $copyCleanCodeBorrowed,
+                'released_by' => $librarianId,
+                'released_at' => $now->copy()->subDays(11),
+                'due_at' => $now->copy()->subDays(4),
+                'received_by' => null,
+                'returned_at' => null,
+                'return_condition' => null,
+                'return_remarks' => null,
+                'status' => BorrowingTransactionStatus::Borrowed,
+            ],
+        );
+
+        // ---------------------------------------------------------------------
+        // 6. Returned Loans (Borrowing History & Reports)
+        // ---------------------------------------------------------------------
+        $returnedGoodRequest = BorrowingRequest::firstOrCreate(
+            [
+                'user_id' => $juanId,
+                'book_id' => $phHistoryId,
+                'physical_book_copy_id' => $copyPhReturned,
+                'status' => BorrowingRequestStatus::Released,
+            ],
+            [
+                'requested_at' => $now->copy()->subDays(20),
+                'reviewed_by' => $librarianId,
+                'reviewed_at' => $now->copy()->subDays(19),
+                'rejection_reason' => null,
+                'pickup_deadline' => $now->copy()->subDays(16)->toDateString(),
+                'cancelled_at' => null,
+            ],
+        );
+
+        BorrowingTransaction::firstOrCreate(
+            ['borrowing_request_id' => $returnedGoodRequest->id],
+            [
+                'physical_book_copy_id' => $copyPhReturned,
+                'released_by' => $librarianId,
+                'released_at' => $now->copy()->subDays(18),
+                'due_at' => $now->copy()->subDays(11),
+                'received_by' => $librarianId,
+                'returned_at' => $now->copy()->subDays(12),
+                'return_condition' => BookCondition::Good,
+                'return_remarks' => 'Returned on time in good condition.',
+                'status' => BorrowingTransactionStatus::Returned,
+            ],
+        );
+
+        $returnedDamagedRequest = BorrowingRequest::firstOrCreate(
+            [
+                'user_id' => $paoloId,
+                'book_id' => $phHistoryId,
+                'physical_book_copy_id' => $copyPhDamaged,
+                'status' => BorrowingRequestStatus::Released,
+            ],
+            [
+                'requested_at' => $now->copy()->subDays(27),
+                'reviewed_by' => $librarianId,
+                'reviewed_at' => $now->copy()->subDays(26),
+                'rejection_reason' => null,
+                'pickup_deadline' => $now->copy()->subDays(23)->toDateString(),
+                'cancelled_at' => null,
+            ],
+        );
+
+        BorrowingTransaction::firstOrCreate(
+            ['borrowing_request_id' => $returnedDamagedRequest->id],
+            [
+                'physical_book_copy_id' => $copyPhDamaged,
+                'released_by' => $librarianId,
+                'released_at' => $now->copy()->subDays(25),
+                'due_at' => $now->copy()->subDays(18),
+                'received_by' => $librarianId,
+                'returned_at' => $now->copy()->subDays(19),
+                'return_condition' => BookCondition::Damaged,
+                'return_remarks' => 'Loose spine; moved copy to damaged status for repair.',
+                'status' => BorrowingTransactionStatus::Returned,
+            ],
+        );
     }
 }
