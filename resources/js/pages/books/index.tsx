@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { BookCard } from '@/components/books/book-card';
 import { BookCatalogToolbar } from '@/components/books/book-catalog-toolbar';
-import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { BookCategory, BookFilters, PaginatedBooks } from '@/types/book';
@@ -98,11 +97,6 @@ export default function BooksIndex({
             <Head title="Book Catalog" />
 
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-                <Heading
-                    title="Book Catalog"
-                    description="Browse available library titles, search by title or author, and filter by category, year, or availability."
-                />
-
                 <BookCatalogToolbar
                     filters={filters}
                     categories={categories}
@@ -217,3 +211,11 @@ export default function BooksIndex({
         </>
     );
 }
+
+BooksIndex.layout = {
+    headerHeading: {
+        title: 'Book Catalog',
+        description:
+            'Browse available library titles, search by title or author, and filter by category, year, or availability.',
+    },
+};

@@ -89,7 +89,14 @@ class CirculationController extends Controller
 
     public function submit(Request $request, Book $book, BorrowingService $borrowing): RedirectResponse
     {
-        return $this->perform(fn () => $borrowing->submitRequest($request->user(), $book), 'Borrowing request submitted.');
+        return $this->perform(
+            fn () => $borrowing->submitRequest($request->user(), $book),
+            'Borrowing request submitted.',
+            action: [
+                'label' => 'View my requests',
+                'href' => route('borrower.requests.index', absolute: false),
+            ],
+        );
     }
 
     public function cancel(Request $request, BorrowingRequest $borrowingRequest, BorrowingService $borrowing): RedirectResponse
@@ -137,7 +144,7 @@ class CirculationController extends Controller
         ), 'Book return recorded.', 'book_condition');
     }
 
-    private function perform(callable $operation, string $message, string $field = 'request'): RedirectResponse
+    private function perform(callable $operation, string $message, string $field = 'request', ?array $action = null): RedirectResponse
     {
         try {
             $operation();
@@ -145,7 +152,11 @@ class CirculationController extends Controller
             throw ValidationException::withMessages([$field => $error->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => $message,
+            ...($action !== null ? ['action' => $action] : []),
+        ]);
 
         return back();
     }
