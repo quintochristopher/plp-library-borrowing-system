@@ -5,84 +5,74 @@ namespace App\Models;
 use App\Enums\AccountStatus;
 use App\Enums\RoleName;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Laravel\Fortify\Contracts\PasskeyUser;
+use Laravel\Fortify\PasskeyAuthenticatable;
+use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
- * Represents all system users (students, librarians, and administrators).
- * Shared across all roles per SDD Section 5.2 (Implementation Note #1).
+ * Every system user: administrators, librarians/staff, and borrowers (students).
  *
- * @property int $user_id
+ * @property int $id
+ * @property int $role_id
  * @property string|null $student_id
- * @property string $full_name
+ * @property string $name
  * @property string $email
- * @property string $password_hash
+ * @property Carbon|null $email_verified_at
+ * @property string $password
  * @property AccountStatus $account_status
+ * @property int|null $account_reviewed_by
+ * @property Carbon|null $account_reviewed_at
+ * @property string|null $rejection_reason
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Role|null $role
  */
-class User extends Authenticatable
+class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
-    /**
-     * The table associated with this model.
-     */
-    protected $table = 'users';
-
-    /**
-     * Custom primary key name (SDD uses `user_id` instead of Laravel's default `id`).
-     */
-    protected $primaryKey = 'user_id';
-
-    /**
-     * Columns that can be mass-assigned via User::create([...]) or $user->update([...]).
-     *
-     * @var list<string>
-     */
+    /** @var list<string> */
     protected $fillable = [
+        'role_id',
         'student_id',
-        'full_name',
+        'name',
         'email',
-        'password_hash',
+        'password',
         'account_status',
+        'account_reviewed_by',
+        'account_reviewed_at',
+        'rejection_reason',
     ];
 
-    /**
-     * Columns hidden when converting the model to JSON / Inertia props.
-     *
-     * @var list<string>
-     */
+    /** @var list<string> */
     protected $hidden = [
-        'password_hash',
+        'password',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
         'remember_token',
     ];
 
     /**
-     * Tell Laravel's Auth system to read the hashed password from `password_hash`
-     * instead of the default `password` column.
-     */
-    public function getAuthPassword(): string
-    {
-        return $this->password_hash;
-    }
-
-    /**
-     * Attribute type casts.
-     *
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
-            'password_hash' => 'hashed',
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'two_factor_confirmed_at' => 'datetime',
             'account_status' => AccountStatus::class,
+            'account_reviewed_at' => 'datetime',
         ];
     }
 
@@ -91,110 +81,159 @@ class User extends Authenticatable
     // -------------------------------------------------------------------------
 
     /**
-     * Roles assigned to this user via the `user_roles` pivot table.
+     * RBAC role (decides dashboard redirect and route access).
      *
-     * @return BelongsToMany<Role, $this>
+     * @return BelongsTo<Role, $this>
      */
-    public function roles(): BelongsToMany
+    public function role(): BelongsTo
     {
-        return $this->belongsToMany(Role::class, 'user_roles', 'user_id', 'role_id');
+        return $this->belongsTo(Role::class);
     }
 
     /**
-     * Direct access to pivot rows in `user_roles`.
+     * Staff member who approved/rejected this account's registration.
      *
-     * @return HasMany<UserRole, $this>
+     * @return BelongsTo<User, $this>
      */
-    public function userRoles(): HasMany
+    public function accountReviewer(): BelongsTo
     {
-        return $this->hasMany(UserRole::class, 'user_id', 'user_id');
+        return $this->belongsTo(User::class, 'account_reviewed_by');
     }
 
     /**
-     * Physical book borrowing requests submitted by this user (as a borrower).
+     * Physical book requests submitted by this borrower.
      *
      * @return HasMany<BorrowingRequest, $this>
      */
     public function borrowingRequests(): HasMany
     {
-        return $this->hasMany(BorrowingRequest::class, 'borrower_id', 'user_id');
+        return $this->hasMany(BorrowingRequest::class);
     }
 
     /**
-     * Borrowing requests reviewed (approved/rejected) by this user (as a librarian).
+     * Loans (released books) of this borrower, reached through their requests.
+     *
+     * @return HasManyThrough<BorrowingTransaction, BorrowingRequest, $this>
+     */
+    public function borrowingTransactions(): HasManyThrough
+    {
+        return $this->hasManyThrough(
+            BorrowingTransaction::class,
+            BorrowingRequest::class,
+            'user_id',              // borrowing_requests.user_id
+            'borrowing_request_id', // borrowing_transactions.borrowing_request_id
+        );
+    }
+
+    /**
+     * Profile change requests submitted by this borrower.
+     *
+     * @return HasMany<ProfileUpdateRequest, $this>
+     */
+    public function profileUpdateRequests(): HasMany
+    {
+        return $this->hasMany(ProfileUpdateRequest::class);
+    }
+
+    /**
+     * Borrowing requests this staff member approved or rejected.
      *
      * @return HasMany<BorrowingRequest, $this>
      */
-    public function reviewedRequests(): HasMany
+    public function reviewedBorrowingRequests(): HasMany
     {
-        return $this->hasMany(BorrowingRequest::class, 'reviewed_by', 'user_id');
+        return $this->hasMany(BorrowingRequest::class, 'reviewed_by');
     }
 
     /**
-     * Physical borrowing transactions belonging to this user (as a borrower).
+     * Loans this staff member released at the circulation desk.
      *
      * @return HasMany<BorrowingTransaction, $this>
      */
-    public function borrowingTransactions(): HasMany
+    public function releasedTransactions(): HasMany
     {
-        return $this->hasMany(BorrowingTransaction::class, 'borrower_id', 'user_id');
+        return $this->hasMany(BorrowingTransaction::class, 'released_by');
     }
 
     /**
-     * Book returns processed/received by this user (as a librarian).
+     * Returns this staff member received at the circulation desk.
      *
-     * @return HasMany<BookReturn, $this>
+     * @return HasMany<BorrowingTransaction, $this>
      */
     public function receivedReturns(): HasMany
     {
-        return $this->hasMany(BookReturn::class, 'received_by', 'user_id');
+        return $this->hasMany(BorrowingTransaction::class, 'received_by');
     }
 
+    // -------------------------------------------------------------------------
+    // Query Scopes
+    // -------------------------------------------------------------------------
+
     /**
-     * Digital book access logs recorded for this user.
+     * Only users with the given role.
      *
-     * @return HasMany<DigitalAccessRecord, $this>
+     * @param  Builder<User>  $query
+     * @return Builder<User>
      */
-    public function digitalAccessRecords(): HasMany
+    public function scopeWithRole(Builder $query, RoleName|string $role): Builder
     {
-        return $this->hasMany(DigitalAccessRecord::class, 'borrower_id', 'user_id');
+        $value = $role instanceof RoleName ? $role->value : $role;
+
+        return $query->whereHas('role', fn (Builder $q) => $q->where('name', $value));
+    }
+
+    /**
+     * Only borrower (student) accounts — used by the Borrowers page and reports.
+     *
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    public function scopeBorrowers(Builder $query): Builder
+    {
+        return $query->withRole(RoleName::Borrower);
+    }
+
+    /**
+     * Accounts with the given registration/account status.
+     *
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    public function scopeWithAccountStatus(Builder $query, AccountStatus $status): Builder
+    {
+        return $query->where('account_status', $status->value);
     }
 
     // -------------------------------------------------------------------------
-    // Role & Status Helpers (used by RBAC middleware and controllers)
+    // Role & Status Helpers (used by RBAC middleware, redirects, and controllers)
     // -------------------------------------------------------------------------
 
-    /**
-     * Check whether this user has a specific role (accepts a RoleName enum or string).
-     */
+    public function roleName(): ?RoleName
+    {
+        $this->loadMissing('role');
+
+        return $this->role !== null ? RoleName::tryFrom($this->role->name) : null;
+    }
+
     public function hasRole(RoleName|string $role): bool
     {
-        $roleName = $role instanceof RoleName ? $role->value : $role;
+        $value = $role instanceof RoleName ? $role->value : $role;
 
-        return $this->roles()->where('role_name', $roleName)->exists();
+        return $this->roleName()?->value === $value;
     }
 
     /**
-     * Check whether this user has at least one of the given roles.
-     *
      * @param  list<RoleName|string>  $roles
      */
     public function hasAnyRole(array $roles): bool
     {
-        $roleNames = array_map(
-            fn (RoleName|string $role) => $role instanceof RoleName ? $role->value : $role,
-            $roles,
-        );
+        foreach ($roles as $role) {
+            if ($this->hasRole($role)) {
+                return true;
+            }
+        }
 
-        return $this->roles()->whereIn('role_name', $roleNames)->exists();
-    }
-
-    /**
-     * Check whether this account is currently active.
-     */
-    public function isActive(): bool
-    {
-        return $this->account_status === AccountStatus::Active;
+        return false;
     }
 
     public function isAdmin(): bool
@@ -207,8 +246,26 @@ class User extends Authenticatable
         return $this->hasRole(RoleName::Librarian);
     }
 
-    public function isStudent(): bool
+    public function isBorrower(): bool
     {
-        return $this->hasRole(RoleName::Student);
+        return $this->hasRole(RoleName::Borrower);
+    }
+
+    /**
+     * Administrators and librarians share the staff side of the system.
+     */
+    public function isStaff(): bool
+    {
+        return $this->hasAnyRole(RoleName::staff());
+    }
+
+    public function isActive(): bool
+    {
+        return $this->account_status === AccountStatus::Active;
+    }
+
+    public function isPendingApproval(): bool
+    {
+        return $this->account_status === AccountStatus::Pending;
     }
 }

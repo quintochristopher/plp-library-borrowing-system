@@ -2,31 +2,40 @@
 
 namespace Database\Seeders;
 
+use App\Enums\RoleName;
+use App\Models\Role;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 
 class RoleSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
-        // Insert multiple rows at once using insert()
+        $roles = [
+            [
+                'name' => RoleName::Administrator->value,
+                'display_name' => 'Administrator',
+                'description' => 'Manages user accounts, book catalog records, and administrative operations.',
+            ],
+            [
+                'name' => RoleName::Librarian->value,
+                'display_name' => 'Librarian / Staff',
+                'description' => 'Handles borrowing requests, book releases, returns, and circulation monitoring.',
+            ],
+            [
+                'name' => RoleName::Borrower->value,
+                'display_name' => 'Borrower / Student',
+                'description' => 'Browses the catalog, requests physical books, downloads digital PDFs, and manages borrowings.',
+            ],
+        ];
 
-        DB::table('roles')->insert([
-            [
-                'role_name' => 'administrator',
-                'description' => 'Manages user accounts, librarian access, categories, and system settings.',
-            ],
-            [
-                'role_name' => 'librarian',
-                'description' => 'Manages books, inventory, borrowing requests, releases, and returns.',
-            ],
-            [
-                'role_name' => 'student',
-                'description' => 'Browses the catalog, reads digital books, and requests physical books',
-            ],
-        ]);
+        foreach ($roles as $role) {
+            Role::updateOrCreate(
+                ['name' => $role['name']],
+                [
+                    'display_name' => $role['display_name'],
+                    'description' => $role['description'],
+                ],
+            );
+        }
     }
 }

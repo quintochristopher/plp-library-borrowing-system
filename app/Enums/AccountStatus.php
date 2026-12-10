@@ -3,11 +3,16 @@
 namespace App\Enums;
 
 /**
- * Possible values for `users.account_status`.
- * Used by admins (F4) and during login (F1) to block inactive accounts.
+ * Values for `users.account_status`.
+ *
+ * Borrower self-registration starts as Pending. Staff approve (Active) or
+ * reject (Rejected) it; an Active account can later be deactivated (Inactive).
+ * Only Active accounts may use the system after login.
  */
 enum AccountStatus: string
 {
+    case Pending = 'pending';
     case Active = 'active';
+    case Rejected = 'rejected';
     case Inactive = 'inactive';
 }

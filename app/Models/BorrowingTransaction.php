@@ -2,41 +2,48 @@
 
 namespace App\Models;
 
+use App\Enums\BookCondition;
 use App\Enums\BorrowingTransactionStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Support\Carbon;
 
 /**
- * Actual borrowing transaction created when a librarian releases a physical
- * book copy to a borrower (Features F20–F23, F30, F34–F35).
+ * A loan: created when staff release an approved request, completed on return.
  *
- * @property int $transaction_id
- * @property int $request_id
- * @property int $borrower_id
- * @property int $copy_id
- * @property Carbon $borrow_date
- * @property Carbon $due_date
- * @property BorrowingTransactionStatus $transaction_status
+ * Borrower and title are reached through the request / copy (no duplication).
+ * Overdue is derived: status = borrowed AND due_at < now().
+ *
+ * @property int $id
+ * @property int $borrowing_request_id
+ * @property int $physical_book_copy_id
+ * @property int|null $released_by
+ * @property Carbon $released_at
+ * @property Carbon $due_at
+ * @property int|null $received_by
+ * @property Carbon|null $returned_at
+ * @property BookCondition|null $return_condition
+ * @property string|null $return_remarks
+ * @property BorrowingTransactionStatus $status
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class BorrowingTransaction extends Model
 {
-    protected $table = 'borrowing_transactions';
-
-    protected $primaryKey = 'transaction_id';
-
-    public $timestamps = false;
-
     /** @var list<string> */
     protected $fillable = [
-        'request_id',
-        'borrower_id',
-        'copy_id',
-        'borrow_date',
-        'due_date',
-        'transaction_status',
+        'borrowing_request_id',
+        'physical_book_copy_id',
+        'released_by',
+        'released_at',
+        'due_at',
+        'received_by',
+        'returned_at',
+        'return_condition',
+        'return_remarks',
+        'status',
     ];
 
     /**
@@ -45,92 +52,155 @@ class BorrowingTransaction extends Model
     protected function casts(): array
     {
         return [
-            'borrow_date' => 'datetime',
-            'due_date' => 'datetime',
-            'transaction_status' => BorrowingTransactionStatus::class,
+            'released_at' => 'datetime',
+            'due_at' => 'datetime',
+            'returned_at' => 'datetime',
+            'return_condition' => BookCondition::class,
+            'status' => BorrowingTransactionStatus::class,
         ];
     }
 
+    // -------------------------------------------------------------------------
+    // Relationships
+    // -------------------------------------------------------------------------
+
     /**
-     * The approved borrowing request that led to this transaction.
-     *
      * @return BelongsTo<BorrowingRequest, $this>
      */
     public function request(): BelongsTo
     {
-        return $this->belongsTo(BorrowingRequest::class, 'request_id', 'request_id');
+        return $this->belongsTo(BorrowingRequest::class, 'borrowing_request_id');
     }
 
     /**
-     * The borrower who currently has (or had) the book.
-     *
-     * @return BelongsTo<User, $this>
-     */
-    public function borrower(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'borrower_id', 'user_id');
-    }
-
-    /**
-     * The specific physical copy that was released.
-     *
      * @return BelongsTo<PhysicalBookCopy, $this>
      */
     public function copy(): BelongsTo
     {
-        return $this->belongsTo(PhysicalBookCopy::class, 'copy_id', 'copy_id');
+        return $this->belongsTo(PhysicalBookCopy::class, 'physical_book_copy_id');
     }
 
     /**
-     * The return record created once the physical copy is brought back.
+     * Borrower, through borrowing_requests.user_id.
      *
-     * @return HasOne<BookReturn, $this>
+     * @return HasOneThrough<User, BorrowingRequest, $this>
      */
-    public function bookReturn(): HasOne
+    public function borrower(): HasOneThrough
     {
-        return $this->hasOne(BookReturn::class, 'transaction_id', 'transaction_id');
-    }
-
-    // -------------------------------------------------------------------------
-    // Overdue & Status Helpers (Business Rule R14)
-    // -------------------------------------------------------------------------
-
-    /**
-     * Determine if this transaction is overdue: due date has passed and not yet returned.
-     */
-    public function isOverdue(): bool
-    {
-        if ($this->transaction_status === BorrowingTransactionStatus::Returned) {
-            return false;
-        }
-
-        return $this->due_date->isPast();
+        return $this->hasOneThrough(
+            User::class,
+            BorrowingRequest::class,
+            'id',                   // borrowing_requests.id
+            'id',                   // users.id
+            'borrowing_request_id', // borrowing_transactions.borrowing_request_id
+            'user_id',              // borrowing_requests.user_id
+        );
     }
 
     /**
-     * Scope to active (not yet returned) borrowing transactions.
+     * Title, through physical_book_copies.book_id.
+     *
+     * @return HasOneThrough<Book, PhysicalBookCopy, $this>
+     */
+    public function book(): HasOneThrough
+    {
+        return $this->hasOneThrough(
+            Book::class,
+            PhysicalBookCopy::class,
+            'id',
+            'id',
+            'physical_book_copy_id',
+            'book_id',
+        );
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function releaser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'released_by');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function receiver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'received_by');
+    }
+
+    // -------------------------------------------------------------------------
+    // Query Scopes (Circulation Return tab, overdue filter, reports)
+    // -------------------------------------------------------------------------
+
+    /**
+     * Books currently out with borrowers (overdue or not).
      *
      * @param  Builder<BorrowingTransaction>  $query
      * @return Builder<BorrowingTransaction>
      */
     public function scopeActive(Builder $query): Builder
     {
-        return $query->whereIn('transaction_status', [
-            BorrowingTransactionStatus::Borrowed->value,
-            BorrowingTransactionStatus::Overdue->value,
-        ]);
+        return $query->where('status', BorrowingTransactionStatus::Borrowed->value);
     }
 
     /**
-     * Scope to transactions whose due date has passed and are not yet returned.
+     * @param  Builder<BorrowingTransaction>  $query
+     * @return Builder<BorrowingTransaction>
+     */
+    public function scopeReturned(Builder $query): Builder
+    {
+        return $query->where('status', BorrowingTransactionStatus::Returned->value);
+    }
+
+    /**
+     * Active loans past their due date.
      *
      * @param  Builder<BorrowingTransaction>  $query
      * @return Builder<BorrowingTransaction>
      */
     public function scopeOverdue(Builder $query): Builder
     {
-        return $query
-            ->where('transaction_status', '!=', BorrowingTransactionStatus::Returned->value)
-            ->where('due_date', '<', now());
+        return $query->active()->where('due_at', '<', now());
+    }
+
+    /**
+     * Active loans still within their due date.
+     *
+     * @param  Builder<BorrowingTransaction>  $query
+     * @return Builder<BorrowingTransaction>
+     */
+    public function scopeNotOverdue(Builder $query): Builder
+    {
+        return $query->active()->where('due_at', '>=', now());
+    }
+
+    /**
+     * Loans released inside a date range (Reports page).
+     *
+     * @param  Builder<BorrowingTransaction>  $query
+     * @return Builder<BorrowingTransaction>
+     */
+    public function scopeReleasedBetween(Builder $query, Carbon|string $from, Carbon|string $to): Builder
+    {
+        return $query->whereBetween('released_at', [$from, $to]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+
+    public function isOverdue(): bool
+    {
+        return $this->status === BorrowingTransactionStatus::Borrowed
+            && $this->due_at->isPast();
+    }
+
+    public function daysOverdue(): int
+    {
+        return $this->isOverdue()
+            ? (int) $this->due_at->startOfDay()->diffInDays(now()->startOfDay())
+            : 0;
     }
 }

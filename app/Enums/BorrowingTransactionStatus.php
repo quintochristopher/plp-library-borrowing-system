@@ -3,12 +3,13 @@
 namespace App\Enums;
 
 /**
- * Lifecycle statuses for `borrowing_transactions.transaction_status`.
- * Transactions transition from `Borrowed` to `Returned` (R13) or `Overdue` (R14).
+ * Values for `borrowing_transactions.status`.
+ *
+ * "Overdue" is intentionally NOT a stored status: a loan is overdue when it is
+ * Borrowed and its due_at is in the past (see BorrowingTransaction::scopeOverdue()).
  */
 enum BorrowingTransactionStatus: string
 {
     case Borrowed = 'borrowed';
     case Returned = 'returned';
-    case Overdue = 'overdue';
 }

@@ -10,34 +10,39 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
- * Physical book borrowing request submitted by a borrower (Features F17–F19).
- * Separate from `BorrowingTransaction`, which is created only when the book
- * is physically released at the library (Business Rule R9).
+ * A borrower's request for a physical copy of a title.
  *
- * @property int $request_id
- * @property int $borrower_id
+ * pending -> approved (copy reserved, ready for pickup) -> released (loan created)
+ *         -> rejected | cancelled
+ *
+ * @property int $id
+ * @property int $user_id
  * @property int $book_id
+ * @property int|null $physical_book_copy_id
+ * @property BorrowingRequestStatus $status
+ * @property Carbon $requested_at
  * @property int|null $reviewed_by
- * @property BorrowingRequestStatus $request_status
- * @property Carbon $request_date
  * @property Carbon|null $reviewed_at
+ * @property string|null $rejection_reason
+ * @property Carbon|null $pickup_deadline
+ * @property Carbon|null $cancelled_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class BorrowingRequest extends Model
 {
-    protected $table = 'borrowing_requests';
-
-    protected $primaryKey = 'request_id';
-
-    public $timestamps = false;
-
     /** @var list<string> */
     protected $fillable = [
-        'borrower_id',
+        'user_id',
         'book_id',
+        'physical_book_copy_id',
+        'status',
+        'requested_at',
         'reviewed_by',
-        'request_status',
-        'request_date',
         'reviewed_at',
+        'rejection_reason',
+        'pickup_deadline',
+        'cancelled_at',
     ];
 
     /**
@@ -46,60 +51,110 @@ class BorrowingRequest extends Model
     protected function casts(): array
     {
         return [
-            'request_status' => BorrowingRequestStatus::class,
-            'request_date' => 'datetime',
+            'status' => BorrowingRequestStatus::class,
+            'requested_at' => 'datetime',
             'reviewed_at' => 'datetime',
+            'pickup_deadline' => 'date',
+            'cancelled_at' => 'datetime',
         ];
     }
 
+    // -------------------------------------------------------------------------
+    // Relationships
+    // -------------------------------------------------------------------------
+
     /**
-     * The student/borrower who submitted this request.
-     *
      * @return BelongsTo<User, $this>
      */
     public function borrower(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'borrower_id', 'user_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     /**
-     * The book being requested.
-     *
      * @return BelongsTo<Book, $this>
      */
     public function book(): BelongsTo
     {
-        return $this->belongsTo(Book::class, 'book_id', 'book_id');
+        return $this->belongsTo(Book::class);
     }
 
     /**
-     * The librarian who approved or rejected this request (null while pending).
+     * Copy reserved for this request on approval.
+     *
+     * @return BelongsTo<PhysicalBookCopy, $this>
+     */
+    public function copy(): BelongsTo
+    {
+        return $this->belongsTo(PhysicalBookCopy::class, 'physical_book_copy_id');
+    }
+
+    /**
+     * Staff member who approved or rejected the request.
      *
      * @return BelongsTo<User, $this>
      */
     public function reviewer(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'reviewed_by', 'user_id');
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 
     /**
-     * The borrowing transaction generated when this approved request is released.
+     * Loan created when the request was released.
      *
      * @return HasOne<BorrowingTransaction, $this>
      */
     public function transaction(): HasOne
     {
-        return $this->hasOne(BorrowingTransaction::class, 'request_id', 'request_id');
+        return $this->hasOne(BorrowingTransaction::class);
+    }
+
+    // -------------------------------------------------------------------------
+    // Query Scopes
+    // -------------------------------------------------------------------------
+
+    /**
+     * @param  Builder<BorrowingRequest>  $query
+     * @return Builder<BorrowingRequest>
+     */
+    public function scopeWithStatus(Builder $query, BorrowingRequestStatus $status): Builder
+    {
+        return $query->where('status', $status->value);
     }
 
     /**
-     * Scope to requests still waiting for librarian review.
+     * Requests page queue.
      *
      * @param  Builder<BorrowingRequest>  $query
      * @return Builder<BorrowingRequest>
      */
     public function scopePending(Builder $query): Builder
     {
-        return $query->where('request_status', BorrowingRequestStatus::Pending->value);
+        return $query->withStatus(BorrowingRequestStatus::Pending);
+    }
+
+    /**
+     * Circulation > Release tab / "Ready for pickup".
+     *
+     * @param  Builder<BorrowingRequest>  $query
+     * @return Builder<BorrowingRequest>
+     */
+    public function scopeReadyForPickup(Builder $query): Builder
+    {
+        return $query->withStatus(BorrowingRequestStatus::Approved);
+    }
+
+    /**
+     * Pending + approved (counts toward the borrower's open requests).
+     *
+     * @param  Builder<BorrowingRequest>  $query
+     * @return Builder<BorrowingRequest>
+     */
+    public function scopeOpen(Builder $query): Builder
+    {
+        return $query->whereIn('status', array_map(
+            fn (BorrowingRequestStatus $s) => $s->value,
+            BorrowingRequestStatus::open(),
+        ));
     }
 }

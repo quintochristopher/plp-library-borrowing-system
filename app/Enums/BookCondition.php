@@ -3,12 +3,24 @@
 namespace App\Enums;
 
 /**
- * Physical condition values for `physical_book_copies.condition`
- * and `book_returns.book_condition` (Feature F26, Business Rule R12).
+ * Condition recorded in `borrowing_transactions.return_condition` when staff
+ * process a return. Determines the copy's new status (see toCopyStatus()).
  */
 enum BookCondition: string
 {
     case Good = 'good';
     case Damaged = 'damaged';
     case Lost = 'lost';
+
+    /**
+     * Physical copy status that results from returning a book in this condition.
+     */
+    public function toCopyStatus(): CopyStatus
+    {
+        return match ($this) {
+            self::Good => CopyStatus::Available,
+            self::Damaged => CopyStatus::Damaged,
+            self::Lost => CopyStatus::Lost,
+        };
+    }
 }
