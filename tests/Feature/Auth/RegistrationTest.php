@@ -37,7 +37,7 @@ class RegistrationTest extends TestCase
         $response = $this->post(route('register.store'), [
             'name' => 'Test User',
             'email' => 'test@example.com',
-            'student_id' => '2024-0186',
+            'student_id' => '2300123',
             'password' => 'password',
             'password_confirmation' => 'password',
         ]);
@@ -53,7 +53,7 @@ class RegistrationTest extends TestCase
         $this->assertFalse(Route::has('verification.notice'));
         $this->assertDatabaseHas('users', [
             'email' => 'test@example.com',
-            'student_id' => '2024-0186',
+            'student_id' => '2300123',
         ]);
     }
 
@@ -80,6 +80,21 @@ class RegistrationTest extends TestCase
         $this->assertSame($librarian->id, $borrower->account_reviewed_by);
         $this->actingAs($borrower)->get(route('dashboard'))
             ->assertRedirect(route('student.dashboard'));
+    }
+
+    public function test_student_id_must_be_exactly_seven_digits(): void
+    {
+        foreach (['230012', '23001234', '23a0123', '23-00123'] as $index => $studentId) {
+            $this->from(route('register'))->post(route('register.store'), [
+                'name' => 'Test User',
+                'email' => "test{$index}@example.com",
+                'student_id' => $studentId,
+                'password' => 'password',
+                'password_confirmation' => 'password',
+            ])->assertSessionHasErrors('student_id');
+
+            $this->assertGuest();
+        }
     }
 
     public function test_borrower_and_librarian_cannot_use_administrator_account_routes(): void

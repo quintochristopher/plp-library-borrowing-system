@@ -28,7 +28,13 @@ class CreateNewUser implements CreatesNewUsers
     {
         Validator::make($input, [
             ...$this->profileRules(),
-            'student_id' => ['required', 'string', 'max:30', Rule::unique(User::class, 'student_id')],
+            'student_id' => [
+                'required',
+                'string',
+                'size:7',
+                'regex:/^[0-9]{7}$/',
+                Rule::unique(User::class, 'student_id'),
+            ],
             'password' => $this->passwordRules(),
         ])->validate();
 

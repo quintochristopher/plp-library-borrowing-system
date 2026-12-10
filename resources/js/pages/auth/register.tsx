@@ -90,14 +90,24 @@ export default function Register({ passwordRules }: Props) {
                                         type="text"
                                         required
                                         name="student_id"
-                                        maxLength={30}
-                                        placeholder="2024-0186"
+                                        inputMode="numeric"
+                                        minLength={7}
+                                        maxLength={7}
+                                        pattern="[0-9]{7}"
+                                        onChange={(event) => {
+                                            event.currentTarget.value = event.currentTarget.value
+                                                .replace(/[^0-9]/g, '')
+                                                .slice(0, 7);
+                                        }}
                                         className="h-11"
                                         aria-invalid={Boolean(errors.student_id)}
                                         aria-describedby={
                                             errors.student_id ? 'student-id-error' : undefined
                                         }
                                     />
+                                    <p className="text-sm text-muted-foreground">
+                                        Enter your Student ID (e.g., 23-00789).
+                                    </p>
                                     <InputError id="student-id-error" message={errors.student_id} />
                                 </div>
 
