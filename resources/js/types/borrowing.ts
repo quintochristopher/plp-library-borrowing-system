@@ -1,0 +1,101 @@
+import type { Book, PaginationLink } from '@/types/book';
+
+// PLBS Phase 3.4 (F17–F23): Canonical borrowing status and condition unions
+// matching app/Enums/{BorrowingRequestStatus,BorrowingTransactionStatus,BookCondition}.
+export type BorrowingRequestStatus = 'pending' | 'approved' | 'rejected';
+
+export type BorrowingTransactionStatus = 'borrowed' | 'returned' | 'overdue';
+
+export type BookCondition = 'good' | 'damaged' | 'lost';
+
+export type BorrowingUserSummary = {
+    id: number;
+    name: string;
+    student_id?: string | null;
+    email?: string;
+};
+
+export type PhysicalBookCopySummary = {
+    id: number;
+    accession_number: string;
+    condition: BookCondition;
+    is_available: boolean;
+};
+
+export type BookReturnRecord = {
+    id: number;
+    return_date: string;
+    book_condition: BookCondition;
+    remarks?: string | null;
+    received_by?: BorrowingUserSummary | null;
+};
+
+export type BorrowingTransaction = {
+    id: number;
+    request_id: number;
+    borrower: BorrowingUserSummary;
+    book: Pick<Book, 'id' | 'title' | 'author'>;
+    copy: PhysicalBookCopySummary;
+    borrow_date: string;
+    due_date: string;
+    transaction_status: BorrowingTransactionStatus;
+    overdue_days?: number | null;
+    book_return?: BookReturnRecord | null;
+};
+
+export type BorrowingRequest = {
+    id: number;
+    borrower: BorrowingUserSummary;
+    book: Pick<Book, 'id' | 'title' | 'author' | 'availability_status'>;
+    request_status: BorrowingRequestStatus;
+    request_date: string;
+    reviewed_by?: BorrowingUserSummary | null;
+    reviewed_at?: string | null;
+    // Populated only after a librarian releases a physical copy at the counter.
+    transaction?: BorrowingTransaction | null;
+    available_copies?: PhysicalBookCopySummary[];
+};
+
+export type BorrowingFilters = {
+    status?: string;
+    search?: string;
+};
+
+export type PaginatedBorrowingRequests = {
+    data: BorrowingRequest[];
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+    links?: PaginationLink[];
+};
+
+export type PaginatedBorrowingTransactions = {
+    data: BorrowingTransaction[];
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+    links?: PaginationLink[];
+};
+
+export type BookReleaseFormData = {
+    copy_id: string;
+    borrowing_days: string;
+};
+
+export type BookReturnFormData = {
+    book_condition: BookCondition;
+    remarks: string;
+};
+
+export type BookBorrowingState = {
+    canRequest: boolean;
+    hasActiveRequest?: boolean;
+    activeRequestStatus?: BorrowingRequestStatus | null;
+    reason?: string | null;
+};

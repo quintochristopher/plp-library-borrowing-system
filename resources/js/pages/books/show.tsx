@@ -4,22 +4,26 @@ import { useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { ArchiveBookDialog } from '@/components/books/archive-book-dialog';
 import { BookDetails } from '@/components/books/book-details';
+import { BorrowRequestAction } from '@/components/borrowing/borrow-request-action';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { Book, BookPermissions } from '@/types/book';
+import type { BookBorrowingState } from '@/types/borrowing';
 
 type BookShowProps = {
     book?: Book | null;
     permissions?: BookPermissions;
+    borrowing?: BookBorrowingState;
     error?: string | null;
 };
 
-// PLBS Phase 3.2 (F9–F10): All-role book detail page.
-// Displays a not-found state when no record is supplied and gates management controls
-// strictly behind server-provided permission props.
+// PLBS Phase 3.2 (F9–F10) & Phase 3.4 (F17): All-role book detail page.
+// Displays a not-found state when no record is supplied, gates management controls
+// behind server-provided permission props, and composes the F17 physical borrowing action.
 export default function BooksShow({
     book = null,
     permissions = {},
+    borrowing,
     error = null,
 }: BookShowProps) {
     const [archiveOpen, setArchiveOpen] = useState(false);
@@ -81,6 +85,12 @@ export default function BooksShow({
                             canEdit={permissions.canEdit}
                             canArchive={permissions.canArchive}
                             onArchiveClick={() => setArchiveOpen(true)}
+                        />
+
+                        {/* PLBS Phase 3.4 (F17): Physical borrowing request action kept separate from librarian edit/archive controls. */}
+                        <BorrowRequestAction
+                            book={book}
+                            borrowingState={borrowing}
                         />
 
                         <ArchiveBookDialog

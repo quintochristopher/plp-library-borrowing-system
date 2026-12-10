@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Archive, Eye, Pencil } from 'lucide-react';
+import { Archive, BookCopy, Eye, Pencil } from 'lucide-react';
 import { BookAvailabilityBadge } from '@/components/books/book-availability-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ type BookTableProps = {
     books: Book[];
     getViewHref: (book: Book) => string;
     getEditHref: (book: Book) => string;
+    getCopiesHref?: (book: Book) => string | undefined;
     onArchiveClick: (book: Book) => void;
     canEdit?: boolean;
     canArchive?: boolean;
@@ -29,6 +30,7 @@ export function BookTable({
     books,
     getViewHref,
     getEditHref,
+    getCopiesHref,
     onArchiveClick,
     canEdit = true,
     canArchive = true,
@@ -81,7 +83,7 @@ export function BookTable({
                                     </Badge>
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    <div className="inline-flex items-center justify-end gap-1">
+                                    <div className="inline-flex flex-wrap items-center justify-end gap-1">
                                         <Button
                                             asChild
                                             variant="ghost"
@@ -106,6 +108,10 @@ export function BookTable({
                                                 </Link>
                                             </Button>
                                         )}
+                                        <ManageCopiesLink
+                                            book={book}
+                                            href={getCopiesHref?.(book)}
+                                        />
                                         {canArchive && !book.is_archived && (
                                             <Button
                                                 type="button"
@@ -183,6 +189,11 @@ export function BookTable({
                                         </Link>
                                     </Button>
                                 )}
+                                <ManageCopiesLink
+                                    book={book}
+                                    href={getCopiesHref?.(book)}
+                                    mobile
+                                />
                                 {canArchive && !book.is_archived && (
                                     <Button
                                         type="button"
@@ -201,5 +212,33 @@ export function BookTable({
                 ))}
             </div>
         </>
+    );
+}
+
+// F24: Reuse the same action in both layouts. The caller omits the URL when
+// the server has not enabled copy management for this title.
+function ManageCopiesLink({
+    book,
+    href,
+    mobile = false,
+}: {
+    book: Book;
+    href?: string;
+    mobile?: boolean;
+}) {
+    if (!href) return null;
+
+    return (
+        <Button
+            asChild
+            variant={mobile ? 'outline' : 'ghost'}
+            size="sm"
+            className={mobile ? 'h-11 flex-1' : 'min-h-11'}
+        >
+            <Link href={href} aria-label={`Manage copies of ${book.title}`}>
+                <BookCopy aria-hidden="true" />
+                Manage copies
+            </Link>
+        </Button>
     );
 }

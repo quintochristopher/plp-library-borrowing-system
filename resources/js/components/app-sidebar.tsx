@@ -1,5 +1,17 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookCopy, BookOpen, Folder, LayoutGrid } from 'lucide-react';
+import {
+    AlertTriangle,
+    BookCopy,
+    BookOpen,
+    BookOpenCheck,
+    Clock,
+    FileText,
+    Folder,
+    History,
+    Inbox,
+    LayoutGrid,
+    Package,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -17,7 +29,14 @@ import type { CatalogCapabilities, NavItem } from '@/types';
 
 // PLBS Phase 3.1: Starter-kit repository/documentation links removed from navigation.
 export function AppSidebar() {
-    const { capabilities } = usePage<{
+    const {
+        capabilities,
+        inventoryUrl,
+        borrowerHistoryUrl,
+        librarianHistoryUrl,
+        borrowingReportUrl,
+        inventoryReportUrl,
+    } = usePage<{
         capabilities: CatalogCapabilities;
     }>().props;
     // Keep management links hidden unless the server reports the matching capability.
@@ -36,6 +55,19 @@ export function AppSidebar() {
                   },
               ]
             : []),
+        ...(capabilities.canViewBorrowingRequests
+            ? [
+                  {
+                      title: 'My Requests',
+                      href: '/borrower/requests',
+                      icon: Clock,
+                  },
+              ]
+            : []),
+        // F30: Personal history uses a separate destination from staff history.
+        ...(capabilities.canViewOwnBorrowingHistory && borrowerHistoryUrl
+            ? [{ title: 'My History', href: borrowerHistoryUrl, icon: History }]
+            : []),
         ...(capabilities.canManageBooks
             ? [
                   {
@@ -45,12 +77,69 @@ export function AppSidebar() {
                   },
               ]
             : []),
+        // F27: Require both the server capability and a registered destination.
+        ...(capabilities.canManageInventory && inventoryUrl
+            ? [
+                  {
+                      title: 'Inventory',
+                      href: inventoryUrl,
+                      icon: Package,
+                  },
+              ]
+            : []),
+        ...(capabilities.canManageBorrowing
+            ? [
+                  {
+                      title: 'Requests',
+                      href: '/librarian/requests',
+                      icon: Inbox,
+                  },
+                  {
+                      title: 'Circulation',
+                      href: '/librarian/circulation',
+                      icon: BookOpenCheck,
+                  },
+                  {
+                      title: 'Overdue',
+                      href: '/librarian/overdue',
+                      icon: AlertTriangle,
+                  },
+              ]
+            : []),
         ...(capabilities.canManageCategories
             ? [
                   {
                       title: 'Categories',
                       href: '/admin/categories',
                       icon: Folder,
+                  },
+              ]
+            : []),
+        // F30–F32: These affordances require dedicated permissions and URLs.
+        ...(capabilities.canViewLibraryBorrowingHistory && librarianHistoryUrl
+            ? [
+                  {
+                      title: 'Borrowing History',
+                      href: librarianHistoryUrl,
+                      icon: History,
+                  },
+              ]
+            : []),
+        ...(capabilities.canViewLibraryReports && borrowingReportUrl
+            ? [
+                  {
+                      title: 'Borrowing Reports',
+                      href: borrowingReportUrl,
+                      icon: FileText,
+                  },
+              ]
+            : []),
+        ...(capabilities.canViewLibraryReports && inventoryReportUrl
+            ? [
+                  {
+                      title: 'Inventory Reports',
+                      href: inventoryReportUrl,
+                      icon: FileText,
                   },
               ]
             : []),
