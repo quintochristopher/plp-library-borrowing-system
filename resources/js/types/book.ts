@@ -24,6 +24,12 @@ export type Book = {
     availability_status: BookAvailabilityStatus;
     available_copies?: number | null;
     total_copies?: number | null;
+    has_digital_copy?: boolean;
+    digital_file?: {
+        original_name: string;
+        file_size?: number | null;
+        download_url?: string | null;
+    } | null;
     is_archived: boolean;
     archived_at?: string | null;
     created_at?: string;

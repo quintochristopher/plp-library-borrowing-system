@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -67,6 +68,25 @@ class CatalogController extends Controller
                 'activeRequestStatus' => $openRequest?->status->value,
             ],
         ]);
+    }
+
+    public function download(Request $request, Book $book): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        abort_if($book->is_archived && ! $request->user()->can('manage-books'), 404);
+
+        $digitalFile = $book->digitalFile;
+        abort_if($digitalFile === null, 404);
+
+        foreach (['local', 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($digitalFile->file_path)) {
+                return Storage::disk($disk)->download(
+                    $digitalFile->file_path,
+                    $digitalFile->original_name,
+                );
+            }
+        }
+
+        abort(404, 'Digital file is not available on disk.');
     }
 
     public function manage(Request $request): Response
@@ -261,6 +281,7 @@ class CatalogController extends Controller
     private function bookProps(Book $book): array
     {
         $available = $book->is_archived ? 0 : (int) $book->available_copies;
+        $hasDigitalCopy = ! $book->is_archived && $book->digitalFile !== null;
 
         return [
             ...$book->only('id', 'title', 'author', 'isbn', 'category_id', 'publication_year', 'description', 'cover_url', 'is_archived', 'archived_at'),
@@ -268,6 +289,12 @@ class CatalogController extends Controller
             'available_copies' => $available,
             'total_copies' => (int) $book->total_copies,
             'availability_status' => $available > 0 ? 'available' : 'unavailable',
+            'has_digital_copy' => $hasDigitalCopy,
+            'digital_file' => $hasDigitalCopy ? [
+                'original_name' => $book->digitalFile->original_name,
+                'file_size' => $book->digitalFile->file_size,
+                'download_url' => route('books.download', $book, absolute: false),
+            ] : null,
         ];
     }
 
