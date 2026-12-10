@@ -26,7 +26,7 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
     });
 
     Route::middleware('role:librarian,administrator')->group(function () {
-        Route::inertia('staff', 'staff/dashboard')->name('staff.dashboard');
+        Route::get('staff', DashboardController::class)->name('staff.dashboard');
     });
 
     Route::get('borrower/history', [LibraryReportingController::class, 'personalHistory'])

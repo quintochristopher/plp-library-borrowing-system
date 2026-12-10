@@ -132,7 +132,7 @@ class LibraryWorkflowTest extends TestCase
         $this->travel(8)->days();
         $overdue = route('librarian.circulation.index', ['tab' => 'return', 'timing' => 'overdue']);
         $this->inertiaGet($overdue)->assertJsonPath('props.activeTransactions.0.transaction_status', 'overdue');
-        $this->inertiaGet(route('dashboard'))
+        $this->inertiaGet(route('staff.dashboard'))
             ->assertJsonPath('props.dashboardData.summary.overdue_loans', 1)
             ->assertJsonPath('props.dashboardData.links.overdue', '/librarian/circulation?tab=return&timing=overdue');
         $this->get(route('librarian.overdue.index'))->assertRedirect('/librarian/circulation?tab=return&timing=overdue');

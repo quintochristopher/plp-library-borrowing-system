@@ -1,5 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
-import AppLogoIcon from '@/components/app-logo-icon';
+import { Link } from '@inertiajs/react';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 
@@ -8,19 +7,23 @@ export default function AuthSplitLayout({
     title,
     description,
 }: AuthLayoutProps) {
-    const { name } = usePage().props;
-    const displayName = name || 'PLBS';
-
     return (
         <div className="relative grid min-h-dvh flex-col items-center justify-center px-4 py-8 sm:px-6 lg:max-w-none lg:grid-cols-2 lg:px-0 lg:py-0">
             {/* PLBS Phase 3.1 (F1, F2): Library-branded split panel on desktop; collapses to compact header on mobile. */}
-            <div className="relative hidden h-full flex-col justify-between bg-primary p-10 text-primary-foreground lg:flex dark:border-r">
+            <div
+                className="relative hidden h-full min-h-dvh flex-col justify-between overflow-hidden bg-cover bg-center p-10 text-white lg:flex"
+                style={{ backgroundImage: "url('/assets/plp-library.png')" }}
+            >
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/20" />
                 <Link
                     href={home()}
-                    className="relative z-20 flex items-center gap-2 text-lg font-semibold"
+                    className="relative z-20 flex w-fit items-center"
                 >
-                    <AppLogoIcon className="size-8" />
-                    <span>{displayName}</span>
+                    <img
+                        src="/assets/plp-seal.png"
+                        alt="Pamantasan ng Lungsod ng Pasig seal"
+                        className="size-14 object-contain drop-shadow-md"
+                    />
                 </Link>
                 <div className="relative z-20 mt-auto max-w-md space-y-3">
                     <p className="text-sm font-medium tracking-wide uppercase opacity-90">
@@ -38,10 +41,13 @@ export default function AuthSplitLayout({
                 <div className="mx-auto flex w-full flex-col justify-center space-y-6 sm:w-[380px]">
                     <Link
                         href={home()}
-                        className="relative z-20 flex items-center justify-center gap-2 text-lg font-semibold text-primary lg:hidden"
+                        className="relative z-20 flex items-center justify-center lg:hidden"
                     >
-                        <AppLogoIcon className="size-9" />
-                        <span>{displayName}</span>
+                        <img
+                            src="/assets/plp-seal.png"
+                            alt="Pamantasan ng Lungsod ng Pasig seal"
+                            className="size-12 object-contain"
+                        />
                     </Link>
                     <div className="flex flex-col items-start gap-2 text-left sm:items-center sm:text-center">
                         <h1 className="text-xl font-semibold">{title}</h1>
