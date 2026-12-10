@@ -2,12 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\BookCondition;
-use App\Enums\CopyStatus;
 use App\Models\Book;
 use App\Models\BookCategory;
-use App\Models\PhysicalBookCopy;
-use App\Services\InventoryService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -143,59 +139,6 @@ class CatalogController extends Controller
         return $this->saveCategory($request, $category);
     }
 
-    public function copies(Book $book): Response
-    {
-        $copies = $book->physicalCopies()->orderBy('accession_number')->get()
-            ->map(fn (PhysicalBookCopy $copy) => $this->copyProps($copy, $book, editable: true));
-
-        return Inertia::render('librarian/books/copies', [
-            'book' => ['id' => $book->id, 'title' => $book->title],
-            'copies' => $copies,
-            'booksUrl' => route('librarian.books.index', $book->is_archived ? ['archived' => 1] : [], absolute: false),
-            'storeUrl' => route('librarian.books.copies.store', $book, absolute: false),
-        ]);
-    }
-
-    public function storeCopy(Request $request, Book $book): RedirectResponse
-    {
-        return $this->saveCopy($request, $book, $book->physicalCopies()->make());
-    }
-
-    public function updateCopy(Request $request, Book $book, PhysicalBookCopy $physicalCopy): RedirectResponse
-    {
-        return $this->saveCopy($request, $book, $physicalCopy);
-    }
-
-    public function inventory(Request $request, InventoryService $inventory): Response
-    {
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:255'],
-            'status' => ['nullable', Rule::enum(CopyStatus::class)],
-            'condition' => ['nullable', Rule::enum(BookCondition::class)],
-        ]);
-        $search = trim($filters['search'] ?? '');
-        $copies = PhysicalBookCopy::query()->with('book:id,title')
-            ->when($filters['status'] ?? null, fn (Builder $query, $status) => $query->where('status', $status))
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
-                ->whereLike('accession_number', "%{$search}%")
-                ->orWhereHas('book', fn (Builder $book) => $book->whereLike('title', "%{$search}%"))));
-
-        match ($filters['condition'] ?? null) {
-            'good' => $copies->whereIn('status', [CopyStatus::Available, CopyStatus::Reserved, CopyStatus::Borrowed]),
-            'damaged' => $copies->where('status', CopyStatus::Damaged),
-            'lost' => $copies->where('status', CopyStatus::Lost),
-            default => null,
-        };
-
-        return Inertia::render('librarian/inventory/index', [
-            'inventoryUrl' => route('librarian.inventory.index', absolute: false),
-            'summary' => $inventory->statusSummary(),
-            'copies' => $copies->orderBy('accession_number')->paginate(25)->withQueryString()
-                ->through(fn (PhysicalBookCopy $copy) => $this->copyProps($copy, $copy->book)),
-            'filters' => $filters,
-        ]);
-    }
-
     private function saveBook(Request $request, Book $book): void
     {
         $data = $request->validate([
@@ -241,23 +184,6 @@ class CatalogController extends Controller
         return to_route('admin.categories.index');
     }
 
-    private function saveCopy(Request $request, Book $book, PhysicalBookCopy $copy): RedirectResponse
-    {
-        $data = $request->validate([
-            'accession_number' => ['required', 'string', 'max:50', Rule::unique(PhysicalBookCopy::class)->ignore($copy->id)],
-        ]);
-
-        try {
-            $copy->fill($data)->save();
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['accession_number' => 'This accession number already exists.']);
-        }
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Physical copy saved.']);
-
-        return to_route('librarian.books.copies.index', $book);
-    }
-
     private function bookProps(Book $book): array
     {
         $available = $book->is_archived ? 0 : (int) $book->available_copies;
@@ -268,17 +194,6 @@ class CatalogController extends Controller
             'available_copies' => $available,
             'total_copies' => (int) $book->total_copies,
             'availability_status' => $available > 0 ? 'available' : 'unavailable',
-        ];
-    }
-
-    private function copyProps(PhysicalBookCopy $copy, Book $book, bool $editable = false): array
-    {
-        return [
-            ...$copy->only('id', 'accession_number', 'created_at'),
-            'book' => ['id' => $book->id, 'title' => $book->title],
-            'copy_status' => $copy->status->value,
-            'condition' => $copy->condition()->value,
-            'update_url' => $editable ? route('librarian.books.copies.update', [$book, $copy], absolute: false) : null,
         ];
     }
 }

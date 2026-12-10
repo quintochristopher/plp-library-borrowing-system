@@ -25,6 +25,7 @@ export type InventoryCopy = Pick<
     book: { id: number; title: string };
     copy_status: CopyStatus;
     created_at: string;
+    repair_flagged: boolean;
     // Supply an endpoint only for copies the librarian is allowed to edit.
     update_url?: string | null;
 };
@@ -46,5 +47,8 @@ export type PaginatedInventoryCopies = Pick<
     next_page_url: string | null;
 };
 
-// The server derives status and condition. A copy form can only send an accession number.
-export type PhysicalBookCopyFormData = { accession_number: string };
+// Circulation still derives condition and copy status.
+export type PhysicalBookCopyFormData = {
+    accession_number: string;
+    repair_flagged: boolean;
+};

@@ -52,10 +52,10 @@ export function PhysicalBookCopyTable({
                 type="button"
                 variant="outline"
                 className="min-h-11"
-                aria-label={`Edit accession number for ${copy.accession_number}`}
+                aria-label={`Edit copy ${copy.accession_number}`}
                 onClick={(event) => onEdit(copy, event.currentTarget)}
             >
-                Edit accession
+                Edit copy
             </Button>
         );
     }
@@ -101,6 +101,11 @@ export function PhysicalBookCopyTable({
                                     <CopyConditionBadge
                                         condition={copy.condition}
                                     />
+                                    {copy.repair_flagged && (
+                                        <p className="mt-1 text-xs text-muted-foreground">
+                                            Flagged for repair
+                                        </p>
+                                    )}
                                 </TableCell>
                                 <TableCell>
                                     <RegistrationDate value={copy.created_at} />
@@ -158,6 +163,11 @@ export function PhysicalBookCopyTable({
                                             <CopyConditionBadge
                                                 condition={copy.condition}
                                             />
+                                            {copy.repair_flagged && (
+                                                <p className="mt-1 text-xs text-muted-foreground">
+                                                    Flagged for repair
+                                                </p>
+                                            )}
                                         </dd>
                                     </div>
                                     <div className="col-span-2">

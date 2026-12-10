@@ -20,6 +20,7 @@ import type { PhysicalBookCopyFormData } from '@/types/inventory';
 type Props = {
     bookTitle: string;
     accessionNumber?: string;
+    repairFlagged?: boolean;
     endpoint: string;
     onClose: () => void;
     restoreFocus: () => void;
@@ -30,6 +31,7 @@ type Props = {
 export function PhysicalBookCopyFormDialog({
     bookTitle,
     accessionNumber,
+    repairFlagged = false,
     endpoint,
     onClose,
     restoreFocus,
@@ -39,6 +41,7 @@ export function PhysicalBookCopyFormDialog({
     const editing = accessionNumber !== undefined;
     const form = useForm<PhysicalBookCopyFormData>({
         accession_number: accessionNumber ?? '',
+        repair_flagged: repairFlagged,
     });
     const accession = form.data.accession_number.trim();
 
@@ -46,7 +49,7 @@ export function PhysicalBookCopyFormDialog({
         event.preventDefault();
         if (!accession || form.processing) return;
 
-        form.transform(() => ({ accession_number: accession }));
+        form.transform((data) => ({ ...data, accession_number: accession }));
         form.submit(editing ? 'patch' : 'post', endpoint, {
             preserveScroll: true,
             onError: () => input.current?.focus(),
@@ -68,7 +71,7 @@ export function PhysicalBookCopyFormDialog({
             >
                 <DialogHeader>
                     <DialogTitle>
-                        {editing ? 'Edit accession number' : 'Register copy'}
+                        {editing ? 'Edit physical copy' : 'Register copy'}
                     </DialogTitle>
                     <DialogDescription className="wrap-break-word">
                         {bookTitle}
@@ -113,6 +116,23 @@ export function PhysicalBookCopyFormDialog({
                             message={form.errors.accession_number}
                         />
                     </div>
+                    <label className="flex min-h-8 items-center gap-2 text-sm font-medium">
+                        <input
+                            type="checkbox"
+                            name="repair_flagged"
+                            className="size-4 accent-primary"
+                            checked={form.data.repair_flagged}
+                            disabled={form.processing}
+                            onChange={(event) =>
+                                form.setData(
+                                    'repair_flagged',
+                                    event.target.checked,
+                                )
+                            }
+                        />
+                        Flag for repair
+                    </label>
+                    <InputError message={form.errors.repair_flagged} />
                     <DialogFooter>
                         <DialogClose asChild>
                             <Button
@@ -133,7 +153,7 @@ export function PhysicalBookCopyFormDialog({
                             {form.processing
                                 ? 'Saving…'
                                 : editing
-                                  ? 'Save accession number'
+                                  ? 'Save copy'
                                   : 'Register copy'}
                         </Button>
                     </DialogFooter>

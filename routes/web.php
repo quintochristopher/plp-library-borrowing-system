@@ -5,6 +5,7 @@ use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CirculationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LibraryReportingController;
+use App\Http\Controllers\PhysicalBookCopyController;
 use App\Http\Controllers\StudentDashboardController;
 use Illuminate\Support\Facades\Route;
 
@@ -82,10 +83,10 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
     });
 
     Route::prefix('librarian')->name('librarian.')->middleware('can:manage-inventory')->scopeBindings()->group(function () {
-        Route::get('inventory', [CatalogController::class, 'inventory'])->name('inventory.index');
-        Route::get('books/{book}/copies', [CatalogController::class, 'copies'])->name('books.copies.index');
-        Route::post('books/{book}/copies', [CatalogController::class, 'storeCopy'])->name('books.copies.store');
-        Route::patch('books/{book}/copies/{physicalCopy}', [CatalogController::class, 'updateCopy'])->name('books.copies.update');
+        Route::get('inventory', [PhysicalBookCopyController::class, 'inventory'])->name('inventory.index');
+        Route::get('books/{book}/copies', [PhysicalBookCopyController::class, 'copies'])->name('books.copies.index');
+        Route::post('books/{book}/copies', [PhysicalBookCopyController::class, 'storeCopy'])->name('books.copies.store');
+        Route::patch('books/{book}/copies/{physicalCopy}', [PhysicalBookCopyController::class, 'updateCopy'])->name('books.copies.update');
     });
 
     Route::prefix('admin/categories')->name('admin.categories.')->middleware('can:manage-categories')->group(function () {

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AccountStatus;
+use App\Enums\BookCondition;
 use App\Enums\BorrowingRequestStatus;
 use App\Enums\BorrowingTransactionStatus;
 use App\Enums\CopyStatus;
@@ -12,8 +13,9 @@ use App\Models\BorrowingTransaction;
 use App\Models\User;
 use App\Services\BorrowingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Inertia\Testing\AssertableInertia as Assert;
+use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -78,6 +80,9 @@ class DashboardTest extends TestCase
                 ->where('dashboardData.summary.overdue_loans', 1)
                 ->where('dashboardData.inventory.total', 3)
                 ->where('dashboardData.inventory.borrowed', 1)
+                ->where('dashboardData.links.requests', '/librarian/requests')
+                ->where('dashboardData.links.circulation', '/librarian/circulation')
+                ->where('dashboardData.links.activeLoans', '/librarian/circulation?tab=return')
                 ->where('dashboardData.links.overdue', $overdueUrl));
             $this->get(route('librarian.overdue.index'))->assertRedirect($overdueUrl);
             $this->get($overdueUrl)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
@@ -86,6 +91,140 @@ class DashboardTest extends TestCase
                 ->where('timing', 'overdue')
                 ->where('activeTransactions.0.transaction_status', 'overdue'));
         }
+    }
+
+    public function test_admin_dashboard_ranks_up_to_five_catalog_books_by_recent_checkouts(): void
+    {
+        $this->withoutVite();
+        $this->freezeSecond();
+        $admin = User::factory()->administrator()->create();
+        $borrower = User::factory()->create();
+        $books = collect(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Older', 'Archived'])
+            ->mapWithKeys(fn (string $title) => [$title => Book::query()->create([
+                'title' => $title,
+                'author' => 'Test Author',
+                'archived_at' => $title === 'Archived' ? now() : null,
+            ])]);
+
+        $this->actingAs($admin)->get(route('staff.dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->has('dashboardData.admin.mostBorrowed', 0));
+
+        $checkout = function (Book $book, int $daysAgo, bool $returned = false) use ($borrower): void {
+            $copy = $book->physicalCopies()->create([
+                'accession_number' => fake()->unique()->uuid(),
+                'status' => $returned ? CopyStatus::Available : CopyStatus::Borrowed,
+            ]);
+            $releasedAt = now()->subDays($daysAgo);
+            $request = BorrowingRequest::query()->create([
+                'user_id' => $borrower->id,
+                'book_id' => $book->id,
+                'physical_book_copy_id' => $copy->id,
+                'status' => BorrowingRequestStatus::Released,
+                'requested_at' => $releasedAt,
+            ]);
+            BorrowingTransaction::query()->create([
+                'borrowing_request_id' => $request->id,
+                'physical_book_copy_id' => $copy->id,
+                'released_at' => $releasedAt,
+                'due_at' => $releasedAt->copy()->addWeek(),
+                'returned_at' => $returned ? $releasedAt->copy()->addDay() : null,
+                'status' => $returned ? BorrowingTransactionStatus::Returned : BorrowingTransactionStatus::Borrowed,
+            ]);
+        };
+
+        $checkout($books['Delta'], 30, true);
+        $checkout($books['Delta'], 1);
+        $checkout($books['Delta'], 31);
+        $checkout($books['Echo'], 1);
+        $checkout($books['Foxtrot'], 1);
+        $checkout($books['Charlie'], 1);
+        $checkout($books['Bravo'], 1);
+        $checkout($books['Alpha'], 1);
+        $checkout($books['Older'], 31);
+        $checkout($books['Archived'], 1);
+        BorrowingRequest::query()->create([
+            'user_id' => $borrower->id,
+            'book_id' => $books['Echo']->id,
+            'status' => BorrowingRequestStatus::Pending,
+            'requested_at' => now(),
+        ]);
+
+        $this->get(route('staff.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('dashboardData.admin.mostBorrowed', 5)
+            ->where('dashboardData.admin.mostBorrowed.0.title', 'Delta')
+            ->where('dashboardData.admin.mostBorrowed.0.checkoutCount', 2)
+            ->where('dashboardData.admin.mostBorrowed.0.href', route('books.show', $books['Delta'], absolute: false))
+            ->where('dashboardData.admin.mostBorrowed.1.title', 'Alpha')
+            ->where('dashboardData.admin.mostBorrowed.2.title', 'Bravo')
+            ->where('dashboardData.admin.mostBorrowed.3.title', 'Charlie')
+            ->where('dashboardData.admin.mostBorrowed.4.title', 'Echo'));
+
+        $this->actingAs(User::factory()->librarian()->create())->get(route('staff.dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->missing('dashboardData.admin'));
+    }
+
+    public function test_admin_analytics_use_philippine_dates_completed_loans_and_current_copy_health(): void
+    {
+        $this->withoutVite();
+        $this->travelTo(Carbon::parse('2026-12-10 04:00:00', 'UTC'));
+        $book = Book::query()->create(['title' => 'Borrowed Title', 'author' => 'Test Author']);
+        $unborrowed = Book::query()->create(['title' => 'Unused Title', 'author' => 'Test Author']);
+        $flaggedCopy = $unborrowed->physicalCopies()->create(['accession_number' => 'HEALTH-4']);
+        $borrower = User::factory()->create();
+        $librarian = User::factory()->librarian()->create();
+
+        $this->actingAs($librarian)->patch(route('librarian.books.copies.update', [$unborrowed, $flaggedCopy]), [
+            'accession_number' => $flaggedCopy->accession_number,
+            'repair_flagged' => true,
+        ])->assertRedirect(route('librarian.books.copies.index', $unborrowed));
+        $this->assertTrue($flaggedCopy->refresh()->repair_flagged);
+
+        foreach ([
+            ['2026-11-30 16:30:00', '2026-12-01 16:30:00', BookCondition::Damaged],
+            ['2026-12-08 01:00:00', '2026-12-10 01:00:00', BookCondition::Lost],
+            ['2026-11-30 15:00:00', null, null],
+        ] as $index => [$releasedAt, $returnedAt, $condition]) {
+            $copy = $book->physicalCopies()->create([
+                'accession_number' => 'HEALTH-'.$index,
+                'status' => $condition?->toCopyStatus() ?? CopyStatus::Borrowed,
+            ]);
+            $request = BorrowingRequest::query()->create([
+                'user_id' => $borrower->id,
+                'book_id' => $book->id,
+                'physical_book_copy_id' => $copy->id,
+                'status' => BorrowingRequestStatus::Released,
+                'requested_at' => $releasedAt,
+            ]);
+            BorrowingTransaction::query()->create([
+                'borrowing_request_id' => $request->id,
+                'physical_book_copy_id' => $copy->id,
+                'released_at' => $releasedAt,
+                'due_at' => Carbon::parse($releasedAt, 'UTC')->addDay(),
+                'returned_at' => $returnedAt,
+                'return_condition' => $condition,
+                'status' => $returnedAt === null ? BorrowingTransactionStatus::Borrowed : BorrowingTransactionStatus::Returned,
+            ]);
+        }
+
+        $this->actingAs(User::factory()->administrator()->create())
+            ->get(route('staff.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('dashboardData.admin.trends.volume.daily', 30)
+            ->where('dashboardData.admin.trends.volume.daily.20', ['date' => '2026-12-01', 'count' => 1])
+            ->where('dashboardData.admin.trends.volume.weekly.11.count', 1)
+            ->where('dashboardData.admin.trends.volume.monthly.11.count', 2)
+            ->where('dashboardData.admin.trends.hours.0.23', 1)
+            ->where('dashboardData.admin.trends.hours.1.0', 1)
+            ->where('dashboardData.admin.trends.averageDays', 1.5)
+            ->where('dashboardData.admin.trends.returns.10.onTime', 1)
+            ->where('dashboardData.admin.trends.returns.11.late', 1)
+            ->where('dashboardData.admin.inventoryHealth.activeTitles', 2)
+            ->where('dashboardData.admin.inventoryHealth.repairFlagged', 1)
+            ->where('dashboardData.admin.inventoryHealth.lostThisMonth', 1)
+            ->where('dashboardData.admin.inventoryHealth.damagedThisMonth', 1)
+            ->where('dashboardData.admin.inventoryHealth.neverBorrowedCount', 1)
+            ->where('dashboardData.admin.inventoryHealth.neverBorrowed.0.title', 'Unused Title')
+            ->where('dashboardData.admin.inventoryHealth.lowStock.0.availableCopies', 0)
+            ->where('dashboardData.admin.inventoryHealth.lowStock.0.checkoutCount', 3));
     }
 
     public function test_staff_cannot_visit_the_student_dashboard()

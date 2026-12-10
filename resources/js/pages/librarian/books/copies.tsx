@@ -17,7 +17,11 @@ type Props = {
     error?: string | null;
 };
 
-type CopyOperation = { endpoint: string; accessionNumber?: string };
+type CopyOperation = {
+    endpoint: string;
+    accessionNumber?: string;
+    repairFlagged?: boolean;
+};
 
 // F24: The parent book and permitted endpoints come from the librarian route.
 // The page refreshes through Inertia after a successful server write.
@@ -104,6 +108,8 @@ export default function LibrarianBookCopies({
                                                       endpoint: copy.update_url,
                                                       accessionNumber:
                                                           copy.accession_number,
+                                                      repairFlagged:
+                                                          copy.repair_flagged,
                                                   },
                                                   trigger,
                                               );
@@ -119,6 +125,7 @@ export default function LibrarianBookCopies({
                     <PhysicalBookCopyFormDialog
                         bookTitle={book.title}
                         accessionNumber={operation.accessionNumber}
+                        repairFlagged={operation.repairFlagged}
                         endpoint={operation.endpoint}
                         onClose={() => setOperation(null)}
                         restoreFocus={() => {
