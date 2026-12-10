@@ -84,7 +84,7 @@ return new class extends Migration
                 CHECK (returned_at IS NULL OR returned_at >= released_at)');
 
             // status, returned_at and return_condition must agree with each other
-            DB::statement("ALTER TABLE borrowing_transactions ADD CONSTRAINT borrowing_transactions_status_check
+            DB::statement("ALTER TABLE borrowing_transactions ADD CONSTRAINT borrowing_transactions_return_state_check
                 CHECK (
                     (status = 'borrowed' AND returned_at IS NULL AND return_condition IS NULL)
                     OR (status = 'returned' AND returned_at IS NOT NULL AND return_condition IS NOT NULL)
