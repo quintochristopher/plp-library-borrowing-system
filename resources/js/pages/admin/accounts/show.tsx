@@ -45,11 +45,7 @@ export default function AccountShow({
                     <div className="flex flex-wrap gap-2">
                         {account.editUrl && (
                             <Button asChild variant="outline">
-                                <Link
-                                    href={account.editUrl}
-                                >
-                                    Edit account
-                                </Link>
+                                <Link href={account.editUrl}>Edit account</Link>
                             </Button>
                         )}
                         {account.statusUrl && (
@@ -64,8 +60,8 @@ export default function AccountShow({
                                 {account.status === 'pending'
                                     ? 'Review registration'
                                     : account.status === 'active'
-                                    ? 'Deactivate account'
-                                    : 'Activate account'}
+                                      ? 'Deactivate account'
+                                      : 'Activate account'}
                             </Button>
                         )}
                     </div>
@@ -102,25 +98,19 @@ export default function AccountShow({
                                     />
                                 </dd>
                             </div>
-                            <div>
-                                <dt className="text-sm text-muted-foreground">
-                                    Email verification
-                                </dt>
-                                <dd className="mt-1">
-                                    {account.email_verified_at
-                                        ? 'Verified'
-                                        : 'Not verified'}
-                                </dd>
-                            </div>
                             {account.student_id && (
                                 <div>
-                                    <dt className="text-sm text-muted-foreground">Student ID</dt>
+                                    <dt className="text-sm text-muted-foreground">
+                                        Student ID
+                                    </dt>
                                     <dd>{account.student_id}</dd>
                                 </div>
                             )}
                             {account.rejection_reason && (
                                 <div>
-                                    <dt className="text-sm text-muted-foreground">Rejection reason</dt>
+                                    <dt className="text-sm text-muted-foreground">
+                                        Rejection reason
+                                    </dt>
                                     <dd>{account.rejection_reason}</dd>
                                 </div>
                             )}

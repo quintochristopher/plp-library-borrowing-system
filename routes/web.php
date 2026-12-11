@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
-Route::middleware(['auth', 'active', 'verified'])->group(function () {
+Route::middleware(['auth', 'active'])->group(function () {
     Route::get('dashboard', function (\Illuminate\Http\Request $request) {
         $user = $request->user();
 

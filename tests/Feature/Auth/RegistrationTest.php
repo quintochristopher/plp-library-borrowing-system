@@ -5,10 +5,10 @@ namespace Tests\Feature\Auth;
 use App\Enums\AccountStatus;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -47,15 +47,17 @@ class RegistrationTest extends TestCase
 
         $borrower = User::query()->where('email', 'test@example.com')->firstOrFail();
         $this->assertSame(AccountStatus::Pending, $borrower->account_status);
-        Notification::assertSentTo($borrower, VerifyEmail::class);
-        $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+        Notification::assertNothingSent();
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->assertFalse(Route::has('verification.notice'));
         $this->assertDatabaseHas('users', [
             'email' => 'test@example.com',
             'student_id' => '2024-0186',
         ]);
     }
 
-    public function test_librarian_can_approve_registration_but_borrower_still_needs_to_verify_email(): void
+    public function test_librarian_can_approve_registration_and_borrower_can_access_without_email_verification(): void
     {
         $librarian = User::factory()->librarian()->create();
         $borrower = User::factory()->pending()->unverified()->create();
@@ -76,7 +78,8 @@ class RegistrationTest extends TestCase
         $borrower->refresh();
         $this->assertSame(AccountStatus::Active, $borrower->account_status);
         $this->assertSame($librarian->id, $borrower->account_reviewed_by);
-        $this->actingAs($borrower)->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+        $this->actingAs($borrower)->get(route('dashboard'))
+            ->assertRedirect(route('student.dashboard'));
     }
 
     public function test_borrower_and_librarian_cannot_use_administrator_account_routes(): void
@@ -109,7 +112,6 @@ class RegistrationTest extends TestCase
         $borrower->refresh();
         $this->assertSame('Updated Borrower', $borrower->name);
         $this->assertSame('updated@example.com', $borrower->email);
-        $this->assertNull($borrower->email_verified_at);
         $this->assertSame(AccountStatus::Inactive, $borrower->account_status);
     }
 }
