@@ -93,13 +93,13 @@ class DashboardTest extends TestCase
         }
     }
 
-    public function test_admin_dashboard_ranks_up_to_five_catalog_books_by_recent_checkouts(): void
+    public function test_admin_dashboard_ranks_up_to_seven_catalog_books_by_recent_checkouts(): void
     {
         $this->withoutVite();
         $this->freezeSecond();
         $admin = User::factory()->administrator()->create();
         $borrower = User::factory()->create();
-        $books = collect(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Older', 'Archived'])
+        $books = collect(['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'Older', 'Archived'])
             ->mapWithKeys(fn (string $title) => [$title => Book::query()->create([
                 'title' => $title,
                 'author' => 'Test Author',
@@ -137,6 +137,8 @@ class DashboardTest extends TestCase
         $checkout($books['Delta'], 31);
         $checkout($books['Echo'], 1);
         $checkout($books['Foxtrot'], 1);
+        $checkout($books['Hotel'], 1);
+        $checkout($books['Golf'], 1);
         $checkout($books['Charlie'], 1);
         $checkout($books['Bravo'], 1);
         $checkout($books['Alpha'], 1);
@@ -150,14 +152,16 @@ class DashboardTest extends TestCase
         ]);
 
         $this->get(route('staff.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->has('dashboardData.admin.mostBorrowed', 5)
+            ->has('dashboardData.admin.mostBorrowed', 7)
             ->where('dashboardData.admin.mostBorrowed.0.title', 'Delta')
             ->where('dashboardData.admin.mostBorrowed.0.checkoutCount', 2)
-            ->where('dashboardData.admin.mostBorrowed.0.href', route('books.show', $books['Delta'], absolute: false))
+            ->missing('dashboardData.admin.mostBorrowed.0.href')
             ->where('dashboardData.admin.mostBorrowed.1.title', 'Alpha')
             ->where('dashboardData.admin.mostBorrowed.2.title', 'Bravo')
             ->where('dashboardData.admin.mostBorrowed.3.title', 'Charlie')
-            ->where('dashboardData.admin.mostBorrowed.4.title', 'Echo'));
+            ->where('dashboardData.admin.mostBorrowed.4.title', 'Echo')
+            ->where('dashboardData.admin.mostBorrowed.5.title', 'Foxtrot')
+            ->where('dashboardData.admin.mostBorrowed.6.title', 'Golf'));
 
         $this->actingAs(User::factory()->librarian()->create())->get(route('staff.dashboard'))
             ->assertInertia(fn (Assert $page) => $page->missing('dashboardData.admin'));

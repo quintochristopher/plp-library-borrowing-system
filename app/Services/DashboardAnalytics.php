@@ -14,7 +14,7 @@ use Illuminate\Support\Collection;
  * @phpstan-type ReturnWeek array{date: string, onTime: int, late: int, averageDays: ?float}
  * @phpstan-type Trends array{volume: array{daily: list<VolumePoint>, weekly: list<VolumePoint>, monthly: list<VolumePoint>}, hours: list<list<int>>, averageDays: ?float, returns: list<ReturnWeek>}
  * @phpstan-type BookLink array{id: int, title: string, href: string}
- * @phpstan-type PopularBook array{id: int, title: string, href: string, coverUrl: ?string, checkoutCount: int}
+ * @phpstan-type PopularBook array{id: int, title: string, coverUrl: ?string, checkoutCount: int}
  * @phpstan-type LowStockBook array{id: int, title: string, href: string, availableCopies: int, checkoutCount: int}
  * @phpstan-type InventoryHealth array{activeTitles: int, repairFlagged: int, lostThisMonth: int, damagedThisMonth: int, neverBorrowedCount: int, neverBorrowed: list<BookLink>, lowStock: list<LowStockBook>}
  */
@@ -31,8 +31,9 @@ class DashboardAnalytics
         return [
             'trends' => $this->trends($now),
             'inventoryHealth' => $this->inventoryHealth($now, $popularBooks),
-            'mostBorrowed' => array_values($popularBooks->take(5)->map(fn (Book $book) => [
-                ...$this->bookLink($book),
+            'mostBorrowed' => array_values($popularBooks->take(7)->map(fn (Book $book) => [
+                'id' => $book->id,
+                'title' => $book->title,
                 'coverUrl' => $book->cover_url,
                 'checkoutCount' => (int) $book->getAttribute('checkout_count'),
             ])->all()),

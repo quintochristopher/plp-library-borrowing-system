@@ -1,4 +1,3 @@
-import { Link } from '@inertiajs/react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import type { DashboardInventoryHealth as HealthData } from '@/types/dashboard';
 import type { InventorySummary } from '@/types/inventory';
@@ -85,98 +84,6 @@ export function DashboardInventoryHealth({
                         <p className="text-xs text-muted-foreground">
                             Monthly counts come from recorded loan outcomes.
                         </p>
-                    </CardContent>
-                </Card>
-                <Card className="gap-3 py-4 shadow-none lg:col-span-2">
-                    <CardHeader className="px-4">
-                        <h3 className="text-sm font-semibold">
-                            Titles to review
-                        </h3>
-                    </CardHeader>
-                    <CardContent className="grid gap-5 px-4 md:grid-cols-2 md:gap-8">
-                        <div className="min-w-0 space-y-2">
-                            <h4 className="text-sm font-medium">
-                                High demand, low stock
-                            </h4>
-                            <p className="text-xs text-muted-foreground">
-                                Top 10 by checkouts over 30 days, with one or
-                                zero available copies.
-                            </p>
-                            {health.lowStock.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
-                                    No low-stock alerts.
-                                </p>
-                            ) : (
-                                <ul className="divide-y">
-                                    {health.lowStock.map((book) => (
-                                        <li
-                                            key={book.id}
-                                            className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2 text-sm"
-                                        >
-                                            <Link
-                                                href={book.href}
-                                                className="font-medium wrap-anywhere hover:underline focus-visible:underline"
-                                            >
-                                                {book.title}
-                                            </Link>
-                                            <span className="text-xs text-muted-foreground">
-                                                {book.availableCopies} available
-                                                · {book.checkoutCount}{' '}
-                                                {book.checkoutCount === 1
-                                                    ? 'checkout'
-                                                    : 'checkouts'}
-                                            </span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </div>
-                        <div className="min-w-0 space-y-2">
-                            <h4 className="text-sm font-medium">
-                                Never borrowed{' '}
-                                <span className="ms-1 text-xs text-muted-foreground">
-                                    (
-                                    {health.neverBorrowedCount.toLocaleString()}
-                                    )
-                                </span>
-                            </h4>
-                            <p className="text-xs text-muted-foreground">
-                                Active physical titles with no recorded
-                                checkouts.
-                            </p>
-                            {health.neverBorrowed.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
-                                    No titles to review.
-                                </p>
-                            ) : (
-                                <>
-                                    <ul className="divide-y">
-                                        {health.neverBorrowed.map((book) => (
-                                            <li
-                                                key={book.id}
-                                                className="py-2 text-sm"
-                                            >
-                                                <Link
-                                                    href={book.href}
-                                                    className="font-medium wrap-anywhere hover:underline focus-visible:underline"
-                                                >
-                                                    {book.title}
-                                                </Link>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                    {health.neverBorrowedCount >
-                                        health.neverBorrowed.length && (
-                                        <p className="text-xs text-muted-foreground">
-                                            Showing{' '}
-                                            {health.neverBorrowed.length} of{' '}
-                                            {health.neverBorrowedCount.toLocaleString()}{' '}
-                                            titles.
-                                        </p>
-                                    )}
-                                </>
-                            )}
-                        </div>
                     </CardContent>
                 </Card>
             </div>

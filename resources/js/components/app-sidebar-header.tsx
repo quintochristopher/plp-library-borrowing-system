@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import type {
     HeaderBackLink,
     HeaderHeading,
 } from '@/types';
+import type { StaffDashboardData } from '@/types/dashboard';
 
 export function AppSidebarHeader({
     breadcrumbs = [],
@@ -19,13 +20,19 @@ export function AppSidebarHeader({
     backLink?: HeaderBackLink;
     headerHeading?: HeaderHeading;
 }) {
+    const { component, props } = usePage<{
+        dashboardData?: StaffDashboardData;
+    }>();
+    const isAdminDashboard =
+        component === 'staff/dashboard' && Boolean(props.dashboardData?.admin);
+
     return (
         <header
             className={`flex shrink-0 items-center gap-2 border-b border-sidebar-border/50 px-6 transition-[width,height] ease-linear md:px-4 ${
                 headerHeading
                     ? 'min-h-16 py-2.5'
                     : 'h-16 group-has-data-[collapsible=icon]/sidebar-wrapper:h-12'
-            }`}
+            } ${isAdminDashboard ? 'relative z-10 shadow-sm shadow-black/10 dark:shadow-black/30' : ''}`}
         >
             <div className="flex items-center gap-2.5">
                 <SidebarTrigger className="-ml-1 shrink-0" />

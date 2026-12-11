@@ -75,7 +75,7 @@ type DashboardBook = {
     href: string;
 };
 
-export type MostBorrowedBook = DashboardBook & {
+export type MostBorrowedBook = Pick<DashboardBook, 'id' | 'title'> & {
     coverUrl: string | null;
     checkoutCount: number;
 };
