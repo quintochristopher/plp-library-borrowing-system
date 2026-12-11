@@ -72,13 +72,12 @@ Configures authentication powered by Laravel Fortify:
 - **Enabled Fortify Features (`config/fortify.php`):**
   - `Features::registration()`
   - `Features::resetPasswords()`
-  - `Features::emailVerification()`
   - `Features::twoFactorAuthentication(['confirm' => true, 'confirmPassword' => true])`
   - `Features::passkeys(['confirmPassword' => true])` (WebAuthn)
 - **Bound Actions:**
   - `Fortify::createUsersUsing(CreateNewUser::class)`
   - `Fortify::resetUserPasswordsUsing(ResetUserPassword::class)`
-- **Inertia Views:** Renders `auth/login`, `auth/register`, `auth/forgot-password`, `auth/reset-password`, `auth/verify-email`, `auth/two-factor-challenge`, and `auth/confirm-password`. Passes `passwordRules` string to register and reset views.
+- **Inertia Views:** Renders `auth/login`, `auth/register`, `auth/forgot-password`, `auth/reset-password`, `auth/two-factor-challenge`, and `auth/confirm-password`. Passes `passwordRules` string to register and reset views.
 - **Rate Limiters:**
   - `login`: 5 requests/minute per `lowercase(email)|ip`.
   - `two-factor`: 5 requests/minute per `session('login.id')`.
@@ -325,7 +324,7 @@ Shares the `appearance` cookie (default `'system'`) with Blade views via `View::
 - **`App\Http\Controllers\Controller`**: Abstract base controller.
 - **`App\Http\Controllers\Settings\ProfileController`**:
   - `edit`: renders `settings/profile`
-  - `update` (`ProfileUpdateRequest`, lowercases email when `fortify.lowercase_usernames` is enabled): updates profile, clears `email_verified_at` if email changed, flashes Inertia toast
+  - `update` (`ProfileUpdateRequest`, lowercases email when `fortify.lowercase_usernames` is enabled): updates profile and flashes an Inertia toast
   - `destroy` (`ProfileDeleteRequest`, requires `current_password`): logs out, deletes user, invalidates session
 - **`App\Http\Controllers\Settings\SecurityController`**:
   - `edit` (`TwoFactorAuthenticationRequest`, uses `InteractsWithTwoFactorState`): renders `settings/security` with 2FA status, passkey list (`id`, `name`, `authenticator`, human-readable timestamps), and `passwordRules`

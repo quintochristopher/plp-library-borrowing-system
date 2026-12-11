@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Archive, BookCopy, Eye, Pencil } from 'lucide-react';
+import { Archive, ArchiveRestore, BookCopy, Eye, Pencil } from 'lucide-react';
 import { BookAvailabilityBadge } from '@/components/books/book-availability-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,6 +20,7 @@ type BookTableProps = {
     getEditHref: (book: Book) => string;
     getCopiesHref?: (book: Book) => string | undefined;
     onArchiveClick: (book: Book) => void;
+    onRestoreClick?: (book: Book) => void;
     canEdit?: boolean;
     canArchive?: boolean;
 };
@@ -32,6 +33,7 @@ export function BookTable({
     getEditHref,
     getCopiesHref,
     onArchiveClick,
+    onRestoreClick,
     canEdit = true,
     canArchive = true,
 }: BookTableProps) {
@@ -46,14 +48,18 @@ export function BookTable({
                             <TableHead>Year</TableHead>
                             <TableHead>Availability</TableHead>
                             <TableHead>Catalog state</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
+                            <TableHead className="text-right">
+                                Actions
+                            </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {books.map((book) => (
                             <TableRow key={book.id}>
                                 <TableCell>
-                                    <div className="font-medium">{book.title}</div>
+                                    <div className="font-medium">
+                                        {book.title}
+                                    </div>
                                     <div className="text-xs text-muted-foreground">
                                         {book.author}
                                     </div>
@@ -79,7 +85,9 @@ export function BookTable({
                                                 : 'secondary'
                                         }
                                     >
-                                        {book.is_archived ? 'Archived' : 'Active'}
+                                        {book.is_archived
+                                            ? 'Archived'
+                                            : 'Active'}
                                     </Badge>
                                 </TableCell>
                                 <TableCell className="text-right">
@@ -91,7 +99,10 @@ export function BookTable({
                                             className="min-h-11"
                                         >
                                             <Link href={getViewHref(book)}>
-                                                <Eye className="size-4" aria-hidden="true" />
+                                                <Eye
+                                                    className="size-4"
+                                                    aria-hidden="true"
+                                                />
                                                 View
                                             </Link>
                                         </Button>
@@ -103,7 +114,10 @@ export function BookTable({
                                                 className="min-h-11"
                                             >
                                                 <Link href={getEditHref(book)}>
-                                                    <Pencil className="size-4" aria-hidden="true" />
+                                                    <Pencil
+                                                        className="size-4"
+                                                        aria-hidden="true"
+                                                    />
                                                     Edit
                                                 </Link>
                                             </Button>
@@ -118,10 +132,32 @@ export function BookTable({
                                                 variant="ghost"
                                                 size="sm"
                                                 className="min-h-11 text-destructive hover:text-destructive"
-                                                onClick={() => onArchiveClick(book)}
+                                                onClick={() =>
+                                                    onArchiveClick(book)
+                                                }
                                             >
-                                                <Archive className="size-4" aria-hidden="true" />
+                                                <Archive
+                                                    className="size-4"
+                                                    aria-hidden="true"
+                                                />
                                                 Archive
+                                            </Button>
+                                        )}
+                                        {book.is_archived && onRestoreClick && (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                className="min-h-11"
+                                                onClick={() =>
+                                                    onRestoreClick(book)
+                                                }
+                                            >
+                                                <ArchiveRestore
+                                                    className="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                                Restore
                                             </Button>
                                         )}
                                     </div>
@@ -138,14 +174,18 @@ export function BookTable({
                         <CardContent className="space-y-3 px-4">
                             <div className="flex items-start justify-between gap-2">
                                 <div>
-                                    <h2 className="font-semibold">{book.title}</h2>
+                                    <h2 className="font-semibold">
+                                        {book.title}
+                                    </h2>
                                     <p className="text-sm text-muted-foreground">
                                         {book.author}
                                     </p>
                                 </div>
                                 <Badge
                                     variant={
-                                        book.is_archived ? 'outline' : 'secondary'
+                                        book.is_archived
+                                            ? 'outline'
+                                            : 'secondary'
                                     }
                                 >
                                     {book.is_archived ? 'Archived' : 'Active'}
@@ -153,9 +193,13 @@ export function BookTable({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                                <span>{book.category?.name ?? 'Uncategorized'}</span>
+                                <span>
+                                    {book.category?.name ?? 'Uncategorized'}
+                                </span>
                                 <span>•</span>
-                                <span>{book.publication_year ?? 'Year N/A'}</span>
+                                <span>
+                                    {book.publication_year ?? 'Year N/A'}
+                                </span>
                             </div>
 
                             <BookAvailabilityBadge
@@ -172,7 +216,10 @@ export function BookTable({
                                     className="h-11 flex-1"
                                 >
                                     <Link href={getViewHref(book)}>
-                                        <Eye className="size-4" aria-hidden="true" />
+                                        <Eye
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
                                         View
                                     </Link>
                                 </Button>
@@ -184,7 +231,10 @@ export function BookTable({
                                         className="h-11 flex-1"
                                     >
                                         <Link href={getEditHref(book)}>
-                                            <Pencil className="size-4" aria-hidden="true" />
+                                            <Pencil
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
                                             Edit
                                         </Link>
                                     </Button>
@@ -202,8 +252,26 @@ export function BookTable({
                                         className="h-11 flex-1"
                                         onClick={() => onArchiveClick(book)}
                                     >
-                                        <Archive className="size-4" aria-hidden="true" />
+                                        <Archive
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
                                         Archive
+                                    </Button>
+                                )}
+                                {book.is_archived && onRestoreClick && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-11 flex-1"
+                                        onClick={() => onRestoreClick(book)}
+                                    >
+                                        <ArchiveRestore
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
+                                        Restore
                                     </Button>
                                 )}
                             </div>

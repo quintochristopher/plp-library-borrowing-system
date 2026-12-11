@@ -29,7 +29,6 @@ export type AccountListItem = {
 };
 
 export type AccountDetail = AccountListItem & {
-    email_verified_at: string | null;
     updated_at: string;
     student_id: string | null;
     rejection_reason: string | null;

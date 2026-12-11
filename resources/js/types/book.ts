@@ -72,6 +72,10 @@ export type BookFormData = {
     category_id: string;
     publication_year: string;
     description: string;
+    cover_image?: File | null;
+    digital_pdf?: File | null;
+    remove_cover?: boolean;
+    remove_pdf?: boolean;
 };
 
 export type BookCategoryFormData = {
@@ -83,4 +87,5 @@ export type BookPermissions = {
     canCreate?: boolean;
     canEdit?: boolean;
     canArchive?: boolean;
+    canRestore?: boolean;
 };

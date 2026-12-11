@@ -84,8 +84,8 @@ class AccountManagementController extends Controller
             $role = RoleName::from($data['role']);
 
             if ($role !== $target->roleName()) {
-                if ($actor->is($target) || ! $target->isActive() || ! $target->hasVerifiedEmail()) {
-                    throw ValidationException::withMessages(['role' => 'Only another active, verified account can change roles.']);
+                if ($actor->is($target) || ! $target->isActive()) {
+                    throw ValidationException::withMessages(['role' => 'Only another active account can change roles.']);
                 }
 
                 $target->role_id = Role::query()->where('name', $role->value)->firstOrFail()->id;
@@ -94,9 +94,6 @@ class AccountManagementController extends Controller
             $target->fill(['name' => $data['name'], 'email' => $data['email']]);
             if ($role !== RoleName::Administrator || $target->isDirty('email')) {
                 $this->requireAnotherAdministrator($target, $target->isDirty('email') ? 'email' : 'role');
-            }
-            if ($target->isDirty('email')) {
-                $target->email_verified_at = null;
             }
             $target->save();
         });
@@ -163,13 +160,13 @@ class AccountManagementController extends Controller
     private function requireAnotherAdministrator(User $target, string $field): void
     {
         if ($target->getRawOriginal('role_id') !== Role::query()->where('name', RoleName::Administrator->value)->value('id')
-            || ! $target->isActive() || ! $target->hasVerifiedEmail()) {
+            || ! $target->isActive()) {
             return;
         }
 
         if (! User::query()->withRole(RoleName::Administrator)->withAccountStatus(AccountStatus::Active)
-            ->whereNotNull('email_verified_at')->whereKeyNot($target->id)->exists()) {
-            throw ValidationException::withMessages([$field => 'At least one active, verified administrator is required.']);
+            ->whereKeyNot($target->id)->exists()) {
+            throw ValidationException::withMessages([$field => 'At least one active administrator is required.']);
         }
     }
 
@@ -192,13 +189,12 @@ class AccountManagementController extends Controller
             'status' => $account->account_status->value,
             'created_at' => $account->created_at?->toISOString(),
             'updated_at' => $account->updated_at?->toISOString(),
-            'email_verified_at' => $account->email_verified_at?->toISOString(),
             'rejection_reason' => $account->rejection_reason,
             'showUrl' => route($prefix.'.show', $account, absolute: false),
             'editUrl' => $actor->isAdmin() ? route('admin.accounts.edit', $account, absolute: false) : null,
             'statusUrl' => $statuses === [] ? null : route($prefix.'.status', $account, absolute: false),
             'statusOptions' => $statuses,
-            'canChangeRole' => $actor->isAdmin() && ! $actor->is($account) && $account->isActive() && $account->hasVerifiedEmail(),
+            'canChangeRole' => $actor->isAdmin() && ! $actor->is($account) && $account->isActive(),
         ];
     }
 }
