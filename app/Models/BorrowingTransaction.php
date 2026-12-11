@@ -202,7 +202,7 @@ class BorrowingTransaction extends Model
         $data = [
             'id' => $this->id,
             'request_id' => $this->borrowing_request_id,
-            'book' => $this->book->only('id', 'title', 'author'),
+            'book' => $this->book->only('id', 'title', 'author', 'cover_url'),
             'copy' => [
                 ...$this->copy->only('id', 'accession_number'),
                 'condition' => $this->copy->condition()->value,

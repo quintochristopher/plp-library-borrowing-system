@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Book;
 use App\Models\BorrowingRequest;
 use App\Models\BorrowingTransaction;
 use App\Models\User;
@@ -38,6 +39,22 @@ class StudentDashboardController extends Controller
                 'active_loans' => (clone $loans)->active()->count(),
                 'overdue_loans' => (clone $loans)->overdue()->count(),
             ],
+            'stats' => [
+                'total_loans' => (clone $loans)->count(),
+                'returned' => (clone $loans)->returned()->count(),
+                'total_requests' => (clone $requests)->count(),
+            ],
+            'recentRequests' => (clone $requests)->with('book')
+                ->latest('requested_at')->orderByDesc('id')->limit(4)->get()
+                ->map(fn (BorrowingRequest $borrowingRequest): array => [
+                    'id' => $borrowingRequest->getKey(),
+                    'book' => $borrowingRequest->book->only('id', 'title', 'author', 'cover_url'),
+                    'status' => $borrowingRequest->status->value,
+                    'requested_at' => $borrowingRequest->requested_at->toDateString(),
+                ])->values()->all(),
+            'newArrivals' => Book::query()->active()->latest()->orderByDesc('id')->limit(5)->get()
+                ->map(fn (Book $book): array => $book->only('id', 'title', 'author', 'cover_url'))
+                ->values()->all(),
             'links' => [
                 'catalog' => route('books.index', absolute: false),
                 'requests' => route('borrower.requests.index', absolute: false),
@@ -56,6 +73,7 @@ class StudentDashboardController extends Controller
                         'id' => $loan->book->getKey(),
                         'title' => $loan->book->title,
                         'author' => $loan->book->author,
+                        'cover_url' => $loan->book->cover_url,
                     ],
                     'copy' => $loan->copy ? [
                         'accession_number' => $loan->copy->accession_number,
@@ -78,6 +96,7 @@ class StudentDashboardController extends Controller
                         'id' => $borrowingRequest->book->getKey(),
                         'title' => $borrowingRequest->book->title,
                         'author' => $borrowingRequest->book->author,
+                        'cover_url' => $borrowingRequest->book->cover_url,
                     ],
                     'copy' => $borrowingRequest->copy ? [
                         'accession_number' => $borrowingRequest->copy->accession_number,

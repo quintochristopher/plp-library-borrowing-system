@@ -27,6 +27,7 @@ export type DashboardPickupRequest = {
         id: number;
         title: string;
         author: string;
+        cover_url?: string | null;
     };
     copy?: { accession_number: string } | null;
     pickup_deadline?: string | null;
@@ -39,8 +40,23 @@ type DashboardState = {
     error?: string | null;
 };
 
+export type DashboardBookSummary = {
+    id: number;
+    title: string;
+    author: string;
+    cover_url?: string | null;
+};
+
 export type BorrowerDashboardData = DashboardState & {
     variant: 'borrower';
+    stats?: { total_loans: number; returned: number; total_requests: number };
+    recentRequests?: {
+        id: number;
+        book: DashboardBookSummary;
+        status: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'released';
+        requested_at: string;
+    }[];
+    newArrivals?: DashboardBookSummary[];
     dueLoans?: DashboardLoan[];
     readyForPickup?: DashboardPickupRequest[];
     links?: {
