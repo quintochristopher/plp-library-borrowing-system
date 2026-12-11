@@ -27,7 +27,7 @@ class AdminBookManagementTest extends TestCase
             'title' => 'Archived Title',
             'author' => 'Author',
             'archived_at' => now(),
-            'cover_image_path' => 'dsa.jpg',
+            'cover_image_path' => 'book-covers/dsa.jpg',
         ]);
         $copy = $book->physicalCopies()->create(['accession_number' => 'RESTORE-1']);
         $pdf = $book->digitalFile()->create([
@@ -56,7 +56,7 @@ class AdminBookManagementTest extends TestCase
         $this->assertNull($book->refresh()->archived_at);
         $this->assertSame($copy->id, $book->physicalCopies()->sole()->id);
         $this->assertSame($pdf->id, $book->digitalFile()->sole()->id);
-        $this->assertStringEndsWith('/assets/covers/dsa.jpg', $book->cover_url);
+        $this->assertStringEndsWith('/storage/book-covers/dsa.jpg', (string) $book->cover_url);
 
         $this->actingAs($borrower)->get(route('books.index'))->assertInertia(fn (Assert $page) => $page
             ->where('books.data.0.id', $book->id)
@@ -174,9 +174,10 @@ class AdminBookManagementTest extends TestCase
             ->where('hasUploadedCover', false)
             ->where('currentPdf', null));
 
-        $book->update(['cover_image_path' => 'dsa.jpg']);
+        $public->put('book-covers/dsa.jpg', 'seeded cover');
+        $book->update(['cover_image_path' => 'book-covers/dsa.jpg']);
         $this->put($updateUrl, $fields + ['remove_cover' => true])->assertSessionHasNoErrors();
-        $this->assertStringEndsWith('/assets/covers/dsa.jpg', $book->refresh()->cover_url);
+        $this->assertStringEndsWith('/storage/book-covers/dsa.jpg', (string) $book->refresh()->cover_url);
     }
 
     public function test_invalid_uploads_and_storage_failures_preserve_existing_catalog_data(): void

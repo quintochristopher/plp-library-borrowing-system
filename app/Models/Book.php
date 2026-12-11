@@ -232,15 +232,13 @@ class Book extends Model
             return null;
         }
 
-        if (in_array($path, ['clean_code.jpg', 'dsa.jpg', 'history.jpg', 'psych.jpg', 'discrete.jfif'], true)) {
-            return asset('assets/covers/'.$path);
-        }
-
-        if (str_starts_with($path, 'assets/') || str_starts_with($path, '/')) {
-            return asset(ltrim($path, '/'));
-        }
-
         $normalizedPath = ltrim($path, '/');
+
+        if (str_starts_with($normalizedPath, 'assets/covers/')) {
+            $normalizedPath = 'book-covers/'.substr($normalizedPath, strlen('assets/covers/'));
+        } elseif (in_array($normalizedPath, ['clean_code.jpg', 'dsa.jpg', 'history.jpg', 'psych.jpg', 'discrete.jfif'], true)) {
+            $normalizedPath = 'book-covers/'.$normalizedPath;
+        }
 
         if (! Storage::disk('public')->exists($normalizedPath)) {
             return null;
