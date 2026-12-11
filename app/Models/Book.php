@@ -230,6 +230,10 @@ class Book extends Model
             return null;
         }
 
+        if (in_array($this->cover_image_path, ['clean_code.jpg', 'dsa.jpg', 'history.jpg', 'psych.jpg', 'discrete.jfif'], true)) {
+            return asset('assets/covers/'.$this->cover_image_path);
+        }
+
         if (str_starts_with($this->cover_image_path, 'assets/') || str_starts_with($this->cover_image_path, '/')) {
             return asset(ltrim($this->cover_image_path, '/'));
         }

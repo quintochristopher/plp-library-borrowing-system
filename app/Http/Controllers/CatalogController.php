@@ -4,16 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Models\Book;
 use App\Models\BookCategory;
+use App\Services\CatalogBookMedia;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CatalogController extends Controller
 {
@@ -66,7 +69,7 @@ class CatalogController extends Controller
         ]);
     }
 
-    public function download(Request $request, Book $book): \Symfony\Component\HttpFoundation\StreamedResponse
+    public function download(Request $request, Book $book): StreamedResponse
     {
         abort_if($book->is_archived && ! $request->user()->can('manage-books'), 404);
 
@@ -95,7 +98,12 @@ class CatalogController extends Controller
         return Inertia::render('librarian/books/index', [
             'books' => $books,
             'showArchived' => $archived,
-            'permissions' => ['canCreate' => true, 'canEdit' => true, 'canArchive' => ! $archived],
+            'permissions' => [
+                'canCreate' => true,
+                'canEdit' => true,
+                'canArchive' => ! $archived,
+                'canRestore' => $archived && $request->user()->isAdmin(),
+            ],
             'copyManagementUrls' => $request->user()->can('manage-inventory')
                 ? $books->getCollection()->mapWithKeys(fn (array $book) => [
                     $book['id'] => route('librarian.books.copies.index', $book['id'], absolute: false),
@@ -104,10 +112,11 @@ class CatalogController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         return Inertia::render('librarian/books/create', [
             'categories' => BookCategory::query()->orderBy('name')->get(['id', 'name']),
+            'canManageMedia' => $request->user()->isAdmin(),
         ]);
     }
 
@@ -119,11 +128,17 @@ class CatalogController extends Controller
         return to_route('librarian.books.index');
     }
 
-    public function edit(Book $book): Response
+    public function edit(Request $request, Book $book): Response
     {
+        $book = Book::query()->withCatalogAvailability()->findOrFail($book->id);
+        $canManageMedia = $request->user()->isAdmin();
+
         return Inertia::render('librarian/books/edit', [
-            'book' => $this->bookProps(Book::query()->withCatalogAvailability()->findOrFail($book->id)),
+            'book' => $this->bookProps($book),
             'categories' => BookCategory::query()->orderBy('name')->get(['id', 'name']),
+            'canManageMedia' => $canManageMedia,
+            'hasUploadedCover' => $canManageMedia && CatalogBookMedia::hasUploadedCover($book),
+            'currentPdf' => $canManageMedia ? $book->digitalFile?->only('original_name', 'file_size') : null,
         ]);
     }
 
@@ -140,6 +155,14 @@ class CatalogController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Book archived.']);
 
         return to_route('librarian.books.index');
+    }
+
+    public function restore(Book $book): RedirectResponse
+    {
+        Book::query()->whereKey($book->id)->archived()->update(['archived_at' => null]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Book restored to the active catalog.']);
+
+        return to_route('librarian.books.index', ['archived' => 1]);
     }
 
     public function categories(): Response
@@ -161,17 +184,45 @@ class CatalogController extends Controller
 
     private function saveBook(Request $request, Book $book): void
     {
-        $data = $request->validate([
+        $canManageMedia = $request->user()->isAdmin();
+        abort_if(! $canManageMedia && $request->hasAny(['cover_image', 'digital_pdf', 'remove_cover', 'remove_pdf']), 403);
+
+        $rules = [
             'title' => ['required', 'string', 'max:255'],
             'author' => ['required', 'string', 'max:255'],
             'isbn' => ['nullable', 'string', 'max:20', Rule::unique(Book::class)->ignore($book->id)],
             'category_id' => ['nullable', 'integer', Rule::exists(BookCategory::class, 'id')],
             'publication_year' => ['nullable', 'integer', 'between:1000,9999'],
             'description' => ['nullable', 'string'],
-        ]);
+        ];
+        if ($canManageMedia) {
+            $rules['cover_image'] = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'];
+            $rules['digital_pdf'] = ['nullable', 'file', 'mimes:pdf', 'max:25600'];
+            $rules['remove_cover'] = ['sometimes', 'boolean', Rule::prohibitedIf(! $book->exists)];
+            $rules['remove_pdf'] = ['sometimes', 'boolean', Rule::prohibitedIf(! $book->exists)];
+        }
+        $data = $request->validate($rules);
+        /** @var UploadedFile|null $cover */
+        $cover = $data['cover_image'] ?? null;
+        /** @var UploadedFile|null $pdf */
+        $pdf = $data['digital_pdf'] ?? null;
+        $removeCover = (bool) ($data['remove_cover'] ?? false);
+        $removePdf = (bool) ($data['remove_pdf'] ?? false);
+        unset($data['cover_image'], $data['digital_pdf'], $data['remove_cover'], $data['remove_pdf']);
+
+        if ($removeCover && $cover) {
+            throw ValidationException::withMessages(['remove_cover' => 'Choose either removal or a replacement cover.']);
+        }
+        if ($removePdf && $pdf) {
+            throw ValidationException::withMessages(['remove_pdf' => 'Choose either removal or a replacement PDF.']);
+        }
 
         try {
-            $book->fill($data)->save();
+            if ($cover || $pdf || $removeCover || $removePdf) {
+                app(CatalogBookMedia::class)->save($book, $data, $request->user(), $cover, $pdf, $removeCover, $removePdf);
+            } else {
+                $book->fill($data)->save();
+            }
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['isbn' => 'That ISBN is already in the catalog.']);
         }

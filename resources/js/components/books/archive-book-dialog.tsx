@@ -15,6 +15,7 @@ type ArchiveBookDialogProps = {
     book: Book | null;
     open: boolean;
     processing?: boolean;
+    restoring?: boolean;
     onOpenChange: (open: boolean) => void;
     onConfirm: () => void;
 };
@@ -25,20 +26,27 @@ export function ArchiveBookDialog({
     book,
     open,
     processing = false,
+    restoring = false,
     onOpenChange,
     onConfirm,
 }: ArchiveBookDialogProps) {
+    const action = restoring ? 'Restore book' : 'Archive book';
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Archive book</DialogTitle>
+                    <DialogTitle>{action}</DialogTitle>
                     <DialogDescription>
-                        Are you sure you want to archive{' '}
+                        {restoring
+                            ? 'Restore '
+                            : 'Are you sure you want to archive '}
                         <span className="font-semibold text-foreground">
                             {book?.title ?? 'this book'}
                         </span>
-                        ? It will be removed from the active catalog for borrowers, while remaining visible to librarians.
+                        {restoring
+                            ? ' to the active catalog? Its copies, files, and borrowing history will be kept.'
+                            : '? It will be removed from the active catalog for borrowers, while remaining visible to librarians.'}
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
@@ -54,13 +62,13 @@ export function ArchiveBookDialog({
                     </DialogClose>
                     <Button
                         type="button"
-                        variant="destructive"
+                        variant={restoring ? 'default' : 'destructive'}
                         className="h-11"
                         disabled={processing || !book}
                         onClick={onConfirm}
                     >
                         {processing && <Spinner />}
-                        Archive book
+                        {action}
                     </Button>
                 </DialogFooter>
             </DialogContent>

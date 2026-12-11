@@ -81,6 +81,8 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
         Route::get('{book}/edit', [CatalogController::class, 'edit'])->name('edit');
         Route::put('{book}', [CatalogController::class, 'update'])->name('update');
         Route::delete('{book}', [CatalogController::class, 'archive'])->name('archive');
+        Route::patch('{book}/restore', [CatalogController::class, 'restore'])
+            ->middleware('role:administrator')->name('restore');
     });
 
     Route::prefix('librarian')->name('librarian.')->middleware('can:manage-inventory')->scopeBindings()->group(function () {

@@ -28,35 +28,32 @@ export default function LibrarianBooksIndex({
     copyManagementUrls,
     error = null,
 }: LibrarianBooksIndexProps) {
-    const [bookToArchive, setBookToArchive] = useState<Book | null>(null);
-    const [archiving, setArchiving] = useState(false);
+    const [selectedBook, setSelectedBook] = useState<Book | null>(null);
+    const [savingArchiveState, setSavingArchiveState] = useState(false);
     const [loading, setLoading] = useState(false);
     const { capabilities } = usePage().props;
 
     const items = books?.data ?? [];
 
     const toggleArchivedView = (nextArchived: boolean) => {
-        router.get(
-            '/librarian/books',
-            nextArchived ? { archived: '1' } : {},
-            {
-                preserveState: true,
-                replace: true,
-                onStart: () => setLoading(true),
-                onFinish: () => setLoading(false),
-            },
-        );
+        router.get('/librarian/books', nextArchived ? { archived: '1' } : {}, {
+            preserveState: true,
+            replace: true,
+            onStart: () => setLoading(true),
+            onFinish: () => setLoading(false),
+        });
     };
 
-    const handleConfirmArchive = () => {
-        if (!bookToArchive) return;
+    const handleConfirmArchiveState = () => {
+        if (!selectedBook) return;
 
-        router.delete(`/librarian/books/${bookToArchive.id}`, {
-            onStart: () => setArchiving(true),
-            onFinish: () => {
-                setArchiving(false);
-                setBookToArchive(null);
-            },
+        const url = `/librarian/books/${selectedBook.id}`;
+        router.visit(selectedBook.is_archived ? `${url}/restore` : url, {
+            method: selectedBook.is_archived ? 'patch' : 'delete',
+            preserveState: true,
+            onStart: () => setSavingArchiveState(true),
+            onSuccess: () => setSelectedBook(null),
+            onFinish: () => setSavingArchiveState(false),
         });
     };
 
@@ -79,12 +76,17 @@ export default function LibrarianBooksIndex({
                             onClick={() => toggleArchivedView(!showArchived)}
                             disabled={loading}
                         >
-                            {showArchived ? 'Showing archived' : 'Show archived'}
+                            {showArchived
+                                ? 'Showing archived'
+                                : 'Show archived'}
                         </Button>
                         {permissions.canCreate && (
                             <Button asChild className="h-11">
                                 <Link href="/librarian/books/create">
-                                    <Plus className="size-4" aria-hidden="true" />
+                                    <Plus
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
                                     Add book
                                 </Link>
                             </Button>
@@ -92,7 +94,9 @@ export default function LibrarianBooksIndex({
                     </div>
                 </div>
 
-                {error && <AlertError title="Unable to load books" errors={[error]} />}
+                {error && (
+                    <AlertError title="Unable to load books" errors={[error]} />
+                )}
 
                 {loading ? (
                     <Card className="p-4">
@@ -127,28 +131,40 @@ export default function LibrarianBooksIndex({
                     <BookTable
                         books={items}
                         getViewHref={(book) => `/books/${book.id}`}
-                        getEditHref={(book) => `/librarian/books/${book.id}/edit`}
+                        getEditHref={(book) =>
+                            `/librarian/books/${book.id}/edit`
+                        }
                         getCopiesHref={
-                            capabilities?.canManageInventory && copyManagementUrls
+                            capabilities?.canManageInventory &&
+                            copyManagementUrls
                                 ? (book) => copyManagementUrls[book.id]
                                 : undefined
                         }
-                        onArchiveClick={(book) => setBookToArchive(book)}
+                        onArchiveClick={setSelectedBook}
+                        onRestoreClick={
+                            permissions.canRestore ? setSelectedBook : undefined
+                        }
                         canEdit={permissions.canEdit}
                         canArchive={permissions.canArchive}
                     />
                 )}
 
-                {books && !loading && <ResultsPagination page={books} label="Manage books pages" />}
+                {books && !loading && (
+                    <ResultsPagination
+                        page={books}
+                        label="Manage books pages"
+                    />
+                )}
 
                 <ArchiveBookDialog
-                    book={bookToArchive}
-                    open={Boolean(bookToArchive)}
-                    processing={archiving}
+                    book={selectedBook}
+                    open={Boolean(selectedBook)}
+                    restoring={selectedBook?.is_archived}
+                    processing={savingArchiveState}
                     onOpenChange={(open) => {
-                        if (!open) setBookToArchive(null);
+                        if (!open && !savingArchiveState) setSelectedBook(null);
                     }}
-                    onConfirm={handleConfirmArchive}
+                    onConfirm={handleConfirmArchiveState}
                 />
             </div>
         </>

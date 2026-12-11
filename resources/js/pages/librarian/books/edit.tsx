@@ -5,41 +5,80 @@ import { BookForm } from '@/components/books/book-form';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import type { Book, BookCategory, BookFormData } from '@/types/book';
 
 type LibrarianBookEditProps = {
     book?: Book | null;
     categories?: BookCategory[];
+    canManageMedia?: boolean;
+    hasUploadedCover?: boolean;
+    currentPdf?: Pick<
+        NonNullable<Book['digital_file']>,
+        'original_name' | 'file_size'
+    > | null;
 };
 
 // PLBS Phase 3.2 (F10): Librarian edit-book page reusing BookForm and server validation errors.
 export default function LibrarianBooksEdit({
     book = null,
     categories = [],
+    canManageMedia = false,
+    hasUploadedCover,
+    currentPdf,
 }: LibrarianBookEditProps) {
-    const { data, setData, put, processing, errors } = useForm<BookFormData>({
+    const {
+        data,
+        setData,
+        post,
+        put,
+        transform,
+        processing,
+        progress,
+        errors,
+    } = useForm<BookFormData>({
         title: book?.title ?? '',
         author: book?.author ?? '',
         isbn: book?.isbn ?? '',
         category_id: book?.category_id ? String(book.category_id) : '',
         publication_year:
-            book?.publication_year !== null && book?.publication_year !== undefined
+            book?.publication_year !== null &&
+            book?.publication_year !== undefined
                 ? String(book.publication_year)
                 : '',
         description: book?.description ?? '',
+        ...(canManageMedia && {
+            cover_image: null,
+            digital_pdf: null,
+            remove_cover: false,
+            remove_pdf: false,
+        }),
     });
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (!book) return;
-        put(`/librarian/books/${book.id}`);
+        const url = `/librarian/books/${book.id}`;
+
+        if (data.cover_image || data.digital_pdf) {
+            transform((fields) => ({ ...fields, _method: 'put' }));
+            post(url, { forceFormData: true });
+        } else {
+            transform((fields) => fields);
+            put(url);
+        }
     };
 
     return (
         <>
             <Head title={book ? `Edit ${book.title}` : 'Edit Book'} />
 
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-6">
+            <div
+                className={cn(
+                    'mx-auto flex w-full flex-col gap-6 p-4 sm:p-6',
+                    canManageMedia && book ? 'max-w-6xl' : 'max-w-3xl',
+                )}
+            >
                 <div>
                     <Button asChild variant="ghost" className="min-h-11">
                         <Link href="/librarian/books">
@@ -78,25 +117,26 @@ export default function LibrarianBooksEdit({
                             description={`Update catalog details for ${book.title}.`}
                         />
 
-                        <Card>
-                            <CardContent className="p-6">
-                                <BookForm
-                                    data={data}
-                                    categories={categories}
-                                    errors={errors}
-                                    processing={processing}
-                                    submitLabel="Save changes"
-                                    cancelHref="/librarian/books"
-                                    onChange={(field, value) =>
-                                        setData((prev) => ({
-                                            ...prev,
-                                            [field]: value,
-                                        }))
-                                    }
-                                    onSubmit={handleSubmit}
-                                />
-                            </CardContent>
-                        </Card>
+                        <BookForm
+                            data={data}
+                            categories={categories}
+                            errors={errors}
+                            processing={processing}
+                            uploadProgress={progress?.percentage}
+                            canManageMedia={canManageMedia}
+                            coverUrl={book.cover_url}
+                            hasUploadedCover={hasUploadedCover}
+                            currentPdf={currentPdf}
+                            submitLabel="Save changes"
+                            cancelHref="/librarian/books"
+                            onChange={(field, value) =>
+                                setData((prev) => ({
+                                    ...prev,
+                                    [field]: value,
+                                }))
+                            }
+                            onSubmit={handleSubmit}
+                        />
                     </>
                 )}
             </div>
