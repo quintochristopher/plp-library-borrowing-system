@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import AlertError from '@/components/alert-error';
 import Heading from '@/components/heading';
 import { InventoryFilterBar } from '@/components/inventory/inventory-filter-bar';
@@ -11,6 +11,8 @@ import type {
     InventorySummary,
     PaginatedInventoryCopies,
 } from '@/types/inventory';
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 type Props = {
     inventoryUrl?: string;
@@ -32,30 +34,87 @@ export default function LibrarianInventoryIndex({
     error,
 }: Props) {
     const [visiting, setVisiting] = useState(false);
-    const resultsStatus = useRef<HTMLParagraphElement>(null);
+    const [draftFilters, setDraftFilters] = useState(filters);
+    const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+        undefined,
+    );
+    const cancelRequest = useRef<(() => void) | null>(null);
     const busy = loading || visiting;
     const hasFilters = Boolean(
         filters.search || filters.status || filters.condition,
     );
 
-    function applyFilters({ search, status, condition }: InventoryFilters) {
-        if (!inventoryUrl || busy) return;
+    useEffect(() => {
+        if (!inventoryUrl) return;
+
+        function cancelPendingFilters() {
+            clearTimeout(searchTimer.current);
+            cancelRequest.current?.();
+        }
+
+        const inventoryPath = new URL(inventoryUrl, window.location.href)
+            .pathname;
+        const stopListening = router.on('before', ({ detail: { visit } }) => {
+            if (!visit.prefetch && visit.url.pathname !== inventoryPath) {
+                cancelPendingFilters();
+                setVisiting(false);
+            }
+        });
+        window.addEventListener('popstate', cancelPendingFilters);
+
+        return () => {
+            stopListening();
+            window.removeEventListener('popstate', cancelPendingFilters);
+            cancelPendingFilters();
+        };
+    }, [inventoryUrl]);
+
+    function finishVisit() {
+        cancelRequest.current = null;
+        setVisiting(false);
+    }
+
+    function requestFilters({ search, status, condition }: InventoryFilters) {
+        clearTimeout(searchTimer.current);
+        if (!inventoryUrl || loading) return;
+
+        const query = search?.trim();
 
         router.get(
             inventoryUrl,
             {
-                ...(search ? { search } : {}),
+                ...(query ? { search: query } : {}),
                 ...(status ? { status } : {}),
                 ...(condition ? { condition } : {}),
             },
             {
                 preserveState: true,
                 preserveScroll: true,
+                replace: true,
+                only: ['copies', 'filters'],
+                onCancelToken: (token) => {
+                    cancelRequest.current = token.cancel;
+                },
                 onStart: () => setVisiting(true),
-                onSuccess: () => resultsStatus.current?.focus(),
-                onFinish: () => setVisiting(false),
+                onFinish: finishVisit,
             },
         );
+    }
+
+    function changeSearch(search: string) {
+        clearTimeout(searchTimer.current);
+        cancelRequest.current?.();
+        const nextFilters = { ...draftFilters, search };
+        setDraftFilters(nextFilters);
+        setVisiting(true);
+        searchTimer.current = setTimeout(() => {
+            requestFilters(nextFilters);
+        }, SEARCH_DEBOUNCE_MS);
+    }
+
+    function changeFilters(nextFilters: InventoryFilters) {
+        setDraftFilters(nextFilters);
+        requestFilters(nextFilters);
     }
 
     return (
@@ -72,21 +131,20 @@ export default function LibrarianInventoryIndex({
                         Physical book copies
                     </h2>
                     <InventoryFilterBar
-                        key={JSON.stringify([
-                            filters.search,
-                            filters.status,
-                            filters.condition,
-                        ])}
-                        filters={filters}
-                        disabled={!inventoryUrl || busy}
-                        onApply={applyFilters}
+                        filters={draftFilters}
+                        disabled={!inventoryUrl || loading}
+                        canClear={
+                            hasFilters ||
+                            Boolean(
+                                draftFilters.search ||
+                                draftFilters.status ||
+                                draftFilters.condition,
+                            )
+                        }
+                        onSearchChange={changeSearch}
+                        onFilterChange={changeFilters}
                     />
-                    <p
-                        ref={resultsStatus}
-                        tabIndex={-1}
-                        role="status"
-                        className="text-sm text-muted-foreground"
-                    >
+                    <p role="status" className="text-sm text-muted-foreground">
                         {busy
                             ? 'Loading inventory…'
                             : !error && copies
@@ -145,12 +203,16 @@ export default function LibrarianInventoryIndex({
                                                         preserveState
                                                         preserveScroll
                                                         onBefore={() => !busy}
+                                                        onCancelToken={(
+                                                            token,
+                                                        ) => {
+                                                            cancelRequest.current =
+                                                                token.cancel;
+                                                        }}
                                                         onStart={() =>
                                                             setVisiting(true)
                                                         }
-                                                        onFinish={() =>
-                                                            setVisiting(false)
-                                                        }
+                                                        onFinish={finishVisit}
                                                     >
                                                         {label}
                                                     </Link>

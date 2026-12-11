@@ -56,32 +56,47 @@ export default function AccountIndex({
     const cancelRequest = useRef<(() => void) | null>(null);
 
     useEffect(() => {
-        return () => {
+        function cancelPendingFilters() {
             clearTimeout(searchTimer.current);
             cancelRequest.current?.();
+        }
+
+        const indexPath = new URL(indexUrl, window.location.href).pathname;
+        const stopListening = router.on('before', ({ detail: { visit } }) => {
+            if (!visit.prefetch && visit.url.pathname !== indexPath) {
+                cancelPendingFilters();
+                setLoading(false);
+            }
+        });
+        window.addEventListener('popstate', cancelPendingFilters);
+
+        return () => {
+            stopListening();
+            window.removeEventListener('popstate', cancelPendingFilters);
+            cancelPendingFilters();
         };
     }, [indexUrl]);
 
-    function requestFilters(next: AccountFilters) {
+    function requestFilters({ search, role, status }: AccountFilters) {
         clearTimeout(searchTimer.current);
-        router.get(indexUrl, next, {
-            preserveState: true,
-            replace: true,
-            ...(borrowersOnly
-                ? {}
-                : {
-                      preserveScroll: true,
-                      only: ['accounts', 'filters'],
-                  }),
-            onCancelToken: (token) => {
-                cancelRequest.current = token.cancel;
+        router.get(
+            indexUrl,
+            { search, status, ...(!borrowersOnly && { role }) },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                only: ['accounts', 'filters'],
+                onCancelToken: (token) => {
+                    cancelRequest.current = token.cancel;
+                },
+                onStart: () => setLoading(true),
+                onFinish: () => {
+                    cancelRequest.current = null;
+                    setLoading(false);
+                },
             },
-            onStart: () => setLoading(true),
-            onFinish: () => {
-                cancelRequest.current = null;
-                setLoading(false);
-            },
-        });
+        );
     }
 
     function submitFilters(event: FormEvent<HTMLFormElement>) {
@@ -91,8 +106,6 @@ export default function AccountIndex({
 
     function changeSearch(nextSearch: string) {
         setSearch(nextSearch);
-        if (borrowersOnly) return;
-
         clearTimeout(searchTimer.current);
         cancelRequest.current?.();
         setLoading(true);
@@ -108,9 +121,7 @@ export default function AccountIndex({
 
     function changeStatus(nextStatus: AccountStatus | 'all') {
         setStatus(nextStatus);
-        if (!borrowersOnly) {
-            requestFilters({ search, role, status: nextStatus });
-        }
+        requestFilters({ search, role, status: nextStatus });
     }
 
     function clearFilters() {
@@ -127,13 +138,7 @@ export default function AccountIndex({
     return (
         <>
             <Head title={borrowersOnly ? 'Borrowers' : 'Accounts'} />
-            <div
-                className={
-                    borrowersOnly
-                        ? 'space-y-6'
-                        : 'mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6'
-                }
-            >
+            <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
                 <div>
                     <h1 className="text-2xl font-semibold">
                         {borrowersOnly ? 'Borrowers' : 'Accounts'}
@@ -153,7 +158,7 @@ export default function AccountIndex({
                     onSubmit={submitFilters}
                     className={
                         borrowersOnly
-                            ? 'grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4'
+                            ? 'grid gap-4 rounded-lg border p-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]'
                             : 'grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]'
                     }
                 >
@@ -242,38 +247,23 @@ export default function AccountIndex({
                         </Select>
                     </div>
                     <div className="flex items-end gap-2">
-                        {borrowersOnly ? (
-                            <>
-                                <Button type="submit" disabled={loading}>
-                                    {loading ? 'Loading…' : 'Apply filters'}
-                                </Button>
-                                <Button asChild variant="outline">
-                                    <Link href={indexUrl}>Clear</Link>
-                                </Button>
-                            </>
-                        ) : (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={clearFilters}
-                            >
-                                Clear
-                            </Button>
-                        )}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={clearFilters}
+                        >
+                            Clear
+                        </Button>
                     </div>
                 </form>
 
-                {!borrowersOnly && loading && (
+                {loading && (
                     <p role="status" className="sr-only">
                         Loading accounts…
                     </p>
                 )}
-                <div aria-busy={!borrowersOnly && loading ? true : undefined}>
-                    {borrowersOnly && loading ? (
-                        <p role="status" className="py-8 text-center text-sm">
-                            Loading accounts…
-                        </p>
-                    ) : accounts.data.length === 0 ? (
+                <div aria-busy={loading}>
+                    {accounts.data.length === 0 ? (
                         <p className="rounded-lg border py-10 text-center text-sm text-muted-foreground">
                             No accounts match these filters.
                         </p>
@@ -285,7 +275,7 @@ export default function AccountIndex({
                     )}
                 </div>
 
-                {accounts.last_page > 1 && (borrowersOnly || !loading) && (
+                {accounts.last_page > 1 && !loading && (
                     <nav
                         aria-label="Account pages"
                         className="flex flex-wrap items-center justify-between gap-3"

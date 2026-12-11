@@ -1,5 +1,4 @@
-import { useId, useState } from 'react';
-import type { FormEvent } from 'react';
+import { useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,38 +13,28 @@ const selectClass =
 type Props = {
     filters: InventoryFilters;
     disabled?: boolean;
-    onApply: (filters: InventoryFilters) => void;
+    canClear: boolean;
+    onSearchChange: (search: string) => void;
+    onFilterChange: (filters: InventoryFilters) => void;
 };
 
-// F27: Start with the server's URL filters and submit only supported query values.
-// The parent remounts this form when a navigation changes the applied filters.
-export function InventoryFilterBar({ filters, disabled, onApply }: Props) {
+export function InventoryFilterBar({
+    filters,
+    disabled,
+    canClear,
+    onSearchChange,
+    onFilterChange,
+}: Props) {
     const id = useId();
-    const [search, setSearch] = useState(filters.search ?? '');
-    const [status, setStatus] = useState(filters.status ?? '');
-    const [condition, setCondition] = useState(filters.condition ?? '');
-    const hasFilters = Boolean(
-        search ||
-        status ||
-        condition ||
-        filters.search ||
-        filters.status ||
-        filters.condition,
-    );
-
-    function apply(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        if (disabled) return;
-
-        onApply({
-            search: search.trim() || undefined,
-            status: copyStatuses.find((value) => value === status),
-            condition: conditions.find((value) => value === condition),
-        });
-    }
 
     return (
-        <form aria-label="Inventory filters" onSubmit={apply}>
+        <form
+            aria-label="Inventory filters"
+            onSubmit={(event) => {
+                event.preventDefault();
+                if (!disabled) onFilterChange(filters);
+            }}
+        >
             <fieldset
                 disabled={disabled}
                 className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_1fr_1fr_auto]"
@@ -60,8 +49,10 @@ export function InventoryFilterBar({ filters, disabled, onApply }: Props) {
                         type="search"
                         name="search"
                         className="h-11"
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
+                        value={filters.search ?? ''}
+                        onChange={(event) =>
+                            onSearchChange(event.currentTarget.value)
+                        }
                     />
                 </div>
                 <div className="space-y-2">
@@ -70,8 +61,16 @@ export function InventoryFilterBar({ filters, disabled, onApply }: Props) {
                         id={`${id}-status`}
                         name="status"
                         className={selectClass}
-                        value={status}
-                        onChange={(event) => setStatus(event.target.value)}
+                        value={filters.status ?? ''}
+                        onChange={(event) => {
+                            const selected = event.currentTarget.value;
+                            onFilterChange({
+                                ...filters,
+                                status: copyStatuses.find(
+                                    (value) => value === selected,
+                                ),
+                            });
+                        }}
                     >
                         <option value="">All statuses</option>
                         {copyStatuses.map((value) => (
@@ -87,8 +86,16 @@ export function InventoryFilterBar({ filters, disabled, onApply }: Props) {
                         id={`${id}-condition`}
                         name="condition"
                         className={selectClass}
-                        value={condition}
-                        onChange={(event) => setCondition(event.target.value)}
+                        value={filters.condition ?? ''}
+                        onChange={(event) => {
+                            const selected = event.currentTarget.value;
+                            onFilterChange({
+                                ...filters,
+                                condition: conditions.find(
+                                    (value) => value === selected,
+                                ),
+                            });
+                        }}
                     >
                         <option value="">All conditions</option>
                         {conditions.map((value) => (
@@ -99,20 +106,12 @@ export function InventoryFilterBar({ filters, disabled, onApply }: Props) {
                     </select>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
-                    <Button type="submit" className="h-11">
-                        Apply filters
-                    </Button>
                     <Button
                         type="button"
                         variant="outline"
                         className="h-11"
-                        disabled={!hasFilters}
-                        onClick={() => {
-                            setSearch('');
-                            setStatus('');
-                            setCondition('');
-                            onApply({});
-                        }}
+                        disabled={!canClear}
+                        onClick={() => onFilterChange({})}
                     >
                         Clear
                     </Button>
