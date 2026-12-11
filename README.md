@@ -4,6 +4,16 @@ A modern web application for managing library borrowing operations at Pamantasan
 
 ---
 
+## Key Features
+
+- **Role-Based Dashboards:** Dedicated workspaces for **Borrowers (Students)**, **Librarians**, and **Administrators**.
+- **Book Catalog & Digital Downloads:** Browse and search the library catalog, check physical copy availability, and download digital titles.
+- **Borrowing & Circulation Workflow:** Submit and cancel borrow requests, approve or reject requests, release physical copies, record returns, and track overdue loans.
+- **Inventory & Category Management:** Manage book records, individual physical copies, and catalog categories.
+- **Account Management & Reporting:** Manage user accounts and statuses, review personal and library-wide borrowing history, and view borrowing and inventory reports.
+
+---
+
 ## Tech Stack
 
 | Layer | Technologies |
