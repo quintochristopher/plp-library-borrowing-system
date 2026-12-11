@@ -1290,7 +1290,7 @@ export default function Wireframe() {
         <>
             <Head title="PLBS Wireframe" />
             <div className="min-h-screen bg-slate-50 text-slate-950 dark:bg-neutral-950 dark:text-neutral-100">
-                <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/95">
+                <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 shadow-sm shadow-black/10 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/95 dark:shadow-black/30">
                     <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
                         <button className="flex min-h-11 items-center gap-2 font-bold" onClick={() => go(loggedIn ? (isStaff ? 'staffDashboard' : 'dashboard') : 'login')}>
                             <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#126b2c] text-white"><BookOpen size={20} /></span>
