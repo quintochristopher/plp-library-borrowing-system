@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * The single downloadable PDF attached to a catalog title.
@@ -57,5 +58,10 @@ class DigitalBookFile extends Model
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
+    public function existsOnDisk(): bool
+    {
+        return filled($this->file_path) && Storage::disk('local')->exists($this->file_path);
     }
 }

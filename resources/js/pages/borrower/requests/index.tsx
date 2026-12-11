@@ -9,7 +9,7 @@ import {
     PackageCheck,
     Search,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { BorrowRequestCard } from '@/components/borrowing/borrow-request-card';
 import { ResultsPagination } from '@/components/reports/results-pagination';
@@ -79,6 +79,10 @@ export default function BorrowerRequestsIndex({
         initialFilters.status || ALL_STATUS,
     );
     const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        setStatusFilter(initialFilters.status || ALL_STATUS);
+    }, [initialFilters.status]);
     // F28/F30: Keep request monitoring separate from released loan history.
     const { capabilities, borrowerHistoryUrl } = usePage().props;
 
