@@ -226,15 +226,19 @@ class Book extends Model
 
     public function getCoverUrlAttribute(): ?string
     {
-        if ($this->cover_image_path === null) {
+        $path = trim((string) $this->cover_image_path);
+
+        if ($path === '') {
             return null;
         }
 
-        if (str_starts_with($this->cover_image_path, 'assets/') || str_starts_with($this->cover_image_path, '/')) {
-            return asset(ltrim($this->cover_image_path, '/'));
+        $normalizedPath = ltrim($path, '/');
+
+        if (! Storage::disk('public')->exists($normalizedPath)) {
+            return null;
         }
 
-        return Storage::disk('public')->url($this->cover_image_path);
+        return Storage::disk('public')->url($normalizedPath);
     }
 
     public function getIsArchivedAttribute(): bool
@@ -265,6 +269,6 @@ class Book extends Model
      */
     public function canBeDownloaded(): bool
     {
-        return ! $this->is_archived && $this->hasDigitalFormat();
+        return ! $this->is_archived && ($this->digitalFile?->existsOnDisk() ?? false);
     }
 }

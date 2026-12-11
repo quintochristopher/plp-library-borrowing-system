@@ -9,6 +9,7 @@ use App\Models\DigitalBookFile;
 use App\Models\PhysicalBookCopy;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Storage;
 
 class CatalogSeeder extends Seeder
 {
@@ -67,7 +68,7 @@ class CatalogSeeder extends Seeder
                 'publisher' => 'Prentice Hall',
                 'publication_year' => 2008,
                 'description' => 'A practical guide to writing code that is clear, consistent, and easier to maintain.',
-                'cover_image_path' => 'clean_code.jpg',
+                'cover_image_path' => 'book-covers/clean_code.jpg',
                 'archived_at' => null,
             ],
         );
@@ -81,7 +82,7 @@ class CatalogSeeder extends Seeder
                 'publisher' => 'MIT Press',
                 'publication_year' => 2009,
                 'description' => 'Comprehensive introduction to modern algorithms and data structures.',
-                'cover_image_path' => 'dsa.jpg',
+                'cover_image_path' => 'book-covers/dsa.jpg',
                 'archived_at' => null,
             ],
         );
@@ -95,7 +96,7 @@ class CatalogSeeder extends Seeder
                 'publisher' => 'C & E Publishing',
                 'publication_year' => 1990,
                 'description' => 'A foundational history of the Filipino people, events, and movements.',
-                'cover_image_path' => 'history.jpg',
+                'cover_image_path' => 'book-covers/history.jpg',
                 'archived_at' => null,
             ],
         );
@@ -109,7 +110,7 @@ class CatalogSeeder extends Seeder
                 'publisher' => 'Cengage Learning',
                 'publication_year' => 2016,
                 'description' => 'Core concepts in modern psychological science. Available as a downloadable digital PDF.',
-                'cover_image_path' => 'psych.jpg',
+                'cover_image_path' => 'book-covers/psych.jpg',
                 'archived_at' => null,
             ],
         );
@@ -123,7 +124,7 @@ class CatalogSeeder extends Seeder
                 'publisher' => 'McGraw-Hill Education',
                 'publication_year' => 2019,
                 'description' => 'Foundations of logic, set theory, combinatorics, and graph theory for computing students.',
-                'cover_image_path' => 'discrete.jfif',
+                'cover_image_path' => 'book-covers/discrete.jfif',
                 'archived_at' => null,
             ],
         );
@@ -182,7 +183,7 @@ class CatalogSeeder extends Seeder
             [
                 'book_id' => $cleanCode->id,
                 'original_name' => 'clean-code-reference.pdf',
-                'file_path' => 'digital-books/clean-code-reference.pdf',
+                'file_path' => 'book-pdfs/clean-code-reference.pdf',
                 'mime_type' => 'application/pdf',
                 'file_size' => 4_820_512,
                 'uploaded_by' => $librarianId,
@@ -190,7 +191,7 @@ class CatalogSeeder extends Seeder
             [
                 'book_id' => $psychology->id,
                 'original_name' => 'introduction-to-psychology.pdf',
-                'file_path' => 'digital-books/introduction-to-psychology.pdf',
+                'file_path' => 'book-pdfs/introduction-to-psychology.pdf',
                 'mime_type' => 'application/pdf',
                 'file_size' => 7_340_032,
                 'uploaded_by' => $librarianId,
@@ -198,7 +199,7 @@ class CatalogSeeder extends Seeder
             [
                 'book_id' => $discreteMath->id,
                 'original_name' => 'discrete-mathematics-and-applications.pdf',
-                'file_path' => 'digital-books/discrete-mathematics-and-applications.pdf',
+                'file_path' => 'book-pdfs/discrete-mathematics-and-applications.pdf',
                 'mime_type' => 'application/pdf',
                 'file_size' => 9_154_200,
                 'uploaded_by' => $librarianId,
@@ -206,13 +207,17 @@ class CatalogSeeder extends Seeder
         ];
 
         foreach ($digitalFiles as $file) {
+            $fileSize = Storage::disk('local')->exists($file['file_path'])
+                ? Storage::disk('local')->size($file['file_path'])
+                : $file['file_size'];
+
             DigitalBookFile::updateOrCreate(
                 ['book_id' => $file['book_id']],
                 [
                     'original_name' => $file['original_name'],
                     'file_path' => $file['file_path'],
                     'mime_type' => $file['mime_type'],
-                    'file_size' => $file['file_size'],
+                    'file_size' => $fileSize,
                     'uploaded_by' => $file['uploaded_by'],
                 ],
             );
