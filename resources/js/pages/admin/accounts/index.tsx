@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import AccountStatusActionDialog from '@/components/accounts/account-status-action-dialog';
 import AccountTable from '@/components/admin/accounts/account-table';
 import FormField from '@/components/forms/form-field';
@@ -21,13 +21,17 @@ import {
     type PaginatedAccounts,
 } from '@/types/account';
 
+const SEARCH_DEBOUNCE_MS = 300;
+
+type AccountFilters = {
+    search?: string;
+    role?: AccountRole | 'all';
+    status?: AccountStatus | 'all';
+};
+
 type AccountIndexProps = {
     accounts: PaginatedAccounts;
-    filters: {
-        search?: string;
-        role?: AccountRole | 'all';
-        status?: AccountStatus | 'all';
-    };
+    filters: AccountFilters;
     indexUrl: string;
     borrowersOnly: boolean;
     errorMessage?: string;
@@ -46,19 +50,74 @@ export default function AccountIndex({
     const [loading, setLoading] = useState(false);
     const [selectedAccount, setSelectedAccount] =
         useState<AccountListItem | null>(null);
+    const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+        undefined,
+    );
+    const cancelRequest = useRef<(() => void) | null>(null);
+
+    useEffect(() => {
+        return () => {
+            clearTimeout(searchTimer.current);
+            cancelRequest.current?.();
+        };
+    }, [indexUrl]);
+
+    function requestFilters(next: AccountFilters) {
+        clearTimeout(searchTimer.current);
+        router.get(indexUrl, next, {
+            preserveState: true,
+            replace: true,
+            ...(borrowersOnly
+                ? {}
+                : {
+                      preserveScroll: true,
+                      only: ['accounts', 'filters'],
+                  }),
+            onCancelToken: (token) => {
+                cancelRequest.current = token.cancel;
+            },
+            onStart: () => setLoading(true),
+            onFinish: () => {
+                cancelRequest.current = null;
+                setLoading(false);
+            },
+        });
+    }
 
     function submitFilters(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        router.get(
-            indexUrl,
-            { search, role, status },
-            {
-                preserveState: true,
-                replace: true,
-                onStart: () => setLoading(true),
-                onFinish: () => setLoading(false),
-            },
-        );
+        requestFilters({ search, role, status });
+    }
+
+    function changeSearch(nextSearch: string) {
+        setSearch(nextSearch);
+        if (borrowersOnly) return;
+
+        clearTimeout(searchTimer.current);
+        cancelRequest.current?.();
+        setLoading(true);
+        searchTimer.current = setTimeout(() => {
+            requestFilters({ search: nextSearch, role, status });
+        }, SEARCH_DEBOUNCE_MS);
+    }
+
+    function changeRole(nextRole: AccountRole | 'all') {
+        setRole(nextRole);
+        requestFilters({ search, role: nextRole, status });
+    }
+
+    function changeStatus(nextStatus: AccountStatus | 'all') {
+        setStatus(nextStatus);
+        if (!borrowersOnly) {
+            requestFilters({ search, role, status: nextStatus });
+        }
+    }
+
+    function clearFilters() {
+        setSearch('');
+        setRole('all');
+        setStatus('all');
+        requestFilters({});
     }
 
     function openStatusDialog(account: AccountListItem) {
@@ -68,7 +127,13 @@ export default function AccountIndex({
     return (
         <>
             <Head title={borrowersOnly ? 'Borrowers' : 'Accounts'} />
-            <div className="space-y-6">
+            <div
+                className={
+                    borrowersOnly
+                        ? 'space-y-6'
+                        : 'mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6'
+                }
+            >
                 <div>
                     <h1 className="text-2xl font-semibold">
                         {borrowersOnly ? 'Borrowers' : 'Accounts'}
@@ -86,7 +151,11 @@ export default function AccountIndex({
 
                 <form
                     onSubmit={submitFilters}
-                    className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4"
+                    className={
+                        borrowersOnly
+                            ? 'grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4'
+                            : 'grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]'
+                    }
                 >
                     <FormField id="account-search" label="Search accounts">
                         {(attributes) => (
@@ -94,44 +163,51 @@ export default function AccountIndex({
                                 {...attributes}
                                 value={search}
                                 onChange={(event) =>
-                                    setSearch(event.currentTarget.value)
+                                    changeSearch(event.currentTarget.value)
                                 }
                                 placeholder="Name or email"
                                 type="search"
                             />
                         )}
                     </FormField>
-                    {!borrowersOnly && <div className="grid gap-2">
-                        <label
-                            htmlFor="account-role-filter"
-                            className="text-sm font-medium"
-                        >
-                            Role
-                        </label>
-                        <Select
-                            value={role}
-                            onValueChange={(value) =>
-                                setRole(value as AccountRole | 'all')
-                            }
-                        >
-                            <SelectTrigger
-                                id="account-role-filter"
-                                className="w-full"
+                    {!borrowersOnly && (
+                        <div className="grid gap-2">
+                            <label
+                                htmlFor="account-role-filter"
+                                className="text-sm font-medium"
                             >
-                                <SelectValue placeholder="All roles" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">All roles</SelectItem>
-                                {Object.entries(accountRoleLabels).map(
-                                    ([value, label]) => (
-                                        <SelectItem key={value} value={value}>
-                                            {label}
-                                        </SelectItem>
-                                    ),
-                                )}
-                            </SelectContent>
-                        </Select>
-                    </div>}
+                                Role
+                            </label>
+                            <Select
+                                value={role}
+                                onValueChange={(value) =>
+                                    changeRole(value as AccountRole | 'all')
+                                }
+                            >
+                                <SelectTrigger
+                                    id="account-role-filter"
+                                    className="w-full"
+                                >
+                                    <SelectValue placeholder="All roles" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All roles
+                                    </SelectItem>
+                                    {Object.entries(accountRoleLabels).map(
+                                        ([value, label]) => (
+                                            <SelectItem
+                                                key={value}
+                                                value={value}
+                                            >
+                                                {label}
+                                            </SelectItem>
+                                        ),
+                                    )}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
                     <div className="grid gap-2">
                         <label
                             htmlFor="account-status-filter"
@@ -142,7 +218,7 @@ export default function AccountIndex({
                         <Select
                             value={status}
                             onValueChange={(value) =>
-                                setStatus(value as AccountStatus | 'all')
+                                changeStatus(value as AccountStatus | 'all')
                             }
                         >
                             <SelectTrigger
@@ -166,31 +242,50 @@ export default function AccountIndex({
                         </Select>
                     </div>
                     <div className="flex items-end gap-2">
-                        <Button type="submit" disabled={loading}>
-                            {loading ? 'Loading…' : 'Apply filters'}
-                        </Button>
-                        <Button asChild type="button" variant="outline">
-                        <Link href={indexUrl}>Clear</Link>
-                        </Button>
+                        {borrowersOnly ? (
+                            <>
+                                <Button type="submit" disabled={loading}>
+                                    {loading ? 'Loading…' : 'Apply filters'}
+                                </Button>
+                                <Button asChild variant="outline">
+                                    <Link href={indexUrl}>Clear</Link>
+                                </Button>
+                            </>
+                        ) : (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={clearFilters}
+                            >
+                                Clear
+                            </Button>
+                        )}
                     </div>
                 </form>
 
-                {loading ? (
-                    <p role="status" className="py-8 text-center text-sm">
+                {!borrowersOnly && loading && (
+                    <p role="status" className="sr-only">
                         Loading accounts…
                     </p>
-                ) : accounts.data.length === 0 ? (
-                    <p className="rounded-lg border py-10 text-center text-sm text-muted-foreground">
-                        No accounts match these filters.
-                    </p>
-                ) : (
-                    <AccountTable
-                        accounts={accounts.data}
-                        onStatusAction={openStatusDialog}
-                    />
                 )}
+                <div aria-busy={!borrowersOnly && loading ? true : undefined}>
+                    {borrowersOnly && loading ? (
+                        <p role="status" className="py-8 text-center text-sm">
+                            Loading accounts…
+                        </p>
+                    ) : accounts.data.length === 0 ? (
+                        <p className="rounded-lg border py-10 text-center text-sm text-muted-foreground">
+                            No accounts match these filters.
+                        </p>
+                    ) : (
+                        <AccountTable
+                            accounts={accounts.data}
+                            onStatusAction={openStatusDialog}
+                        />
+                    )}
+                </div>
 
-                {accounts.last_page > 1 && (
+                {accounts.last_page > 1 && (borrowersOnly || !loading) && (
                     <nav
                         aria-label="Account pages"
                         className="flex flex-wrap items-center justify-between gap-3"
