@@ -146,11 +146,24 @@ class LibraryReportingController extends Controller
 
         $side = $personal ? 'borrower' : 'librarian';
 
-        return Inertia::render($side.'/history/index', [
+        $props = [
             'historyUrl' => route($side.'.history.index', absolute: false),
             'transactions' => $transactions,
             'filters' => $filters,
-        ]);
+        ];
+
+        if ($personal) {
+            // Unfiltered personal snapshot for the summary tiles.
+            $mine = fn () => BorrowingTransaction::query()->whereHas('request', fn (Builder $loanRequest) => $loanRequest->whereBelongsTo($request->user(), 'borrower'));
+            $props['summary'] = [
+                'total' => $mine()->count(),
+                'borrowed' => $mine()->notOverdue()->count(),
+                'overdue' => $mine()->overdue()->count(),
+                'returned' => $mine()->returned()->count(),
+            ];
+        }
+
+        return Inertia::render($side.'/history/index', $props);
     }
 
     private function periodRules(Request $request): array

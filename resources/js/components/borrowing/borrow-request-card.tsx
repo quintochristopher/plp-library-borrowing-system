@@ -1,4 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
+import { BookCover } from '@/components/books/book-cover';
 import { RequestStatusBadge } from '@/components/borrowing/request-status-badge';
 import { TransactionStatusBadge } from '@/components/borrowing/transaction-status-badge';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,15 @@ export function BorrowRequestCard({
 
     return (
         <Card className="py-4">
-            <CardContent className="space-y-3 px-4">
+            <CardContent className="flex gap-4 px-4">
+                <div className="w-16 shrink-0 sm:w-20">
+                    <BookCover
+                        title={request.book.title}
+                        coverUrl={request.book.cover_url}
+                        className="rounded-md shadow-sm"
+                    />
+                </div>
+                <div className="min-w-0 flex-1 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1">
                         {request.book.is_archived ? <p className="font-semibold">{request.book.title}</p> : <Link
@@ -107,6 +116,7 @@ export function BorrowRequestCard({
                         </div>
                     </div>
                 )}
+                </div>
             </CardContent>
         </Card>
     );

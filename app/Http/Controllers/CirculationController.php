@@ -168,7 +168,7 @@ class CirculationController extends Controller
             'id' => $request->id,
             'borrower' => $request->borrower->only('id', 'name', 'student_id'),
             'book' => [
-                ...$book->only('id', 'title', 'author', 'is_archived'),
+                ...$book->only('id', 'title', 'author', 'is_archived', 'cover_url'),
                 'availability_status' => ! $book->is_archived && $book->availablePhysicalCopies->isNotEmpty() ? 'available' : 'unavailable',
             ],
             'request_status' => $request->status->value,

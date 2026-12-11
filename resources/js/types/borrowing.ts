@@ -34,7 +34,7 @@ export type BorrowingTransaction = {
     id: number;
     request_id: number;
     borrower: BorrowingUserSummary;
-    book: Pick<Book, 'id' | 'title' | 'author'>;
+    book: Pick<Book, 'id' | 'title' | 'author' | 'cover_url'>;
     copy: PhysicalBookCopySummary;
     borrow_date: string;
     due_date: string;
@@ -46,7 +46,7 @@ export type BorrowingTransaction = {
 export type BorrowingRequest = {
     id: number;
     borrower: BorrowingUserSummary;
-    book: Pick<Book, 'id' | 'title' | 'author' | 'availability_status' | 'is_archived'>;
+    book: Pick<Book, 'id' | 'title' | 'author' | 'availability_status' | 'is_archived' | 'cover_url'>;
     request_status: BorrowingRequestStatus;
     request_date: string;
     reviewed_by?: BorrowingUserSummary | null;
