@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import AccountStatusActionDialog from '@/components/accounts/account-status-action-dialog';
+import AccountSectionTabs from '@/components/admin/accounts/account-section-tabs';
 import AccountTable from '@/components/admin/accounts/account-table';
 import FormField from '@/components/forms/form-field';
 import { Button } from '@/components/ui/button';
@@ -34,6 +35,8 @@ type AccountIndexProps = {
     filters: AccountFilters;
     indexUrl: string;
     borrowersOnly: boolean;
+    requestsUrl: string | null;
+    pendingRequestCount: number;
     errorMessage?: string;
 };
 
@@ -42,6 +45,8 @@ export default function AccountIndex({
     filters,
     indexUrl,
     borrowersOnly,
+    requestsUrl,
+    pendingRequestCount,
     errorMessage,
 }: AccountIndexProps) {
     const [search, setSearch] = useState(filters.search ?? '');
@@ -139,6 +144,27 @@ export default function AccountIndex({
         <>
             <Head title={borrowersOnly ? 'Borrowers' : 'Accounts'} />
             <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
+<<<<<<< Updated upstream
+=======
+                <div>
+                    <h1 className="text-2xl font-semibold">
+                        {borrowersOnly ? 'Borrowers' : 'Accounts'}
+                    </h1>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        Search and manage library accounts.
+                    </p>
+                </div>
+
+                {requestsUrl && (
+                    <AccountSectionTabs
+                        active="accounts"
+                        indexUrl={indexUrl}
+                        requestsUrl={requestsUrl}
+                        pendingRequestCount={pendingRequestCount}
+                    />
+                )}
+
+>>>>>>> Stashed changes
                 {errorMessage && (
                     <p role="alert" className="text-sm text-destructive">
                         {errorMessage}

@@ -6,13 +6,15 @@ use App\Http\Controllers\CirculationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LibraryReportingController;
 use App\Http\Controllers\PhysicalBookCopyController;
+use App\Http\Controllers\ProfileUpdateRequestController;
 use App\Http\Controllers\StudentDashboardController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'active'])->group(function () {
-    Route::get('dashboard', function (\Illuminate\Http\Request $request) {
+    Route::get('dashboard', function (Request $request) {
         $user = $request->user();
 
         if ($user?->isStaff()) {
@@ -43,6 +45,9 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::prefix('admin/accounts')->name('admin.accounts.')->middleware('role:administrator')->group(function () {
         Route::get('/', [AccountManagementController::class, 'index'])->name('index');
+        Route::get('requests', [ProfileUpdateRequestController::class, 'index'])->name('requests.index');
+        Route::patch('requests/{profileRequest}/review', [ProfileUpdateRequestController::class, 'review'])
+            ->name('requests.review');
         Route::get('{account}', [AccountManagementController::class, 'show'])->name('show');
         Route::get('{account}/edit', [AccountManagementController::class, 'edit'])->name('edit');
         Route::put('{account}', [AccountManagementController::class, 'update'])->name('update');
@@ -100,6 +105,6 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/', [CatalogController::class, 'storeCategory'])->name('store');
         Route::put('{category}', [CatalogController::class, 'updateCategory'])->name('update');
     });
- });
+});
 
 require __DIR__.'/settings.php';

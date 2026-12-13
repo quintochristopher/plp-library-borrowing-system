@@ -145,7 +145,7 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
-     * Profile change requests submitted by this borrower.
+     * Profile change requests submitted by this user.
      *
      * @return HasMany<ProfileUpdateRequest, $this>
      */

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Concerns\ProfileValidationRules;
 use App\Enums\AccountStatus;
 use App\Enums\RoleName;
+use App\Models\ProfileUpdateRequest;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -47,6 +48,10 @@ class AccountManagementController extends Controller
             'filters' => $filters,
             'indexUrl' => route($this->routePrefix($actor).'.index', absolute: false),
             'borrowersOnly' => ! $actor->isAdmin(),
+            'requestsUrl' => $actor->isAdmin() ? route('admin.accounts.requests.index', absolute: false) : null,
+            'pendingRequestCount' => $actor->isAdmin()
+                ? ProfileUpdateRequest::query()->pending()->count()
+                : 0,
         ]);
     }
 
