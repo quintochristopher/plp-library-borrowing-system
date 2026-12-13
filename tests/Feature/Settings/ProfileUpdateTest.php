@@ -4,6 +4,8 @@ namespace Tests\Feature\Settings;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
@@ -40,6 +42,33 @@ class ProfileUpdateTest extends TestCase
 
         $this->assertSame('Test User', $user->name);
         $this->assertSame('test@example.com', $user->email);
+    }
+
+    public function test_profile_picture_can_be_saved_separately_from_profile_information()
+    {
+        Storage::fake('public');
+
+        $user = User::factory()->create([
+            'name' => 'Original Name',
+            'email' => 'original@example.com',
+        ]);
+
+        $this
+            ->actingAs($user)
+            ->post(route('profile.avatar.update'), [
+                'avatar' => UploadedFile::fake()->image('avatar.jpg'),
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('profile.edit'));
+
+        $user->refresh();
+
+        $this->assertSame('Original Name', $user->name);
+        $this->assertSame('original@example.com', $user->email);
+        $this->assertNotNull($user->avatar_path);
+        $this->assertStringStartsWith('profile-avatars/'.$user->id.'/', $user->avatar_path);
+        Storage::disk('public')->assertExists($user->avatar_path);
+        $this->assertNotNull($user->avatar);
     }
 
     public function test_email_is_stored_in_lowercase_so_the_user_can_still_log_in()

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -31,6 +32,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property int|null $account_reviewed_by
  * @property Carbon|null $account_reviewed_at
  * @property string|null $rejection_reason
+ * @property string|null $avatar_path
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -52,6 +54,12 @@ class User extends Authenticatable implements PasskeyUser
         'account_reviewed_by',
         'account_reviewed_at',
         'rejection_reason',
+        'avatar_path',
+    ];
+
+    /** @var list<string> */
+    protected $appends = [
+        'avatar',
     ];
 
     /** @var list<string> */
@@ -74,6 +82,17 @@ class User extends Authenticatable implements PasskeyUser
             'account_status' => AccountStatus::class,
             'account_reviewed_at' => 'datetime',
         ];
+    }
+
+    public function getAvatarAttribute(): ?string
+    {
+        $path = trim((string) $this->avatar_path);
+
+        if ($path === '' || ! Storage::disk('public')->exists($path)) {
+            return null;
+        }
+
+        return Storage::disk('public')->url($path);
     }
 
     // -------------------------------------------------------------------------
