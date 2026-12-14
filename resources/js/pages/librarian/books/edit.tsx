@@ -1,8 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, BookOpen } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { BookForm } from '@/components/books/book-form';
-import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -79,15 +78,6 @@ export default function LibrarianBooksEdit({
                     canManageMedia && book ? 'max-w-6xl' : 'max-w-3xl',
                 )}
             >
-                <div>
-                    <Button asChild variant="ghost" className="min-h-11">
-                        <Link href="/librarian/books">
-                            <ArrowLeft className="size-4" aria-hidden="true" />
-                            Back to manage books
-                        </Link>
-                    </Button>
-                </div>
-
                 {!book ? (
                     <Card>
                         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
@@ -96,9 +86,9 @@ export default function LibrarianBooksEdit({
                                 aria-hidden="true"
                             />
                             <div className="space-y-1">
-                                <h1 className="text-lg font-semibold">
+                                <h2 className="text-lg font-semibold">
                                     Book not found
-                                </h1>
+                                </h2>
                                 <p className="text-sm text-muted-foreground">
                                     This title could not be loaded for editing.
                                 </p>
@@ -111,35 +101,36 @@ export default function LibrarianBooksEdit({
                         </CardContent>
                     </Card>
                 ) : (
-                    <>
-                        <Heading
-                            title="Edit Book"
-                            description={`Update catalog details for ${book.title}.`}
-                        />
-
-                        <BookForm
-                            data={data}
-                            categories={categories}
-                            errors={errors}
-                            processing={processing}
-                            uploadProgress={progress?.percentage}
-                            canManageMedia={canManageMedia}
-                            coverUrl={book.cover_url}
-                            hasUploadedCover={hasUploadedCover}
-                            currentPdf={currentPdf}
-                            submitLabel="Save changes"
-                            cancelHref="/librarian/books"
-                            onChange={(field, value) =>
-                                setData((prev) => ({
-                                    ...prev,
-                                    [field]: value,
-                                }))
-                            }
-                            onSubmit={handleSubmit}
-                        />
-                    </>
+                    <BookForm
+                        data={data}
+                        categories={categories}
+                        errors={errors}
+                        processing={processing}
+                        uploadProgress={progress?.percentage}
+                        canManageMedia={canManageMedia}
+                        coverUrl={book.cover_url}
+                        hasUploadedCover={hasUploadedCover}
+                        currentPdf={currentPdf}
+                        submitLabel="Save changes"
+                        cancelHref="/librarian/books"
+                        onChange={(field, value) =>
+                            setData((prev) => ({
+                                ...prev,
+                                [field]: value,
+                            }))
+                        }
+                        onSubmit={handleSubmit}
+                    />
                 )}
             </div>
         </>
     );
 }
+
+LibrarianBooksEdit.layout = ({ book }: LibrarianBookEditProps) => ({
+    backLink: { label: 'Back to manage books', href: '/librarian/books' },
+    headerHeading: {
+        title: 'Edit Book',
+        description: book?.title,
+    },
+});

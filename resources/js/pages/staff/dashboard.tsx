@@ -2,11 +2,11 @@ import { Head } from '@inertiajs/react';
 import { StaffDashboard } from '@/components/dashboard/staff-dashboard';
 import type { StaffDashboardData } from '@/types/dashboard';
 
+type StaffDashboardPageProps = { dashboardData: StaffDashboardData };
+
 export default function StaffDashboardPage({
     dashboardData,
-}: {
-    dashboardData: StaffDashboardData;
-}) {
+}: StaffDashboardPageProps) {
     return (
         <>
             <Head title="Staff Dashboard" />
@@ -17,11 +17,11 @@ export default function StaffDashboardPage({
     );
 }
 
-StaffDashboardPage.layout = {
-    breadcrumbs: [
-        {
-            title: 'Staff Dashboard',
-            href: '/staff',
-        },
-    ],
-};
+StaffDashboardPage.layout = ({ dashboardData }: StaffDashboardPageProps) => ({
+    headerHeading: {
+        title: dashboardData.admin ? 'Administrator Dashboard' : 'Library Operations Dashboard',
+        description: dashboardData.admin
+            ? 'Review borrowing activity, trends, and inventory health.'
+            : 'Review borrowing activity and current physical inventory.',
+    },
+});

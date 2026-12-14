@@ -1,9 +1,6 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { BookForm } from '@/components/books/book-form';
-import Heading from '@/components/heading';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { BookCategory, BookFormData } from '@/types/book';
 
@@ -43,20 +40,6 @@ export default function LibrarianBooksCreate({
                     canManageMedia ? 'max-w-6xl' : 'max-w-3xl',
                 )}
             >
-                <div>
-                    <Button asChild variant="ghost" className="min-h-11">
-                        <Link href="/librarian/books">
-                            <ArrowLeft className="size-4" aria-hidden="true" />
-                            Back to manage books
-                        </Link>
-                    </Button>
-                </div>
-
-                <Heading
-                    title="Add Book"
-                    description="Create a new title in the library catalog."
-                />
-
                 <BookForm
                     data={data}
                     categories={categories}
@@ -75,3 +58,11 @@ export default function LibrarianBooksCreate({
         </>
     );
 }
+
+LibrarianBooksCreate.layout = {
+    backLink: { label: 'Back to manage books', href: '/librarian/books' },
+    headerHeading: {
+        title: 'Add Book',
+        description: 'Create a new title in the library catalog.',
+    },
+};

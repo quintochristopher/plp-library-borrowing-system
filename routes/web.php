@@ -24,6 +24,8 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::middleware('role:borrower')->group(function () {
         Route::get('student', StudentDashboardController::class)->name('student.dashboard');
+        Route::get('borrower/notifications', [StudentDashboardController::class, 'notifications'])
+            ->name('borrower.notifications.index');
     });
 
     Route::middleware('role:librarian,administrator')->group(function () {

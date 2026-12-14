@@ -1,6 +1,5 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import AccountEditForm from '@/components/admin/accounts/account-edit-form';
-import { Button } from '@/components/ui/button';
 import {
     Card,
     CardContent,
@@ -23,17 +22,6 @@ export default function AccountEdit({
         <>
             <Head title={`Edit account: ${account.name}`} />
             <div className="mx-auto max-w-2xl space-y-6">
-                <div>
-                    <Button asChild variant="ghost" className="-ml-3">
-                        <Link href={account.showUrl}>
-                            Back to account
-                        </Link>
-                    </Button>
-                    <h1 className="mt-2 text-2xl font-semibold">
-                        Edit account
-                    </h1>
-                </div>
-
                 <Card>
                     <CardHeader>
                         <CardTitle>Account information</CardTitle>
@@ -49,3 +37,11 @@ export default function AccountEdit({
         </>
     );
 }
+
+AccountEdit.layout = ({ account }: AccountEditProps) => ({
+    backLink: { label: 'Back to account', href: account.showUrl },
+    headerHeading: {
+        title: 'Edit account',
+        description: account.name,
+    },
+});

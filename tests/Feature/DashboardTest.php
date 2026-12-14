@@ -320,6 +320,111 @@ class DashboardTest extends TestCase
             );
     }
 
+    public function test_borrower_notifications_show_only_current_updates_for_the_signed_in_borrower(): void
+    {
+        $this->freezeTime();
+        $borrower = User::factory()->create();
+        $otherBorrower = User::factory()->create();
+        $url = route('borrower.notifications.index');
+
+        $this->getJson($url)->assertUnauthorized();
+        $this->actingAs(User::factory()->administrator()->create())->getJson($url)->assertForbidden();
+        $this->actingAs(User::factory()->librarian()->create())->getJson($url)->assertForbidden();
+        $this->actingAs($otherBorrower)->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('overdueLoans.items', [])
+            ->assertJsonPath('upcomingLoans.items', [])
+            ->assertJsonPath('requests', [])
+            ->assertJsonPath('activity', ['reviewed' => null, 'released' => null, 'overdue' => null]);
+
+        $createLoan = function (User $owner, string $title, int $dueInDays, bool $returned = false): BorrowingTransaction {
+            $book = Book::query()->create(['title' => $title, 'author' => 'Author']);
+            $copy = $book->physicalCopies()->create(['accession_number' => 'BELL-'.$book->id]);
+            $request = $owner->borrowingRequests()->create([
+                'book_id' => $book->id,
+                'physical_book_copy_id' => $copy->id,
+                'status' => BorrowingRequestStatus::Released,
+                'requested_at' => now()->subDays(9),
+                'updated_at' => now()->subDays(8),
+            ]);
+
+            return BorrowingTransaction::query()->create([
+                'borrowing_request_id' => $request->id,
+                'physical_book_copy_id' => $copy->id,
+                'released_at' => now()->subDays(8),
+                'due_at' => now()->addDays($dueInDays),
+                'status' => $returned ? BorrowingTransactionStatus::Returned : BorrowingTransactionStatus::Borrowed,
+                'returned_at' => $returned ? now()->subDay() : null,
+            ]);
+        };
+
+        $due = $createLoan($borrower, 'Due tomorrow', 1);
+        $createLoan($borrower, 'Due later', 3);
+        $createLoan($borrower, 'Third upcoming loan', 4);
+        $fourth = $createLoan($borrower, 'Fourth upcoming loan', 5);
+        $overdue = $createLoan($borrower, 'Overdue book', -3);
+        $returned = $createLoan($borrower, 'Already returned', -2, returned: true);
+        $createLoan($otherBorrower, 'Private loan', -4);
+
+        $pickupBook = Book::query()->create(['title' => 'Pickup book', 'author' => 'Author']);
+        $pickup = $borrower->borrowingRequests()->create([
+            'book_id' => $pickupBook->id,
+            'status' => BorrowingRequestStatus::Pending,
+            'requested_at' => now()->subDay(),
+        ]);
+        $deadline = now()->addDays(2)->toDateString();
+
+        $this->actingAs($borrower)->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('requests.0.status', 'pending')
+            ->assertJsonPath('activity.reviewed', null);
+        $pickup->update([
+            'status' => BorrowingRequestStatus::Approved,
+            'pickup_deadline' => $deadline,
+            'reviewed_at' => now(),
+        ]);
+
+        $response = $this->getJson($url)
+            ->assertOk()
+            ->assertJsonCount(1, 'overdueLoans.items')
+            ->assertJsonPath('overdueLoans.items.0.id', $overdue->id)
+            ->assertJsonPath('overdueLoans.items.0.overdueDays', 3)
+            ->assertJsonPath('overdueLoans.href', '/borrower/history?status=overdue')
+            ->assertJsonCount(3, 'upcomingLoans.items')
+            ->assertJsonPath('upcomingLoans.items.0.id', $due->id)
+            ->assertJsonPath('upcomingLoans.items.0.dueDate', $due->due_at->toDateString())
+            ->assertJsonPath('upcomingLoans.href', '/borrower/history?status=borrowed')
+            ->assertJsonCount(3, 'requests')
+            ->assertJsonPath('requests.0.id', $pickup->id)
+            ->assertJsonPath('requests.0.status', 'approved')
+            ->assertJsonPath('requests.0.pickupDeadline', $deadline)
+            ->assertJsonPath('requests.0.href', '/borrower/requests?status=approved')
+            ->assertJsonPath('requestsUrl', '/borrower/requests')
+            ->assertJsonPath('activity.reviewed', ['timestamp' => $pickup->reviewed_at->getTimestamp(), 'id' => $pickup->id])
+            ->assertJsonPath('activity.released', ['timestamp' => $returned->released_at->getTimestamp(), 'id' => $returned->id])
+            ->assertJsonPath('activity.overdue', ['timestamp' => $overdue->due_at->getTimestamp(), 'id' => $overdue->id])
+            ->assertJsonMissing(['title' => 'Private loan'])
+            ->assertJsonMissingPath('overdueLoans.items.0.borrower');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+
+        $this->travel(2)->days();
+        $overdue->update(['status' => BorrowingTransactionStatus::Returned, 'returned_at' => now()]);
+
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonCount(1, 'overdueLoans.items')
+            ->assertJsonPath('overdueLoans.items.0.id', $due->id)
+            ->assertJsonCount(3, 'upcomingLoans.items')
+            ->assertJsonPath('activity.overdue.id', $due->id);
+
+        $this->travel(4)->days();
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonCount(3, 'overdueLoans.items')
+            ->assertJsonMissing(['title' => 'Fourth upcoming loan'])
+            ->assertJsonPath('activity.overdue.id', $fourth->id);
+    }
+
     #[DataProvider('protectedPageCases')]
     public function test_nonactive_accounts_are_signed_out_on_protected_pages(string $route, AccountStatus $status): void
     {

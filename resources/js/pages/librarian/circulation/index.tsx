@@ -5,7 +5,6 @@ import AlertError from '@/components/alert-error';
 import { BookReleaseDialog } from '@/components/borrowing/book-release-dialog';
 import { BookReturnForm } from '@/components/borrowing/book-return-form';
 import { BorrowingTransactionTable } from '@/components/borrowing/borrowing-transaction-table';
-import Heading from '@/components/heading';
 import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -106,10 +105,6 @@ export default function LibrarianCirculationIndex({
             <Head title="Circulation Desk" />
 
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-                <Heading
-                    title="Circulation Desk"
-                    description="Release approved physical book requests and record returned copies."
-                />
 
                 <div className="flex flex-wrap gap-2 border-b border-border pb-3">
                     <Button
@@ -286,3 +281,10 @@ export default function LibrarianCirculationIndex({
         </>
     );
 }
+
+LibrarianCirculationIndex.layout = {
+    headerHeading: {
+        title: 'Circulation Desk',
+        description: 'Release approved physical book requests and record returned copies.',
+    },
+};

@@ -4,7 +4,6 @@ import { DashboardInventoryHealth } from '@/components/dashboard/dashboard-inven
 import { DashboardSummaryCard } from '@/components/dashboard/dashboard-summary-card';
 import { DashboardTrends } from '@/components/dashboard/dashboard-trends';
 import { MostBorrowedBooks } from '@/components/dashboard/most-borrowed-books';
-import Heading from '@/components/heading';
 import { InventorySummaryCards } from '@/components/inventory/inventory-summary-cards';
 import type { StaffDashboardData } from '@/types/dashboard';
 
@@ -20,16 +19,6 @@ export function StaffDashboard({
 }: StaffDashboardData) {
     return (
         <>
-            {admin ? (
-                <h1 className="text-2xl font-semibold sm:text-3xl">
-                    Welcome, Admin!
-                </h1>
-            ) : (
-                <Heading
-                    title="Library operations dashboard"
-                    description="Review borrowing activity and current physical inventory."
-                />
-            )}
             {loading && (
                 <p role="status" className="text-sm text-muted-foreground">
                     Loading dashboard…

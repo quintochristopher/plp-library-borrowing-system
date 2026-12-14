@@ -105,3 +105,29 @@ export type BookBorrowingState = {
     activeRequestStatus?: BorrowingRequestStatus | null;
     reason?: string | null;
 };
+
+export type BorrowerLoanUpdate = {
+    id: number;
+    title: string;
+    dueDate: string;
+    overdueDays: number;
+};
+
+export type BorrowingActivity = Record<
+    'reviewed' | 'released' | 'overdue',
+    { timestamp: number; id: number } | null
+>;
+
+export type BorrowerNotifications = {
+    activity: BorrowingActivity;
+    overdueLoans: { items: BorrowerLoanUpdate[]; href: string };
+    upcomingLoans: { items: BorrowerLoanUpdate[]; href: string };
+    requests: {
+        id: number;
+        title: string;
+        status: BorrowingRequestStatus;
+        pickupDeadline: string | null;
+        href: string;
+    }[];
+    requestsUrl: string;
+};

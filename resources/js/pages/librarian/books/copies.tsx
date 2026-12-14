@@ -1,8 +1,7 @@
-import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { Head } from '@inertiajs/react';
+import { Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import AlertError from '@/components/alert-error';
-import Heading from '@/components/heading';
 import { PhysicalBookCopyFormDialog } from '@/components/inventory/physical-book-copy-form-dialog';
 import { PhysicalBookCopyTable } from '@/components/inventory/physical-book-copy-table';
 import { Button } from '@/components/ui/button';
@@ -28,7 +27,6 @@ type CopyOperation = {
 export default function LibrarianBookCopies({
     book,
     copies,
-    booksUrl,
     storeUrl,
     loading = false,
     error,
@@ -46,27 +44,13 @@ export default function LibrarianBookCopies({
     return (
         <>
             <Head title={`Physical copies · ${book.title}`} />
-            <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-                {booksUrl && (
-                    <Button asChild variant="ghost" className="h-11 self-start">
-                        <Link href={booksUrl}>
-                            <ArrowLeft aria-hidden="true" />
-                            Back to manage books
-                        </Link>
-                    </Button>
-                )}
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div
-                        ref={focusFallback}
-                        tabIndex={-1}
-                        className="min-w-0 wrap-anywhere"
-                    >
-                        <Heading
-                            title="Physical copies"
-                            description={book.title}
-                        />
-                    </div>
-                    {storeUrl && (
+            <div
+                ref={focusFallback}
+                tabIndex={-1}
+                className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6"
+            >
+                {storeUrl && (
+                    <div className="flex justify-end">
                         <Button
                             type="button"
                             className="h-11"
@@ -81,8 +65,8 @@ export default function LibrarianBookCopies({
                             <Plus aria-hidden="true" />
                             Register copy
                         </Button>
-                    )}
-                </div>
+                    </div>
+                )}
 
                 {loading && (
                     <p role="status" className="text-sm text-muted-foreground">
@@ -142,3 +126,11 @@ export default function LibrarianBookCopies({
         </>
     );
 }
+
+LibrarianBookCopies.layout = ({ book, booksUrl }: Props) => ({
+    backLink: booksUrl ? { label: 'Back to manage books', href: booksUrl } : undefined,
+    headerHeading: {
+        title: 'Physical copies',
+        description: book.title,
+    },
+});

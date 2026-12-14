@@ -4,7 +4,6 @@ import { useState, type FormEvent } from 'react';
 import { CategoryFormDialog } from '@/components/admin/categories/category-form-dialog';
 import { CategoryTable } from '@/components/admin/categories/category-table';
 import AlertError from '@/components/alert-error';
-import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { BookCategory, BookCategoryFormData } from '@/types/book';
@@ -71,12 +70,8 @@ export default function AdminCategoriesIndex({
             <Head title="Book Categories" />
 
             <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                    <Heading
-                        title="Book Categories"
-                        description="Organize library catalog categories for browsing and filtering."
-                    />
-                    {canManageCategories && (
+                {canManageCategories && (
+                    <div className="flex justify-end">
                         <Button
                             type="button"
                             className="h-11"
@@ -85,8 +80,8 @@ export default function AdminCategoriesIndex({
                             <Plus className="size-4" aria-hidden="true" />
                             Add category
                         </Button>
-                    )}
-                </div>
+                    </div>
+                )}
 
                 {error && (
                     <AlertError
@@ -147,3 +142,10 @@ export default function AdminCategoriesIndex({
         </>
     );
 }
+
+AdminCategoriesIndex.layout = {
+    headerHeading: {
+        title: 'Book Categories',
+        description: 'Organize library catalog categories for browsing and filtering.',
+    },
+};

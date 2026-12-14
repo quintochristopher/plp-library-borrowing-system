@@ -6,3 +6,10 @@ import type { BorrowingHistoryProps } from '@/types/reporting';
 export default function AdminHistoryIndex(props: BorrowingHistoryProps) {
     return <BorrowingHistoryView {...props} staff />;
 }
+
+AdminHistoryIndex.layout = {
+    headerHeading: {
+        title: 'Borrowing History',
+        description: 'Browse released physical loans and recorded returns.',
+    },
+};

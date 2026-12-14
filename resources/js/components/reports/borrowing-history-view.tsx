@@ -22,14 +22,12 @@ export function BorrowingHistoryView({
         <>
             <Head title={title} />
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-                <Heading
-                    title={title}
-                    description={
-                        staff
-                            ? 'Browse released physical loans and recorded returns.'
-                            : 'Review your physical loans and recorded returns.'
-                    }
-                />
+                {!staff && (
+                    <Heading
+                        title={title}
+                        description="Review your physical loans and recorded returns."
+                    />
+                )}
                 <HistoryFilterBar
                     filters={filters}
                     url={historyUrl}

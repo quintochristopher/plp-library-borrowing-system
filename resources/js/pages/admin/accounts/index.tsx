@@ -139,15 +139,6 @@ export default function AccountIndex({
         <>
             <Head title={borrowersOnly ? 'Borrowers' : 'Accounts'} />
             <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
-                <div>
-                    <h1 className="text-2xl font-semibold">
-                        {borrowersOnly ? 'Borrowers' : 'Accounts'}
-                    </h1>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        Search and manage library accounts.
-                    </p>
-                </div>
-
                 {errorMessage && (
                     <p role="alert" className="text-sm text-destructive">
                         {errorMessage}
@@ -333,3 +324,12 @@ export default function AccountIndex({
         </>
     );
 }
+
+AccountIndex.layout = ({ borrowersOnly }: AccountIndexProps) => ({
+    headerHeading: {
+        title: borrowersOnly ? 'Borrowers' : 'Accounts',
+        description: borrowersOnly
+            ? 'Search and manage borrower accounts.'
+            : 'Search and manage library accounts.',
+    },
+});

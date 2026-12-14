@@ -9,7 +9,6 @@ import {
     CardContent,
     CardDescription,
     CardHeader,
-    CardTitle,
 } from '@/components/ui/card';
 import type { AccountDetail } from '@/types/account';
 
@@ -21,7 +20,6 @@ type AccountShowProps = {
 
 export default function AccountShow({
     account,
-    indexUrl,
     errorMessage,
 }: AccountShowProps) {
     const [statusDialogOpen, setStatusDialogOpen] = useState(false);
@@ -30,19 +28,8 @@ export default function AccountShow({
         <>
             <Head title={`Account: ${account.name}`} />
             <div className="mx-auto max-w-3xl space-y-6">
-                <Button asChild variant="ghost">
-                    <Link href={indexUrl}>Back to list</Link>
-                </Button>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h1 className="text-2xl font-semibold">
-                            Account details
-                        </h1>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            View account information and available actions.
-                        </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
+                {(account.editUrl || account.statusUrl) && (
+                    <div className="flex flex-wrap justify-end gap-2">
                         {account.editUrl && (
                             <Button asChild variant="outline">
                                 <Link href={account.editUrl}>Edit account</Link>
@@ -65,7 +52,7 @@ export default function AccountShow({
                             </Button>
                         )}
                     </div>
-                </div>
+                )}
 
                 {errorMessage && (
                     <p role="alert" className="text-sm text-destructive">
@@ -75,7 +62,6 @@ export default function AccountShow({
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>{account.name}</CardTitle>
                         <CardDescription>{account.email}</CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -140,3 +126,11 @@ export default function AccountShow({
         </>
     );
 }
+
+AccountShow.layout = ({ account, indexUrl }: AccountShowProps) => ({
+    backLink: { label: 'Back to list', href: indexUrl },
+    headerHeading: {
+        title: 'Account details',
+        description: account.name,
+    },
+});
