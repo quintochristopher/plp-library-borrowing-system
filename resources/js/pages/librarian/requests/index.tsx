@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { BorrowRequestTable } from '@/components/borrowing/borrow-request-table';
 import { RequestReviewDialog } from '@/components/borrowing/request-review-dialog';
-import Heading from '@/components/heading';
 import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -146,10 +145,6 @@ export default function LibrarianRequestsIndex({
             <Head title="Borrowing Requests" />
 
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-                <Heading
-                    title="Borrowing Requests"
-                    description="Review pending physical book requests from borrowers. Approved requests proceed to counter release."
-                />
 
                 <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
                     <div className="relative min-w-[220px] flex-1">
@@ -276,3 +271,10 @@ export default function LibrarianRequestsIndex({
         </>
     );
 }
+
+LibrarianRequestsIndex.layout = {
+    headerHeading: {
+        title: 'Borrowing Requests',
+        description: 'Review requests before physical books are released at the counter.',
+    },
+};

@@ -1,7 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import AlertError from '@/components/alert-error';
-import Heading from '@/components/heading';
 import { InventoryFilterBar } from '@/components/inventory/inventory-filter-bar';
 import { InventorySummaryCards } from '@/components/inventory/inventory-summary-cards';
 import { PhysicalBookCopyTable } from '@/components/inventory/physical-book-copy-table';
@@ -121,10 +120,6 @@ export default function LibrarianInventoryIndex({
         <>
             <Head title="Inventory" />
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-                <Heading
-                    title="Inventory"
-                    description="Monitor the status and condition of physical book copies."
-                />
                 <InventorySummaryCards summary={summary} loading={loading} />
                 <div className="space-y-4">
                     <h2 className="text-lg font-semibold">
@@ -239,3 +234,10 @@ export default function LibrarianInventoryIndex({
         </>
     );
 }
+
+LibrarianInventoryIndex.layout = {
+    headerHeading: {
+        title: 'Inventory',
+        description: 'Monitor the status and condition of physical book copies.',
+    },
+};

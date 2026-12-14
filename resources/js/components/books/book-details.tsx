@@ -10,6 +10,7 @@ import type { Book } from '@/types/book';
 
 type BookDetailsProps = {
     book: Book;
+    showTitle?: boolean;
     editHref?: string;
     canEdit?: boolean;
     canArchive?: boolean;
@@ -21,6 +22,7 @@ type BookDetailsProps = {
 // book cover showcase and integrated borrowing/download actions.
 export function BookDetails({
     book,
+    showTitle = true,
     editHref,
     canEdit = false,
     canArchive = false,
@@ -58,9 +60,11 @@ export function BookDetails({
                                 )}
                             </div>
                             <div className="space-y-1.5">
-                                <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
-                                    {book.title}
-                                </h1>
+                                {showTitle && (
+                                    <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
+                                        {book.title}
+                                    </h1>
+                                )}
                                 <p className="text-base text-muted-foreground sm:text-lg">
                                     by {book.author}
                                 </p>

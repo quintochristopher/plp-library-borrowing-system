@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\BorrowingRequestStatus;
 use App\Models\Book;
 use App\Models\BorrowingRequest;
 use App\Models\BorrowingTransaction;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -20,16 +22,84 @@ class StudentDashboardController extends Controller
         ]);
     }
 
+    public function notifications(Request $request): JsonResponse
+    {
+        $borrower = $request->user();
+        $borrowerLoans = $this->borrowerLoans($borrower);
+        $loans = (clone $borrowerLoans)->with('book:books.id,books.title')
+            ->orderBy('due_at')->orderBy('id')->limit(3);
+        $loanData = fn (BorrowingTransaction $loan): array => [
+            'id' => $loan->id,
+            'title' => $loan->book->title,
+            'dueDate' => $loan->due_at->toDateString(),
+            'overdueDays' => $loan->daysOverdue(),
+        ];
+        $overdue = (clone $loans)->overdue()->get()->map($loanData);
+        $upcoming = (clone $loans)->notOverdue()->get()->map($loanData);
+
+        $requests = $borrower->borrowingRequests()->with('book:id,title')
+            ->latest('updated_at')->orderByDesc('id')->limit(3)->get()
+            ->map(fn (BorrowingRequest $loanRequest): array => [
+                'id' => $loanRequest->id,
+                'title' => $loanRequest->book->title,
+                'status' => $loanRequest->status->value,
+                'pickupDeadline' => $loanRequest->status === BorrowingRequestStatus::Approved
+                    ? $loanRequest->pickup_deadline?->toDateString()
+                    : null,
+                'href' => route('borrower.requests.index', ['status' => $loanRequest->status->value], absolute: false),
+            ]);
+
+        return response()->json([
+            'overdueLoans' => [
+                'items' => $overdue,
+                'href' => route('borrower.history.index', ['status' => 'overdue'], absolute: false),
+            ],
+            'upcomingLoans' => [
+                'items' => $upcoming,
+                'href' => route('borrower.history.index', ['status' => 'borrowed'], absolute: false),
+            ],
+            'requests' => $requests,
+            'requestsUrl' => route('borrower.requests.index', absolute: false),
+            'activity' => [
+                'reviewed' => $this->latestActivity($borrower->borrowingRequests()->getQuery(), 'reviewed_at'),
+                'released' => $this->latestActivity(clone $borrowerLoans, 'released_at'),
+                'overdue' => $this->latestActivity((clone $borrowerLoans)->overdue(), 'due_at'),
+            ],
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    /**
+     * @template TModel of BorrowingRequest|BorrowingTransaction
+     *
+     * @param  Builder<TModel>  $query
+     * @return array{timestamp: int, id: int}|null
+     */
+    private function latestActivity(Builder $query, string $column): ?array
+    {
+        $record = $query->whereNotNull($column)->latest($column)->orderByDesc('id')->first(['id', $column]);
+
+        return $record === null ? null : [
+            'timestamp' => $record->getAttribute($column)->getTimestamp(),
+            'id' => $record->id,
+        ];
+    }
+
+    /** @return Builder<BorrowingTransaction> */
+    private function borrowerLoans(User $user): Builder
+    {
+        return BorrowingTransaction::query()->whereHas(
+            'request',
+            fn (Builder $query) => $query->whereBelongsTo($user, 'borrower'),
+        );
+    }
+
     /**
      * @return array<string, mixed>
      */
     private function borrowerDashboard(User $user): array
     {
         $requests = $user->borrowingRequests()->getQuery();
-        $loans = BorrowingTransaction::query()->whereHas(
-            'request',
-            fn (Builder $query) => $query->whereBelongsTo($user, 'borrower'),
-        );
+        $loans = $this->borrowerLoans($user);
 
         return [
             'variant' => 'borrower',

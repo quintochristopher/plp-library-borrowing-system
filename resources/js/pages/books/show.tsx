@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { BookOpen } from 'lucide-react';
 import { useState } from 'react';
 import AlertError from '@/components/alert-error';
@@ -7,6 +7,7 @@ import { BookDetails } from '@/components/books/book-details';
 import { BorrowRequestAction } from '@/components/borrowing/borrow-request-action';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import type { CatalogCapabilities } from '@/types';
 import type { Book, BookPermissions } from '@/types/book';
 import type { BookBorrowingState } from '@/types/borrowing';
 
@@ -26,6 +27,7 @@ export default function BooksShow({
     borrowing,
     error = null,
 }: BookShowProps) {
+    const { capabilities } = usePage().props;
     const [archiveOpen, setArchiveOpen] = useState(false);
     const [archiving, setArchiving] = useState(false);
 
@@ -75,6 +77,7 @@ export default function BooksShow({
                     <>
                         <BookDetails
                             book={book}
+                            showTitle={!capabilities.canManageBooks}
                             editHref={`/librarian/books/${book.id}/edit`}
                             canEdit={permissions.canEdit}
                             canArchive={permissions.canArchive}
@@ -101,9 +104,15 @@ export default function BooksShow({
     );
 }
 
-BooksShow.layout = {
+BooksShow.layout = ({
+    book,
+    capabilities,
+}: BookShowProps & { capabilities: CatalogCapabilities }) => ({
     backLink: {
         label: 'Back to catalog',
         href: '/books',
     },
-};
+    headerHeading: capabilities.canManageBooks && book
+        ? { title: book.title, description: 'Book details' }
+        : undefined,
+});

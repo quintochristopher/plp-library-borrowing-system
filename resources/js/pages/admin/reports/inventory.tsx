@@ -1,7 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { useId } from 'react';
 import AlertError from '@/components/alert-error';
-import Heading from '@/components/heading';
 import { InventorySummaryCards } from '@/components/inventory/inventory-summary-cards';
 import { InventoryReportTable } from '@/components/reports/inventory-report-table';
 import { ReportQueryForm } from '@/components/reports/report-query-form';
@@ -34,10 +33,6 @@ export default function AdminInventoryReport({
         <>
             <Head title="Inventory reports" />
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-                <Heading
-                    title="Inventory reports"
-                    description="Review current physical copy counts by title."
-                />
                 <ReportQueryForm
                     label="Inventory report filters"
                     url={reportUrl}
@@ -171,3 +166,10 @@ export default function AdminInventoryReport({
         </>
     );
 }
+
+AdminInventoryReport.layout = {
+    headerHeading: {
+        title: 'Inventory Reports',
+        description: 'Review current physical copy counts by title.',
+    },
+};

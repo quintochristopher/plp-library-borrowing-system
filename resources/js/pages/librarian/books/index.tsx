@@ -4,7 +4,6 @@ import { useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { ArchiveBookDialog } from '@/components/books/archive-book-dialog';
 import { BookTable } from '@/components/books/book-table';
-import Heading from '@/components/heading';
 import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -62,40 +61,29 @@ export default function LibrarianBooksIndex({
             <Head title="Manage Books" />
 
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                    <Heading
-                        title="Manage Books"
-                        description={
-                            permissions.canEdit
-                                ? 'Add, view, update, and archive library catalog titles.'
-                                : 'View and archive library catalog titles.'
-                        }
-                    />
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                            type="button"
-                            variant={showArchived ? 'secondary' : 'outline'}
-                            className="h-11"
-                            onClick={() => toggleArchivedView(!showArchived)}
-                            disabled={loading}
-                        >
-                            {showArchived
-                                ? 'Showing archived'
-                                : 'Show archived'}
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Button
+                        type="button"
+                        variant={showArchived ? 'secondary' : 'outline'}
+                        className="h-11"
+                        onClick={() => toggleArchivedView(!showArchived)}
+                        disabled={loading}
+                    >
+                        {showArchived
+                            ? 'Showing archived'
+                            : 'Show archived'}
+                    </Button>
+                    {permissions.canCreate && (
+                        <Button asChild className="h-11">
+                            <Link href="/librarian/books/create">
+                                <Plus
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                                Add book
+                            </Link>
                         </Button>
-                        {permissions.canCreate && (
-                            <Button asChild className="h-11">
-                                <Link href="/librarian/books/create">
-                                    <Plus
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    Add book
-                                </Link>
-                            </Button>
-                        )}
-                    </div>
+                    )}
                 </div>
 
                 {error && (
@@ -176,3 +164,12 @@ export default function LibrarianBooksIndex({
         </>
     );
 }
+
+LibrarianBooksIndex.layout = ({ permissions }: LibrarianBooksIndexProps) => ({
+    headerHeading: {
+        title: 'Manage Books',
+        description: permissions?.canEdit
+            ? 'Add, view, update, and archive library catalog titles.'
+            : 'View and archive library catalog titles.',
+    },
+});

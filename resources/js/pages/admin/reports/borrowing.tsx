@@ -1,6 +1,5 @@
 import { Head } from '@inertiajs/react';
 import AlertError from '@/components/alert-error';
-import Heading from '@/components/heading';
 import { BorrowingReportSummary } from '@/components/reports/borrowing-report-summary';
 import { BorrowingReportTable } from '@/components/reports/borrowing-report-table';
 import { ReportPeriodFilter } from '@/components/reports/report-period-filter';
@@ -24,10 +23,6 @@ export default function AdminBorrowingReport({
         <>
             <Head title="Borrowing reports" />
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-                <Heading
-                    title="Borrowing reports"
-                    description="Review physical loans by release date and returns by return date."
-                />
                 <ReportPeriodFilter
                     period={period}
                     url={reportUrl}
@@ -101,3 +96,10 @@ export default function AdminBorrowingReport({
         </>
     );
 }
+
+AdminBorrowingReport.layout = {
+    headerHeading: {
+        title: 'Borrowing Reports',
+        description: 'Review physical loans by release date and returns by return date.',
+    },
+};
