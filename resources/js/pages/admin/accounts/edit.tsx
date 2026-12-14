@@ -39,7 +39,6 @@ export default function AccountEdit({
 }
 
 AccountEdit.layout = ({ account }: AccountEditProps) => ({
-    backLink: { label: 'Back to account', href: account.showUrl },
     headerHeading: {
         title: 'Edit account',
         description: account.name,

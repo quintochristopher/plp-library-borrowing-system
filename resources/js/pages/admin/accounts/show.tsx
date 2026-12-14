@@ -1,8 +1,9 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { useState } from 'react';
 import AccountRoleBadge from '@/components/accounts/account-role-badge';
 import AccountStatusActionDialog from '@/components/accounts/account-status-action-dialog';
 import AccountStatusBadge from '@/components/accounts/account-status-badge';
+import AccountEditDialog from '@/components/admin/accounts/account-edit-dialog';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -23,6 +24,12 @@ export default function AccountShow({
     errorMessage,
 }: AccountShowProps) {
     const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+    const [editDialogOpen, setEditDialogOpen] = useState(false);
+    const createdAt = new Intl.DateTimeFormat('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+    }).format(new Date(account.created_at));
 
     return (
         <>
@@ -31,12 +38,17 @@ export default function AccountShow({
                 {(account.editUrl || account.statusUrl) && (
                     <div className="flex flex-wrap justify-end gap-2">
                         {account.editUrl && (
-                            <Button asChild variant="outline">
-                                <Link href={account.editUrl}>Edit account</Link>
+                            <Button
+                                variant="outline"
+                                className="w-32"
+                                onClick={() => setEditDialogOpen(true)}
+                            >
+                                Edit account
                             </Button>
                         )}
                         {account.statusUrl && (
                             <Button
+                                className="w-32"
                                 variant={
                                     account.status === 'active'
                                         ? 'destructive'
@@ -106,7 +118,7 @@ export default function AccountShow({
                                 </dt>
                                 <dd className="mt-1">
                                     <time dateTime={account.created_at}>
-                                        {account.created_at}
+                                        {createdAt}
                                     </time>
                                 </dd>
                             </div>
@@ -123,12 +135,18 @@ export default function AccountShow({
                     onOpenChange={setStatusDialogOpen}
                 />
             )}
+            {account.editUrl && (
+                <AccountEditDialog
+                    account={account}
+                    open={editDialogOpen}
+                    onOpenChange={setEditDialogOpen}
+                />
+            )}
         </>
     );
 }
 
-AccountShow.layout = ({ account, indexUrl }: AccountShowProps) => ({
-    backLink: { label: 'Back to list', href: indexUrl },
+AccountShow.layout = ({ account }: AccountShowProps) => ({
     headerHeading: {
         title: 'Account details',
         description: account.name,
