@@ -7,11 +7,14 @@ import { BookTable } from '@/components/books/book-table';
 import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { useDebouncedPageSearch } from '@/hooks/use-debounced-page-search';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Book, BookPermissions, PaginatedBooks } from '@/types/book';
 
 type LibrarianBooksIndexProps = {
     books?: PaginatedBooks;
+    search?: string;
     showArchived?: boolean;
     permissions?: BookPermissions;
     // F24: The controller supplies authorized copy-management URLs by book ID.
@@ -22,6 +25,7 @@ type LibrarianBooksIndexProps = {
 // PLBS Phase 3.2 (F10): Librarian book management list with add, view, edit, and archive actions.
 export default function LibrarianBooksIndex({
     books,
+    search: appliedSearch = '',
     showArchived = false,
     permissions = {},
     copyManagementUrls,
@@ -32,10 +36,20 @@ export default function LibrarianBooksIndex({
     const [loading, setLoading] = useState(false);
     const { capabilities } = usePage().props;
 
+    const canSearch = capabilities.canManageCategories;
+    const { search, changeSearch } = useDebouncedPageSearch(
+        '/librarian/books',
+        appliedSearch,
+        showArchived ? { archived: '1' } : {},
+    );
+
     const items = books?.data ?? [];
 
     const toggleArchivedView = (nextArchived: boolean) => {
-        router.get('/librarian/books', nextArchived ? { archived: '1' } : {}, {
+        router.get('/librarian/books', {
+            ...(nextArchived ? { archived: '1' } : {}),
+            ...(canSearch && search.trim() ? { search: search.trim() } : {}),
+        }, {
             preserveState: true,
             replace: true,
             onStart: () => setLoading(true),
@@ -61,29 +75,42 @@ export default function LibrarianBooksIndex({
             <Head title="Manage Books" />
 
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                    <Button
-                        type="button"
-                        variant={showArchived ? 'secondary' : 'outline'}
-                        className="h-11"
-                        onClick={() => toggleArchivedView(!showArchived)}
-                        disabled={loading}
-                    >
-                        {showArchived
-                            ? 'Showing archived'
-                            : 'Show archived'}
-                    </Button>
-                    {permissions.canCreate && (
-                        <Button asChild className="h-11">
-                            <Link href="/librarian/books/create">
-                                <Plus
-                                    className="size-4"
-                                    aria-hidden="true"
-                                />
-                                Add book
-                            </Link>
-                        </Button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    {canSearch && (
+                        <Input
+                            type="search"
+                            aria-label="Search books"
+                            placeholder="Search books"
+                            className="h-11 w-full sm:w-72"
+                            maxLength={255}
+                            value={search}
+                            onChange={(event) => changeSearch(event.target.value)}
+                        />
                     )}
+                    <div className="ml-auto flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            variant={showArchived ? 'secondary' : 'outline'}
+                            className="h-11"
+                            onClick={() => toggleArchivedView(!showArchived)}
+                            disabled={loading}
+                        >
+                            {showArchived
+                                ? 'Showing archived'
+                                : 'Show archived'}
+                        </Button>
+                        {permissions.canCreate && (
+                            <Button asChild className="h-11">
+                                <Link href="/librarian/books/create">
+                                    <Plus
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    Add book
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
                 </div>
 
                 {error && (
@@ -107,16 +134,20 @@ export default function LibrarianBooksIndex({
                             />
                             <div className="space-y-1">
                                 <h2 className="text-lg font-semibold">
-                                    {showArchived
-                                        ? 'No archived books'
-                                        : 'No books found'}
+                                    {appliedSearch
+                                        ? 'No books match your search'
+                                        : showArchived
+                                          ? 'No archived books'
+                                          : 'No books found'}
                                 </h2>
                                 <p className="text-sm text-muted-foreground">
-                                    {showArchived
-                                        ? 'Archived titles will appear here when removed from the active catalog.'
-                                        : permissions.canCreate
-                                      ? 'Add your first book to populate the library catalog.'
-                                      : 'Catalog titles will appear here when available.'}
+                                    {appliedSearch
+                                        ? 'Try a different search or clear the search field.'
+                                        : showArchived
+                                          ? 'Archived titles will appear here when removed from the active catalog.'
+                                          : permissions.canCreate
+                                            ? 'Add your first book to populate the library catalog.'
+                                            : 'Catalog titles will appear here when available.'}
                                 </p>
                             </div>
                         </CardContent>

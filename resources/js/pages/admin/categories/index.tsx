@@ -6,6 +6,7 @@ import { CategoryTable } from '@/components/admin/categories/category-table';
 import AlertError from '@/components/alert-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import type { BookCategory, BookCategoryFormData } from '@/types/book';
 
 type AdminCategoriesIndexProps = {
@@ -22,6 +23,12 @@ export default function AdminCategoriesIndex({
     canManageCategories = true,
     error = null,
 }: AdminCategoriesIndexProps) {
+    const [search, setSearch] = useState('');
+    const term = search.trim().toLowerCase();
+    const matchingCategories = categories.filter((category) =>
+        category.name.toLowerCase().includes(term) ||
+        category.description?.toLowerCase().includes(term),
+    );
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingCategory, setEditingCategory] = useState<BookCategory | null>(
         null,
@@ -69,9 +76,17 @@ export default function AdminCategoriesIndex({
         <>
             <Head title="Book Categories" />
 
-            <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
-                {canManageCategories && (
-                    <div className="flex justify-end">
+            <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Input
+                        type="search"
+                        aria-label="Search categories"
+                        placeholder="Search categories"
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        className="h-11 w-full sm:w-72"
+                    />
+                    {canManageCategories && (
                         <Button
                             type="button"
                             className="h-11"
@@ -80,8 +95,8 @@ export default function AdminCategoriesIndex({
                             <Plus className="size-4" aria-hidden="true" />
                             Add category
                         </Button>
-                    </div>
-                )}
+                    )}
+                </div>
 
                 {error && (
                     <AlertError
@@ -118,9 +133,13 @@ export default function AdminCategoriesIndex({
                             )}
                         </CardContent>
                     </Card>
+                ) : matchingCategories.length === 0 ? (
+                    <p role="status" className="text-sm text-muted-foreground">
+                        No categories match your search.
+                    </p>
                 ) : (
                     <CategoryTable
-                        categories={categories}
+                        categories={matchingCategories}
                         onEditClick={openEditDialog}
                         canEdit={canManageCategories}
                     />

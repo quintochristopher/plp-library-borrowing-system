@@ -1,10 +1,10 @@
 import { BookOpen, ClipboardList, Clock, PackageCheck } from 'lucide-react';
 import AlertError from '@/components/alert-error';
 import { DashboardInventoryHealth } from '@/components/dashboard/dashboard-inventory-health';
+import { DashboardInventoryChart } from '@/components/dashboard/dashboard-inventory-chart';
 import { DashboardSummaryCard } from '@/components/dashboard/dashboard-summary-card';
 import { DashboardTrends } from '@/components/dashboard/dashboard-trends';
 import { MostBorrowedBooks } from '@/components/dashboard/most-borrowed-books';
-import { InventorySummaryCards } from '@/components/inventory/inventory-summary-cards';
 import type { StaffDashboardData } from '@/types/dashboard';
 
 // F29: Librarians and administrators receive aggregate data only. Each action
@@ -51,7 +51,7 @@ export function StaffDashboard({
                                 loading={loading}
                                 href={links?.requests}
                                 icon={admin ? ClipboardList : undefined}
-                                textLink={Boolean(admin)}
+                                textLink
                             />
                             <DashboardSummaryCard
                                 label={
@@ -63,7 +63,7 @@ export function StaffDashboard({
                                 loading={loading}
                                 href={links?.circulation}
                                 icon={admin ? PackageCheck : undefined}
-                                textLink={Boolean(admin)}
+                                textLink
                             />
                             <DashboardSummaryCard
                                 label="Active loans"
@@ -71,7 +71,7 @@ export function StaffDashboard({
                                 loading={loading}
                                 href={links?.activeLoans}
                                 icon={admin ? BookOpen : undefined}
-                                textLink={Boolean(admin)}
+                                textLink
                             />
                             <DashboardSummaryCard
                                 label="Overdue loans"
@@ -79,7 +79,7 @@ export function StaffDashboard({
                                 loading={loading}
                                 href={links?.overdue}
                                 icon={admin ? Clock : undefined}
-                                textLink={Boolean(admin)}
+                                textLink
                                 className={
                                     admin
                                         ? 'border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/30'
@@ -108,7 +108,7 @@ export function StaffDashboard({
                             >
                                 Current inventory
                             </h2>
-                            <InventorySummaryCards
+                            <DashboardInventoryChart
                                 summary={inventory}
                                 loading={loading}
                             />

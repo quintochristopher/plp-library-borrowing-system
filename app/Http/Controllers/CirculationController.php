@@ -58,10 +58,12 @@ class CirculationController extends Controller
         $filters = $request->validate([
             'tab' => ['nullable', Rule::in(['release', 'return'])],
             'timing' => ['nullable', Rule::in(['all', 'overdue', 'on-time'])],
+            ...($request->user()->isAdmin() ? ['search' => ['nullable', 'string', 'max:255']] : []),
         ]);
         $tab = $filters['tab'] ?? 'release';
         $timing = $filters['timing'] ?? 'all';
-        $props = ['tab' => $tab, 'timing' => $timing];
+        $search = trim($filters['search'] ?? '');
+        $props = ['tab' => $tab, 'timing' => $timing, 'search' => $search];
 
         if ($tab === 'return') {
             $query = BorrowingTransaction::query()->with(['borrower', 'book', 'copy']);
@@ -70,13 +72,15 @@ class CirculationController extends Controller
                 'on-time' => $query->notOverdue(),
                 default => $query->active(),
             };
+            $this->filterCirculationSearch($query, $search);
             $page = $query->orderBy('due_at')->orderBy('id')->paginate(20)->withQueryString()
                 ->through(fn (BorrowingTransaction $loan) => $loan->toWorkflowData());
             $props['activeTransactions'] = $page->items();
         } else {
-            $page = BorrowingRequest::query()->readyForPickup()
-                ->with(['borrower', 'reviewer', 'book.availablePhysicalCopies', 'copy'])
-                ->orderBy('reviewed_at')->orderBy('id')->paginate(20)->withQueryString()
+            $query = BorrowingRequest::query()->readyForPickup()
+                ->with(['borrower', 'reviewer', 'book.availablePhysicalCopies', 'copy']);
+            $this->filterCirculationSearch($query, $search);
+            $page = $query->orderBy('reviewed_at')->orderBy('id')->paginate(20)->withQueryString()
                 ->through(fn (BorrowingRequest $borrowingRequest) => $this->requestProps($borrowingRequest, releaseView: true));
             $props['approvedRequests'] = $page->items();
         }
@@ -85,6 +89,26 @@ class CirculationController extends Controller
             ...$props,
             'pagination' => Arr::only($page->toArray(), ['total', 'current_page', 'last_page', 'prev_page_url', 'next_page_url']),
         ]);
+    }
+
+    /**
+     * @template T of BorrowingRequest|BorrowingTransaction
+     *
+     * @param  Builder<T>  $query
+     */
+    private function filterCirculationSearch(Builder $query, string $search): void
+    {
+        if ($search === '') {
+            return;
+        }
+
+        $pattern = "%{$search}%";
+        $query->where(fn (Builder $match) => $match
+            ->whereHas('borrower', fn (Builder $borrower) => $borrower
+                ->whereLike('users.name', $pattern)
+                ->orWhereLike('users.student_id', $pattern))
+            ->orWhereHas('book', fn (Builder $book) => $book->whereLike('books.title', $pattern))
+            ->orWhereHas('copy', fn (Builder $copy) => $copy->whereLike('accession_number', $pattern)));
     }
 
     public function submit(Request $request, Book $book, BorrowingService $borrowing): RedirectResponse

@@ -110,13 +110,16 @@ class CatalogController extends Controller
         $user = $request->user();
         $canWrite = $user->can('write-books');
         $archived = $request->boolean('archived');
-        $query = Book::query()->withCatalogAvailability();
+        $filters = $user->isAdmin() ? $request->validate(['search' => ['nullable', 'string', 'max:255']]) : [];
+        $search = trim($filters['search'] ?? '');
+        $query = Book::query()->withCatalogAvailability()->search($search);
         $archived ? $query->archived() : $query->active();
         $books = $query->orderBy('title')->orderBy('id')->paginate(20)->withQueryString()->through($this->bookProps(...));
 
         return Inertia::render('librarian/books/index', [
             'books' => $books,
             'showArchived' => $archived,
+            'search' => $search,
             'permissions' => [
                 'canCreate' => $canWrite,
                 'canEdit' => $canWrite,

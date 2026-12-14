@@ -67,6 +67,40 @@ class LibraryWorkflowTest extends TestCase
         $this->getJson(route('librarian.inventory.index'))->assertForbidden();
     }
 
+    public function test_admin_manage_books_search_filters_before_pagination_and_preserves_archived_view(): void
+    {
+        $administrator = User::factory()->administrator()->create();
+        for ($index = 1; $index <= 21; $index++) {
+            Book::query()->create(['title' => "Catalog book {$index}", 'author' => 'Author']);
+        }
+        $archived = Book::query()->create([
+            'title' => 'Catalog book archived',
+            'author' => 'Author',
+            'archived_at' => now(),
+        ]);
+
+        $this->actingAs($administrator);
+        $this->inertiaGet(route('librarian.books.index', ['search' => 'catalog']))
+            ->assertJsonPath('props.books.total', 21)
+            ->assertJsonCount(20, 'props.books.data')
+            ->assertJsonPath('props.search', 'catalog');
+        $this->inertiaGet(route('librarian.books.index', ['search' => 'catalog', 'page' => 2]))
+            ->assertJsonCount(1, 'props.books.data');
+        $this->inertiaGet(route('librarian.books.index', ['search' => 'book 21']))
+            ->assertJsonPath('props.books.data.0.title', 'Catalog book 21');
+        $this->inertiaGet(route('librarian.books.index', ['search' => 'missing']))
+            ->assertJsonPath('props.books.total', 0);
+        $this->inertiaGet(route('librarian.books.index'))
+            ->assertJsonPath('props.books.total', 21);
+        $this->inertiaGet(route('librarian.books.index', ['search' => 'catalog', 'archived' => 1]))
+            ->assertJsonPath('props.books.total', 1)
+            ->assertJsonPath('props.books.data.0.id', $archived->id);
+
+        $this->actingAs(User::factory()->librarian()->create());
+        $this->inertiaGet(route('librarian.books.index', ['search' => 'missing']))
+            ->assertJsonPath('props.books.total', 21);
+    }
+
     public function test_inventory_filters_reserved_copies_and_rejects_mismatched_book_and_copy(): void
     {
         $librarian = User::factory()->librarian()->create();
@@ -136,6 +170,14 @@ class LibraryWorkflowTest extends TestCase
 
         $circulation = route('librarian.circulation.index');
         $this->inertiaGet($circulation)->assertJsonPath('props.approvedRequests.0.id', $first->id);
+        $administrator = User::factory()->administrator()->create();
+        $this->actingAs($administrator);
+        $this->inertiaGet(route('librarian.circulation.index', ['search' => $firstBorrower->student_id]))
+            ->assertJsonPath('props.approvedRequests.0.id', $first->id);
+        $this->inertiaGet(route('librarian.circulation.index', ['search' => 'missing']))
+            ->assertJsonPath('props.pagination.total', 0);
+        $this->inertiaGet($circulation)->assertJsonPath('props.pagination.total', 1);
+        $this->actingAs($librarian);
         $this->delete(route('librarian.books.archive', $book))->assertRedirect(route('librarian.books.index'));
         $this->from($circulation)->post(route('librarian.requests.release', $first))->assertSessionHasNoErrors();
         $loan = BorrowingTransaction::query()->firstOrFail();
@@ -148,6 +190,12 @@ class LibraryWorkflowTest extends TestCase
         $this->inertiaGet(route('staff.dashboard'))
             ->assertJsonPath('props.dashboardData.summary.overdue_loans', 1)
             ->assertJsonPath('props.dashboardData.links.overdue', '/librarian/circulation?tab=return&timing=overdue');
+        $this->actingAs($administrator);
+        $this->inertiaGet(route('librarian.circulation.index', ['tab' => 'return', 'timing' => 'overdue', 'search' => 'loan-1']))
+            ->assertJsonPath('props.activeTransactions.0.id', $loan->id);
+        $this->inertiaGet(route('librarian.circulation.index', ['tab' => 'return', 'timing' => 'on-time', 'search' => 'Physical Book']))
+            ->assertJsonPath('props.pagination.total', 0);
+        $this->actingAs($librarian);
         $this->get(route('librarian.overdue.index'))->assertRedirect('/librarian/circulation?tab=return&timing=overdue');
         $returnUrl = route('librarian.transactions.return', $loan);
         $this->from($overdue)->post($returnUrl, ['book_condition' => 'good'])->assertSessionHasNoErrors();
@@ -156,7 +204,6 @@ class LibraryWorkflowTest extends TestCase
         $this->postJson($returnUrl, ['book_condition' => 'lost'])->assertUnprocessable()->assertJsonValidationErrors('book_condition');
         $this->assertSame(CopyStatus::Available, $copy->fresh()->status);
 
-        $administrator = User::factory()->administrator()->create();
         $this->actingAs($administrator);
         $this->inertiaGet(route('librarian.requests.index', ['status' => 'released', 'search' => 'Physical Book']))
             ->assertJsonPath('props.requests.total', 1)
