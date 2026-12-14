@@ -56,7 +56,7 @@ export function InventoryReportTable({ rows }: { rows: InventoryReportRow[] }) {
     return (
         <>
             <div className="hidden overflow-x-auto rounded-xl border bg-card lg:block">
-                <Table>
+                <Table className="staff-table">
                     <caption className="sr-only">
                         Current physical inventory by title
                     </caption>

@@ -1,8 +1,11 @@
 import { router } from '@inertiajs/react';
-import { useId, useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 // F30–F32: Send rendered filter fields as a GET query. The server validates
 // values, scopes records, and returns the applied filters with the result.
@@ -10,32 +13,54 @@ export function ReportQueryForm({
     label,
     url,
     disabled,
+    compact,
     children,
 }: {
     label: string;
     url?: string;
     disabled?: boolean;
+    compact?: boolean;
     children: ReactNode;
 }) {
-    const form = useRef<HTMLFormElement>(null);
     const errorId = useId();
     const [visiting, setVisiting] = useState(false);
     const [error, setError] = useState('');
 
-    function visit(query: Record<string, string>) {
-        if (!url || disabled || visiting) return;
-        router.get(url, query, {
-            preserveScroll: true,
-            preserveState: true,
-            onStart: () => setVisiting(true),
-            onFinish: () => setVisiting(false),
-        });
-    }
+    const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const activeVisit = useRef<(() => void) | undefined>(undefined);
+    const visitVersion = useRef(0);
 
-    function apply(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
+    useEffect(() => {
+        function cancelSearch() {
+            clearTimeout(searchTimer.current);
+            searchTimer.current = undefined;
+        }
+
+        const stopListening = router.on('before', ({ detail: { visit } }) => {
+            if (!visit.prefetch) cancelSearch();
+        });
+        window.addEventListener('popstate', cancelSearch);
+
+        return () => {
+            stopListening();
+            window.removeEventListener('popstate', cancelSearch);
+            cancelSearch();
+            ++visitVersion.current;
+            activeVisit.current?.();
+        };
+    }, []);
+
+    function apply(form: HTMLFormElement, delay = 0) {
+        clearTimeout(searchTimer.current);
+        searchTimer.current = undefined;
+        const version = ++visitVersion.current;
+        activeVisit.current?.();
+        activeVisit.current = undefined;
+        setVisiting(false);
+        if (!url || disabled) return;
+
         const query: Record<string, string> = {};
-        for (const [key, value] of new FormData(event.currentTarget)) {
+        for (const [key, value] of new FormData(form)) {
             if (typeof value === 'string' && value.trim())
                 query[key] = value.trim();
         }
@@ -48,36 +73,72 @@ export function ReportQueryForm({
             return;
         }
         setError('');
-        visit(query);
+        if (form.querySelector('input[type="date"]:invalid')) return;
+
+        const visit = () => {
+            searchTimer.current = undefined;
+            router.get(url, query, {
+                preserveScroll: true,
+                preserveState: true,
+                replace: true,
+                onCancelToken: (token) => {
+                    activeVisit.current = () => token.cancel();
+                },
+                onStart: () => setVisiting(true),
+                onFinish: () => {
+                    if (visitVersion.current === version) {
+                        activeVisit.current = undefined;
+                        setVisiting(false);
+                    }
+                },
+            });
+        };
+
+        if (delay) {
+            searchTimer.current = setTimeout(visit, delay);
+        } else {
+            visit();
+        }
     }
 
     return (
         <form
-            ref={form}
             aria-label={label}
+            aria-busy={visiting}
             aria-describedby={error ? errorId : undefined}
-            onSubmit={apply}
-            onChange={() => setError('')}
+            onSubmit={(event) => event.preventDefault()}
+            onChange={(event) => {
+                const isSearch = event.target instanceof HTMLInputElement
+                    && event.target.type === 'search';
+                apply(event.currentTarget, isSearch ? SEARCH_DEBOUNCE_MS : 0);
+            }}
             className="space-y-3"
         >
             <fieldset
-                disabled={!url || disabled || visiting}
-                className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+                disabled={!url || disabled}
+                className={cn(
+                    'min-w-0 gap-3',
+                    compact
+                        ? 'flex flex-wrap items-end'
+                        : 'grid sm:grid-cols-2 lg:grid-cols-4',
+                )}
             >
                 <legend className="sr-only">{label}</legend>
                 {children}
-                <div className="flex flex-wrap items-end gap-2 sm:col-span-full">
-                    <Button type="submit" className="h-11">
-                        Apply filters
-                    </Button>
+                <div className={compact ? undefined : 'sm:col-span-full'}>
                     <Button
                         type="button"
                         variant="outline"
                         className="h-11"
-                        onClick={() => {
-                            form.current?.reset();
-                            setError('');
-                            visit({});
+                        onClick={(event) => {
+                            const form = event.currentTarget.form;
+                            if (!form) return;
+                            for (const field of form.querySelectorAll('input, select')) {
+                                if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) {
+                                    field.value = '';
+                                }
+                            }
+                            apply(form);
                         }}
                     >
                         Clear filters

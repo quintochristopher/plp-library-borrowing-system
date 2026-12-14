@@ -30,6 +30,7 @@ const sidebarNavItems: NavItem[] = [
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
+    const isAppearance = isCurrentOrParentUrl(editAppearance());
 
     return (
         <div className="px-4 py-6">
@@ -67,8 +68,8 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
 
                 <Separator className="my-6 lg:hidden" />
 
-                <div className="flex-1 md:max-w-2xl">
-                    <section className="max-w-xl space-y-12">
+                <div className={cn('min-w-0 flex-1', isAppearance ? 'md:max-w-4xl' : 'md:max-w-2xl')}>
+                    <section className={cn('space-y-12', !isAppearance && 'max-w-xl')}>
                         {children}
                     </section>
                 </div>

@@ -9,6 +9,26 @@ export type UseAppearanceReturn = {
     readonly updateAppearance: (mode: Appearance) => void;
 };
 
+export const accentColors = [
+    { value: 'plbs', label: 'PLBS Green', swatch: '#21652e' },
+    { value: 'forest', label: 'Forest', swatch: '#174b32' },
+    { value: 'emerald', label: 'Emerald', swatch: '#087551' },
+] as const;
+
+type AppearancePreferences = {
+    accentColor: (typeof accentColors)[number]['value'];
+    textSize: 'standard' | 'large';
+    tableSpacing: 'comfortable' | 'compact';
+};
+
+const defaultPreferences: AppearancePreferences = {
+    accentColor: 'plbs',
+    textSize: 'standard',
+    tableSpacing: 'comfortable',
+};
+const preferencesKey = 'plbs-appearance-preferences';
+let preferences = defaultPreferences;
+
 const listeners = new Set<() => void>();
 let currentAppearance: Appearance = 'system';
 
@@ -70,10 +90,59 @@ const mediaQuery = (): MediaQueryList | null => {
 
 const handleSystemThemeChange = (): void => applyTheme(currentAppearance);
 
+function readPreferences(): AppearancePreferences {
+    try {
+        const stored = JSON.parse(localStorage.getItem(preferencesKey) ?? 'null');
+        const accent = accentColors.find(({ value }) => value === stored?.accentColor);
+
+        return {
+            accentColor: accent?.value ?? defaultPreferences.accentColor,
+            textSize: stored?.textSize === 'large' ? 'large' : 'standard',
+            tableSpacing: stored?.tableSpacing === 'compact' ? 'compact' : 'comfortable',
+        };
+    } catch {
+        return defaultPreferences;
+    }
+}
+
+function applyPreferences(): void {
+    const { dataset } = document.documentElement;
+    dataset.accentColor = preferences.accentColor;
+    dataset.textSize = preferences.textSize;
+    dataset.tableSpacing = preferences.tableSpacing;
+}
+
+function updatePreference<Key extends keyof AppearancePreferences>(
+    key: Key,
+    value: AppearancePreferences[Key],
+): void {
+    preferences = { ...preferences, [key]: value };
+    applyPreferences();
+    try {
+        localStorage.setItem(preferencesKey, JSON.stringify(preferences));
+    } catch {
+        // The current page can still use the preferences when storage is blocked.
+    }
+    notify();
+}
+
+export function useAppearancePreferences() {
+    const current = useSyncExternalStore(
+        subscribe,
+        () => preferences,
+        () => defaultPreferences,
+    );
+
+    return { ...current, updatePreference };
+}
+
 export function initializeTheme(): void {
     if (typeof window === 'undefined') {
         return;
     }
+
+    preferences = readPreferences();
+    applyPreferences();
 
     if (!localStorage.getItem('appearance')) {
         localStorage.setItem('appearance', 'system');

@@ -28,7 +28,7 @@ export function BorrowRequestTable({
     return (
         <>
             <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
-                <Table>
+                <Table className="staff-table">
                     <TableHeader>
                         <TableRow>
                             <TableHead>Borrower</TableHead>
