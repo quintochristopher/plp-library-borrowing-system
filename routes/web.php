@@ -32,9 +32,9 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::get('borrower/history', [LibraryReportingController::class, 'personalHistory'])
         ->middleware('can:view-own-borrowing-history')->name('borrower.history.index');
-    Route::get('librarian/history', [LibraryReportingController::class, 'libraryHistory'])
-        ->middleware('can:view-library-borrowing-history')->name('librarian.history.index');
-    Route::prefix('librarian/reports')->name('librarian.reports.')->middleware('can:view-library-reports')->group(function () {
+    Route::get('admin/history', [LibraryReportingController::class, 'libraryHistory'])
+        ->middleware('can:view-library-borrowing-history')->name('admin.history.index');
+    Route::prefix('admin/reports')->name('admin.reports.')->middleware('can:view-library-reports')->group(function () {
         Route::get('borrowing', [LibraryReportingController::class, 'borrowingReport'])->name('borrowing');
         Route::get('inventory', [LibraryReportingController::class, 'inventoryReport'])->name('inventory');
     });
@@ -76,11 +76,11 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::prefix('librarian/books')->name('librarian.books.')->middleware('can:manage-books')->group(function () {
         Route::get('/', [CatalogController::class, 'manage'])->name('index');
-        Route::get('create', [CatalogController::class, 'create'])->name('create');
-        Route::post('/', [CatalogController::class, 'store'])->name('store');
-        Route::get('{book}/edit', [CatalogController::class, 'edit'])->name('edit');
-        Route::put('{book}', [CatalogController::class, 'update'])->name('update');
-        Route::delete('{book}', [CatalogController::class, 'archive'])->name('archive');
+        Route::get('create', [CatalogController::class, 'create'])->middleware('can:write-books')->name('create');
+        Route::post('/', [CatalogController::class, 'store'])->middleware('can:write-books')->name('store');
+        Route::get('{book}/edit', [CatalogController::class, 'edit'])->middleware('can:write-books')->name('edit');
+        Route::put('{book}', [CatalogController::class, 'update'])->middleware('can:write-books')->name('update');
+        Route::delete('{book}', [CatalogController::class, 'archive'])->middleware('can:archive-books')->name('archive');
         Route::patch('{book}/restore', [CatalogController::class, 'restore'])
             ->middleware('role:administrator')->name('restore');
     });

@@ -135,14 +135,16 @@ class AdminBookManagementTest extends TestCase
         $updateUrl = route('librarian.books.update', $book);
         $editUrl = route('librarian.books.edit', $book);
 
-        $this->actingAs(User::factory()->librarian()->create())->get($editUrl)
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('canManageMedia', false)
-                ->where('hasUploadedCover', false)
-                ->where('currentPdf', null));
+        $this->actingAs(User::factory()->librarian()->create())->getJson($editUrl)->assertForbidden();
+        $this->getJson(route('librarian.books.create'))->assertForbidden();
+        $this->postJson(route('librarian.books.store'), $fields)->assertForbidden();
         $this->putJson($updateUrl, $fields + ['remove_cover' => true])->assertForbidden();
         $this->putJson($updateUrl, $fields + ['remove_pdf' => true])->assertForbidden();
-        $this->put($updateUrl, $fields)->assertSessionHasNoErrors();
+        $this->putJson($updateUrl, ['title' => 'Unauthorized title', 'author' => $book->author])->assertForbidden();
+        $this->assertSame('Existing Title', $book->refresh()->title);
+        $this->assertSame($pdf, $book->digitalFile()->sole()->file_path);
+        $public->assertExists($cover);
+        $private->assertExists($pdf);
 
         $this->actingAs(User::factory()->administrator()->create())->get($editUrl)
             ->assertInertia(fn (Assert $page) => $page
@@ -198,8 +200,11 @@ class AdminBookManagementTest extends TestCase
         $cover = UploadedFile::fake()->image('cover.png');
         $pdf = UploadedFile::fake()->createWithContent('book.pdf', '%PDF-1.4');
 
-        $this->actingAs(User::factory()->librarian()->create())->get(route('librarian.books.edit', $book))
-            ->assertInertia(fn (Assert $page) => $page->where('canManageMedia', false));
+        $this->actingAs(User::factory()->librarian()->create())->post($updateUrl, $fields + [
+            '_method' => 'put',
+            'cover_image' => $cover,
+            'digital_pdf' => $pdf,
+        ])->assertForbidden();
         $this->putJson($updateUrl, $fields + ['cover_image' => $cover])->assertForbidden();
         $this->postJson(route('librarian.books.store'), $fields + ['digital_pdf' => $pdf])->assertForbidden();
 

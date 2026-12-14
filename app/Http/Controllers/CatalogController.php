@@ -60,7 +60,10 @@ class CatalogController extends Controller
 
         return Inertia::render('books/show', [
             'book' => $this->bookProps($book),
-            'permissions' => ['canEdit' => $canManage, 'canArchive' => $canManage && ! $book->is_archived],
+            'permissions' => [
+                'canEdit' => $user->can('write-books'),
+                'canArchive' => $user->can('archive-books') && ! $book->is_archived,
+            ],
             'borrowing' => [
                 'canRequest' => $canRequest,
                 'hasActiveRequest' => $openRequest !== null,
@@ -84,6 +87,8 @@ class CatalogController extends Controller
 
     public function manage(Request $request): Response
     {
+        $user = $request->user();
+        $canWrite = $user->can('write-books');
         $archived = $request->boolean('archived');
         $query = Book::query()->withCatalogAvailability();
         $archived ? $query->archived() : $query->active();
@@ -93,12 +98,12 @@ class CatalogController extends Controller
             'books' => $books,
             'showArchived' => $archived,
             'permissions' => [
-                'canCreate' => true,
-                'canEdit' => true,
-                'canArchive' => ! $archived,
-                'canRestore' => $archived && $request->user()->isAdmin(),
+                'canCreate' => $canWrite,
+                'canEdit' => $canWrite,
+                'canArchive' => $user->can('archive-books') && ! $archived,
+                'canRestore' => $archived && $user->isAdmin(),
             ],
-            'copyManagementUrls' => $request->user()->can('manage-inventory')
+            'copyManagementUrls' => $user->can('manage-inventory')
                 ? $books->getCollection()->mapWithKeys(fn (array $book) => [
                     $book['id'] => route('librarian.books.copies.index', $book['id'], absolute: false),
                 ])

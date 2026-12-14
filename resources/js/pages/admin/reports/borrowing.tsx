@@ -8,9 +8,9 @@ import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { BorrowingReportProps } from '@/types/reporting';
 
-// F31: An authorized librarian controller supplies dates, full-period totals,
+// F31: An authorized administrator controller supplies dates, full-period totals,
 // paginated title aggregates, and the time at which current metrics were read.
-export default function LibrarianBorrowingReport({
+export default function AdminBorrowingReport({
     reportUrl,
     period = {},
     scope,

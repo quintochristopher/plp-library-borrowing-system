@@ -33,7 +33,7 @@ export function AppSidebar() {
         capabilities,
         inventoryUrl,
         borrowerHistoryUrl,
-        librarianHistoryUrl,
+        libraryHistoryUrl,
         borrowingReportUrl,
         inventoryReportUrl,
         accountsUrl,
@@ -116,11 +116,11 @@ export function AppSidebar() {
               ]
             : []),
         // F30–F32: These affordances require dedicated permissions and URLs.
-        ...(capabilities.canViewLibraryBorrowingHistory && librarianHistoryUrl
+        ...(capabilities.canViewLibraryBorrowingHistory && libraryHistoryUrl
             ? [
                   {
                       title: 'Borrowing History',
-                      href: librarianHistoryUrl,
+                      href: libraryHistoryUrl,
                       icon: History,
                   },
               ]

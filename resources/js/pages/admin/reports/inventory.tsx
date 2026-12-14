@@ -15,10 +15,10 @@ import type { InventoryReportProps } from '@/types/reporting';
 const selectClass =
     'h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring';
 
-// F32: Read current physical inventory from the librarian controller. A status
+// F32: Read current physical inventory from the administrator controller. A status
 // filter matches titles with that status, while the breakdown counts all copies
 // on those titles. The current schema does not support historical snapshots.
-export default function LibrarianInventoryReport({
+export default function AdminInventoryReport({
     reportUrl,
     filters = {},
     categories,

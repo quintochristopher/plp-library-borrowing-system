@@ -34,8 +34,8 @@ export function BookTable({
     getCopiesHref,
     onArchiveClick,
     onRestoreClick,
-    canEdit = true,
-    canArchive = true,
+    canEdit = false,
+    canArchive = false,
 }: BookTableProps) {
     return (
         <>

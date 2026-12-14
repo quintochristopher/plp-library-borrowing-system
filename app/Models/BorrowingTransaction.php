@@ -151,7 +151,7 @@ class BorrowingTransaction extends Model
      */
     public function scopeReturned(Builder $query): Builder
     {
-        return $query->where('status', BorrowingTransactionStatus::Returned->value);
+        return $query->where($this->qualifyColumn('status'), BorrowingTransactionStatus::Returned->value);
     }
 
     /**

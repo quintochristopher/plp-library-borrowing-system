@@ -24,7 +24,7 @@ type LibrarianBooksIndexProps = {
 export default function LibrarianBooksIndex({
     books,
     showArchived = false,
-    permissions = { canCreate: true, canEdit: true, canArchive: true },
+    permissions = {},
     copyManagementUrls,
     error = null,
 }: LibrarianBooksIndexProps) {
@@ -65,7 +65,11 @@ export default function LibrarianBooksIndex({
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <Heading
                         title="Manage Books"
-                        description="Add, view, update, and archive library catalog titles."
+                        description={
+                            permissions.canEdit
+                                ? 'Add, view, update, and archive library catalog titles.'
+                                : 'View and archive library catalog titles.'
+                        }
                     />
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -122,7 +126,9 @@ export default function LibrarianBooksIndex({
                                 <p className="text-sm text-muted-foreground">
                                     {showArchived
                                         ? 'Archived titles will appear here when removed from the active catalog.'
-                                        : 'Add your first book to populate the library catalog.'}
+                                        : permissions.canCreate
+                                      ? 'Add your first book to populate the library catalog.'
+                                      : 'Catalog titles will appear here when available.'}
                                 </p>
                             </div>
                         </CardContent>
