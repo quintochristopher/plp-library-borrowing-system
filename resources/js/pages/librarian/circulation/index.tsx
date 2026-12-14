@@ -1,10 +1,11 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { BookCheck, BookOpenCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import AlertError from '@/components/alert-error';
 import { BookReleaseDialog } from '@/components/borrowing/book-release-dialog';
 import { BookReturnForm } from '@/components/borrowing/book-return-form';
 import { BorrowingTransactionTable } from '@/components/borrowing/borrowing-transaction-table';
+import { RequestStatusBadge } from '@/components/borrowing/request-status-badge';
 import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -15,6 +16,16 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import { Input } from '@/components/ui/input';
+import { useDebouncedPageSearch } from '@/hooks/use-debounced-page-search';
 import type {
     BookReleaseFormData,
     BookReturnFormData,
@@ -31,6 +42,7 @@ type LibrarianCirculationIndexProps = {
     tab: 'release' | 'return';
     timing: 'all' | 'overdue' | 'on-time';
     pagination?: ReportPagination;
+    search?: string;
 };
 
 // PLBS Phase 3.4 (F20–F22): Librarian circulation desk for releasing approved requests
@@ -43,7 +55,25 @@ export default function LibrarianCirculationIndex({
     tab: activeTab,
     timing,
     pagination,
+    search: appliedSearch = '',
 }: LibrarianCirculationIndexProps) {
+    const { capabilities } = usePage().props;
+    const canSearch = capabilities.canManageCategories;
+    const { search, changeSearch } = useDebouncedPageSearch(
+        '/librarian/circulation',
+        appliedSearch,
+        activeTab === 'return' ? { tab: activeTab, timing } : {},
+    );
+
+    const circulationHref = (tab: 'release' | 'return', loanTiming?: string) => {
+        const query = new URLSearchParams();
+        if (tab === 'return') query.set('tab', tab);
+        if (loanTiming) query.set('timing', loanTiming);
+        if (canSearch && search.trim()) query.set('search', search.trim());
+        const filters = query.toString();
+        return '/librarian/circulation' + (filters ? '?' + filters : '');
+    };
+
     const [requestToRelease, setRequestToRelease] =
         useState<BorrowingRequest | null>(null);
     const [transactionToReturn, setTransactionToReturn] =
@@ -112,7 +142,7 @@ export default function LibrarianCirculationIndex({
                         variant={activeTab === 'release' ? 'default' : 'outline'}
                         className="h-11"
                     >
-                        <Link href="/librarian/circulation">
+                        <Link href={circulationHref('release')}>
                             <BookOpenCheck className="size-4" aria-hidden="true" />
                             Ready for Release
                         </Link>
@@ -122,11 +152,22 @@ export default function LibrarianCirculationIndex({
                         variant={activeTab === 'return' ? 'default' : 'outline'}
                         className="h-11"
                     >
-                        <Link href="/librarian/circulation?tab=return">
+                        <Link href={circulationHref('return')}>
                             <BookCheck className="size-4" aria-hidden="true" />
                             Record Returns
                         </Link>
                     </Button>
+                    {canSearch && (
+                        <Input
+                            type="search"
+                            aria-label="Search circulation"
+                            placeholder="Search borrower, title, or copy"
+                            className="h-11 w-full sm:ml-auto sm:w-72"
+                            maxLength={255}
+                            value={search}
+                            onChange={(event) => changeSearch(event.target.value)}
+                        />
+                    )}
                 </div>
 
                 {activeTab === 'return' && (
@@ -134,7 +175,7 @@ export default function LibrarianCirculationIndex({
                         {([['all', 'All active'], ['overdue', 'Overdue'], ['on-time', 'On time']] as const).map(([value, label]) => (
                             <Button asChild key={value} size="sm" variant={timing === value ? 'secondary' : 'outline'}>
                                 <Link
-                                    href={`/librarian/circulation?tab=return&timing=${value}`}
+                                    href={circulationHref('return', value)}
                                     aria-current={timing === value ? 'page' : undefined}
                                 >
                                     {label}
@@ -160,47 +201,20 @@ export default function LibrarianCirculationIndex({
                                     aria-hidden="true"
                                 />
                                 <h2 className="text-lg font-semibold">
-                                    No approved requests awaiting release
+                                    {appliedSearch ? 'No requests match your search' : 'No approved requests awaiting release'}
                                 </h2>
                                 <p className="text-sm text-muted-foreground">
-                                    Approved requests appear here until a physical copy is released at the counter.
+                                    {appliedSearch
+                                        ? 'Try a different search or clear the search field.'
+                                        : 'Approved requests appear here until a physical copy is released at the counter.'}
                                 </p>
                             </CardContent>
                         </Card>
                     ) : (
-                        <div className="grid gap-3 md:grid-cols-2">
-                            {approvedRequests.map((request) => (
-                                <Card key={request.id} className="py-4">
-                                    <CardContent className="flex flex-wrap items-center justify-between gap-4 px-4">
-                                        <div className="space-y-1">
-                                            <h2 className="font-semibold">
-                                                {request.book.title}
-                                            </h2>
-                                            <p className="text-sm text-muted-foreground">
-                                                Borrower: {request.borrower.name}
-                                                {request.borrower.student_id
-                                                    ? ` (${request.borrower.student_id})`
-                                                    : ''}
-                                            </p>
-                                            <p className="text-xs text-muted-foreground">
-                                                Approved{' '}
-                                                {request.reviewed_at ??
-                                                    request.request_date}
-                                            </p>
-                                        </div>
-                                        <Button
-                                            type="button"
-                                            className="h-11"
-                                            onClick={() =>
-                                                openReleaseDialog(request)
-                                            }
-                                        >
-                                            Release copy
-                                        </Button>
-                                    </CardContent>
-                                </Card>
-                            ))}
-                        </div>
+                        <ReleaseQueue
+                            requests={approvedRequests}
+                            onRelease={openReleaseDialog}
+                        />
                     )
                 ) : activeTransactions.length === 0 ? (
                     <Card>
@@ -279,6 +293,123 @@ export default function LibrarianCirculationIndex({
                 </Dialog>
             </div>
         </>
+    );
+}
+
+function ReleaseQueue({
+    requests,
+    onRelease,
+}: {
+    requests: BorrowingRequest[];
+    onRelease: (request: BorrowingRequest) => void;
+}) {
+    return (
+        <>
+            <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
+                <Table className="staff-table" aria-label="Requests ready for release">
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Borrower</TableHead>
+                            <TableHead>Book &amp; Copy</TableHead>
+                            <TableHead>Approved</TableHead>
+                            <TableHead>Pickup deadline</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {requests.map((request) => (
+                            <TableRow key={request.id}>
+                                <TableCell>
+                                    <div className="font-medium wrap-anywhere">{request.borrower.name}</div>
+                                    {request.borrower.student_id && (
+                                        <div className="text-xs text-muted-foreground">
+                                            {request.borrower.student_id}
+                                        </div>
+                                    )}
+                                </TableCell>
+                                <TableCell>
+                                    <div className="font-medium wrap-anywhere">{request.book.title}</div>
+                                    {request.reserved_accession_number && (
+                                        <div className="text-xs text-muted-foreground">
+                                            Copy: {request.reserved_accession_number}
+                                        </div>
+                                    )}
+                                </TableCell>
+                                <TableCell>{request.reviewed_at ?? request.request_date}</TableCell>
+                                <TableCell>{request.pickup_deadline ?? '—'}</TableCell>
+                                <TableCell>
+                                    <RequestStatusBadge status={request.request_status} />
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    <ReleaseCopyButton request={request} onRelease={onRelease} />
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </div>
+
+            <div className="grid gap-3 md:hidden">
+                {requests.map((request) => (
+                    <Card key={request.id} className="py-4">
+                        <CardContent className="space-y-3 px-4">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                    <h2 className="font-semibold wrap-anywhere">{request.book.title}</h2>
+                                    <p className="text-sm text-muted-foreground">
+                                        {request.borrower.name}
+                                        {request.borrower.student_id &&
+                                            ' · ' + request.borrower.student_id}
+                                    </p>
+                                </div>
+                                <RequestStatusBadge status={request.request_status} />
+                            </div>
+                            <dl className="grid grid-cols-2 gap-2 text-xs">
+                                {request.reserved_accession_number && (
+                                    <div>
+                                        <dt className="text-muted-foreground">Reserved copy</dt>
+                                        <dd>{request.reserved_accession_number}</dd>
+                                    </div>
+                                )}
+                                <div>
+                                    <dt className="text-muted-foreground">Approved</dt>
+                                    <dd>{request.reviewed_at ?? request.request_date}</dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground">Pickup deadline</dt>
+                                    <dd>{request.pickup_deadline ?? '—'}</dd>
+                                </div>
+                            </dl>
+                            <ReleaseCopyButton request={request} onRelease={onRelease} mobile />
+                        </CardContent>
+                    </Card>
+                ))}
+            </div>
+        </>
+    );
+}
+
+function ReleaseCopyButton({
+    request,
+    onRelease,
+    mobile = false,
+}: {
+    request: BorrowingRequest;
+    onRelease: (request: BorrowingRequest) => void;
+    mobile?: boolean;
+}) {
+    return (
+        <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={mobile ? 'min-h-11 w-full' : 'min-h-11'}
+            onClick={() => onRelease(request)}
+        >
+            <BookOpenCheck className="size-4" aria-hidden="true" />
+            Release copy
+        </Button>
     );
 }
 

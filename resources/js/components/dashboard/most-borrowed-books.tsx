@@ -38,7 +38,7 @@ export function MostBorrowedBooks({ books }: { books: MostBorrowedBook[] }) {
                                     <BookCover
                                         title={book.title}
                                         coverUrl={book.coverUrl}
-                                        className="h-full rounded-none border-0 object-contain group-hover:blur-[1px] group-has-[:focus-visible]:blur-[1px] group-data-[revealed=true]:blur-[1px] motion-safe:transition-[filter]"
+                                        className="h-full rounded-none border-0 object-cover group-hover:blur-[1px] group-has-[:focus-visible]:blur-[1px] group-data-[revealed=true]:blur-[1px] motion-safe:transition-[filter]"
                                     />
                                     <span className="absolute inset-0 grid place-items-center bg-black/60 px-2 text-center text-sm font-semibold text-white opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 group-data-[revealed=true]:opacity-100 motion-safe:transition-opacity">
                                         {countText}
