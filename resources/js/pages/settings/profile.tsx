@@ -15,11 +15,20 @@ import type { Auth } from '@/types';
 
 type PageProps = {
     auth: Auth;
+    profileRequest: {
+        status: 'pending' | 'approved' | 'rejected';
+        requested_name: string | null;
+        requested_email: string | null;
+        reason: string | null;
+        rejection_reason: string | null;
+        created_at: string | null;
+        is_pending: boolean;
+    } | null;
 };
 
 // PLBS Phase 3.1 (F5): Self-service profile management; account deletion is omitted per Phase 3.1 scope.
 export default function Profile() {
-    const { auth } = usePage<PageProps>().props;
+    const { auth, profileRequest } = usePage<PageProps>().props;
     const errorSummaryRef = useRef<HTMLDivElement>(null);
     const avatarInputRef = useRef<HTMLInputElement>(null);
     const getInitials = useInitials();
@@ -44,8 +53,60 @@ export default function Profile() {
                 <Heading
                     variant="small"
                     title="Profile"
-                    description="Update your name and email address"
+                    description="Request changes to your name or email. An administrator must approve them before they take effect."
                 />
+
+                {profileRequest && (
+                    <div
+                        role="status"
+                        className="rounded-lg border p-4 text-sm"
+                    >
+                        <p className="font-medium">
+                            Latest request: {profileRequest.status}
+                        </p>
+                        {profileRequest.is_pending ? (
+                            <>
+                                <p className="mt-1 text-muted-foreground">
+                                    Your requested changes are waiting for an
+                                    administrator. You can submit another
+                                    request after this one is reviewed.
+                                </p>
+                                <p className="mt-2">
+                                    {profileRequest.requested_name &&
+                                        `Name: ${profileRequest.requested_name}`}
+                                    {profileRequest.requested_name &&
+                                        profileRequest.requested_email &&
+                                        ' · '}
+                                    {profileRequest.requested_email &&
+                                        `Email: ${profileRequest.requested_email}`}
+                                </p>
+                                {profileRequest.reason && (
+                                    <p className="mt-1 text-muted-foreground">
+                                        Reason: {profileRequest.reason}
+                                    </p>
+                                )}
+                            </>
+                        ) : (
+                            <>
+                                <p className="mt-1 text-muted-foreground">
+                                    {profileRequest.requested_name &&
+                                        `Name: ${profileRequest.requested_name}`}
+                                    {profileRequest.requested_name &&
+                                        profileRequest.requested_email &&
+                                        ' · '}
+                                    {profileRequest.requested_email &&
+                                        `Email: ${profileRequest.requested_email}`}
+                                </p>
+                                {profileRequest.rejection_reason && (
+                                    <p className="mt-1 text-destructive">
+                                        Rejection reason:{' '}
+                                        {profileRequest.rejection_reason}
+                                    </p>
+                                )}
+                            </>
+                        )}
+                    </div>
+                )}
 
                 <Form
                     action="/settings/profile/avatar"
@@ -80,7 +141,8 @@ export default function Profile() {
                                             id="profile-avatar-help"
                                             className="text-sm text-muted-foreground"
                                         >
-                                            Choose a JPG, PNG, or WebP image up to 5 MB.
+                                            Choose a JPG, PNG, or WebP image up
+                                            to 5 MB.
                                         </p>
                                     </div>
 
@@ -101,8 +163,7 @@ export default function Profile() {
                                         }
                                         onChange={(event) => {
                                             const file =
-                                                event.target.files?.[0] ??
-                                                null;
+                                                event.target.files?.[0] ?? null;
                                             setAvatarFileName(
                                                 file?.name ?? null,
                                             );
@@ -184,7 +245,7 @@ export default function Profile() {
                                         className="outline-none"
                                     >
                                         <AlertError
-                                            title="Unable to update profile. Please check the errors below."
+                                            title="Unable to submit profile change request. Please check the errors below."
                                             errors={errorMessages}
                                         />
                                     </div>
@@ -199,6 +260,7 @@ export default function Profile() {
                                         defaultValue={auth.user.name}
                                         name="name"
                                         required
+                                        disabled={profileRequest?.is_pending}
                                         autoComplete="name"
                                         placeholder="Full name"
                                         aria-invalid={Boolean(errors.name)}
@@ -226,6 +288,7 @@ export default function Profile() {
                                         defaultValue={auth.user.email}
                                         name="email"
                                         required
+                                        disabled={profileRequest?.is_pending}
                                         autoComplete="username"
                                         placeholder="Email address"
                                         aria-invalid={Boolean(errors.email)}
@@ -243,13 +306,43 @@ export default function Profile() {
                                     />
                                 </div>
 
+                                <div className="grid gap-2">
+                                    <Label htmlFor="reason">
+                                        Reason for the change (optional)
+                                    </Label>
+                                    <Input
+                                        id="reason"
+                                        className="mt-1 block h-11 w-full"
+                                        name="reason"
+                                        maxLength={255}
+                                        disabled={profileRequest?.is_pending}
+                                        placeholder="Briefly explain why this information needs to change"
+                                        aria-invalid={Boolean(errors.reason)}
+                                        aria-describedby={
+                                            errors.reason
+                                                ? 'profile-reason-error'
+                                                : undefined
+                                        }
+                                    />
+                                    <InputError
+                                        id="profile-reason-error"
+                                        className="mt-1"
+                                        message={errors.reason}
+                                    />
+                                </div>
+
                                 <div className="flex items-center gap-4">
                                     <Button
                                         className="h-11"
-                                        disabled={processing}
+                                        disabled={
+                                            processing ||
+                                            profileRequest?.is_pending
+                                        }
                                         data-test="update-profile-button"
                                     >
-                                        Save
+                                        {processing
+                                            ? 'Submitting...'
+                                            : 'Request approval'}
                                     </Button>
                                 </div>
                             </>

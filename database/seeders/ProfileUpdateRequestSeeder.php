@@ -18,7 +18,7 @@ class ProfileUpdateRequestSeeder extends Seeder
 
         $now = now();
 
-        // 1. Pending profile update request (visible on Borrowers page for review)
+        // 1. Pending profile update request (visible in Admin Accounts for review)
         if ($juan !== null) {
             ProfileUpdateRequest::firstOrCreate(
                 [

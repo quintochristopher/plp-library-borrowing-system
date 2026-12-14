@@ -9,8 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * A borrower's request to change their student ID, full name, and/or email.
- * Values are applied to `users` only when staff approve the request.
+ * A user's request to change their student ID, full name, and/or email.
+ * Values are applied to `users` only when an administrator approves the request.
  *
  * @property int $id
  * @property int $user_id

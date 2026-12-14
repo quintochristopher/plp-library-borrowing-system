@@ -13,24 +13,24 @@ The account-management frontend adds reusable form and account components, share
 - `resources/js/components/accounts/account-status-badge.tsx` — readable Active and Inactive labels that do not rely on color alone.
 - `resources/js/components/accounts/account-status-action-dialog.tsx` — confirmation dialog for account activation and deactivation.
 - `resources/js/components/admin/accounts/account-table.tsx` — account table on wider screens and stacked cards on narrow screens.
+- `resources/js/components/admin/accounts/account-section-tabs.tsx` — navigation between Accounts and Data change requests.
 - `resources/js/components/admin/accounts/account-edit-form.tsx` — administrator form for updating a name, email address, or role.
 - `resources/js/components/ui/table.tsx` — semantic table primitives.
 - `resources/js/pages/admin/accounts/index.tsx` — account list with search, role and status filters, pagination, and loading and empty states.
+- `resources/js/pages/admin/accounts/requests.tsx` — pending profile change requests with approve and reject actions.
 - `resources/js/pages/admin/accounts/show.tsx` — account details and capability-gated actions.
 - `resources/js/pages/admin/accounts/edit.tsx` — account edit page.
 
 The shared account types are exported through `resources/js/types/index.ts`.
 
-## Backend Integration Still Required
+## Profile Change Request Workflow
 
-These are frontend additions; they do not add server functionality. The repository currently has no admin account routes, role or status persistence, or server-side authorization for account-management actions. The Inertia pages expect the server to provide account data, action URLs, and capability flags. Until those backend pieces are implemented:
+- Submitting a name or email change from Profile settings creates a pending request; it does not immediately modify the account.
+- Administrators review requests in the separate **Data change requests** tab under **Accounts**. Approvals apply the requested values, while rejections require a reason and leave account data unchanged.
+- Only administrators can review requests, and an administrator cannot review their own request. At most one request per user can be pending at a time.
+- The review compares the account's current values against the request snapshot so a stale request cannot overwrite later account changes.
 
-- The admin pages are not reachable through application routes.
-- Account updates and status changes cannot be completed end to end.
-- UI capability flags do not replace server-side authorization.
-- Public registration has not been changed to assign a role.
-
-Login, registration, logout, and profile behavior were not changed as part of this UI work.
+Profile picture uploads remain a separate profile action.
 
 ## Validation
 

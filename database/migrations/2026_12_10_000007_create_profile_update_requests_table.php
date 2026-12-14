@@ -8,11 +8,10 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Borrower profile change requests (Profile page -> Borrowers page).
+     * User profile change requests (Profile settings -> Admin Accounts).
      *
-     * Students never edit student_id / name / email directly. They submit the
-     * desired values here; staff approve (values are copied to `users`) or
-     * reject (with a reason). Only the fields being changed are filled in.
+     * Users submit proposed values here; an administrator approves (copying
+     * values to `users`) or rejects the request. Only changed fields are filled.
      */
     public function up(): void
     {
