@@ -1,6 +1,31 @@
-# File Upload Troubleshooting Guide (Book Covers & PDFs)
+# File Upload Troubleshooting Guide (Profile Images, Book Covers & PDFs)
 
-This guide explains how to fix PHP file upload errors when uploading book covers and digital book PDFs in local development for the **PLP Library Borrowing System (PLBS)**.
+This guide explains how to fix PHP file upload errors when uploading profile images, book covers, and digital book PDFs in local development for the **PLP Library Borrowing System (PLBS)**.
+
+---
+
+## Laravel Herd on Windows (Profile Images)
+
+Profile pictures are limited to 5 MB and are saved to Laravel's `public` storage disk. When the site runs through Herd, PHP-FPM reads Herd's PHP configuration, not a separate PHP installation's `php.ini`.
+
+1. In PowerShell, run `php --ini` and use the **Loaded Configuration File** path. With Herd, it is usually under `C:\Users\<YourUsername>\.config\herd\bin\phpXX\php.ini`; `XX` is the active PHP version. If Herd's site uses a different PHP version from the terminal, select that version in Herd and edit its configuration instead.
+2. Open that file and set these values. Replace `<YourUsername>` with the Windows account folder name:
+
+   ```ini
+   file_uploads = On
+   upload_max_filesize = 10M
+   post_max_size = 16M
+   sys_temp_dir = "C:\\Users\\<YourUsername>\\AppData\\Local\\Temp"
+   upload_tmp_dir = "C:\\Users\\<YourUsername>\\AppData\\Local\\Temp"
+   ```
+
+   Confirm the Temp folder exists and your account can write to it. The upload and post limits leave room for the 5 MB image plus request data.
+3. Restart Herd's services so PHP-FPM reloads the configuration.
+4. In the project's `.env`, set `APP_URL` to the Herd site URL (for example, `http://plp-library-borrowing-system.test`) so stored image URLs use the correct host. Keep the existing `public/storage` link; this project already links it to `storage/app/public`.
+
+The avatar endpoint explicitly stores files on the `public` disk, so `FILESYSTEM_DISK=local` does not prevent profile picture uploads. If uploads work but the image does not display, verify the `.env` `APP_URL` and that `public/storage` points to `storage/app/public`.
+
+To confirm the CLI PHP settings, run `php -r "echo 'upload_tmp_dir: ', ini_get('upload_tmp_dir'), PHP_EOL, 'sys_temp_dir: ', ini_get('sys_temp_dir'), PHP_EOL, 'upload_max_filesize: ', ini_get('upload_max_filesize'), PHP_EOL, 'post_max_size: ', ini_get('post_max_size'), PHP_EOL;"`. For Herd served sites, restart Herd and test the site as well, since its PHP-FPM service must use the same active version and configuration.
 
 ---
 
