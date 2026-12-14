@@ -14,6 +14,7 @@ export type CatalogCapabilities = {
     canViewOwnBorrowingHistory?: boolean;
     canViewLibraryBorrowingHistory?: boolean;
     canViewLibraryReports?: boolean;
+    canViewDigitalUsageAnalytics?: boolean;
 };
 
 export type BookFormat = 'Physical' | 'Digital';

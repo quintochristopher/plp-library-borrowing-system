@@ -103,6 +103,16 @@ class Book extends Model
     }
 
     /**
+     * Recorded digital PDF view and download events for this title.
+     *
+     * @return HasMany<DigitalBookActivity, $this>
+     */
+    public function digitalActivities(): HasMany
+    {
+        return $this->hasMany(DigitalBookActivity::class);
+    }
+
+    /**
      * Requests submitted for this title.
      *
      * @return HasMany<BorrowingRequest, $this>

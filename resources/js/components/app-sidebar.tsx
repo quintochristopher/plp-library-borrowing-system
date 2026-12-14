@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    BarChart3,
     BookCopy,
     BookOpen,
     BookOpenCheck,
@@ -36,6 +37,7 @@ export function AppSidebar() {
         libraryHistoryUrl,
         borrowingReportUrl,
         inventoryReportUrl,
+        digitalUsageAnalyticsUrl,
         accountsUrl,
         accountsLabel,
     } = usePage<{
@@ -131,6 +133,15 @@ export function AppSidebar() {
                       title: 'Borrowing Reports',
                       href: borrowingReportUrl,
                       icon: FileText,
+                  },
+              ]
+            : []),
+        ...(capabilities.canViewDigitalUsageAnalytics && digitalUsageAnalyticsUrl
+            ? [
+                  {
+                      title: 'Digital Analytics',
+                      href: digitalUsageAnalyticsUrl,
+                      icon: BarChart3,
                   },
               ]
             : []),

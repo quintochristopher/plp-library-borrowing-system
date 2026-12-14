@@ -20,6 +20,7 @@ declare module '@inertiajs/core' {
             libraryHistoryUrl?: string | null;
             borrowingReportUrl?: string | null;
             inventoryReportUrl?: string | null;
+            digitalUsageAnalyticsUrl?: string | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };
