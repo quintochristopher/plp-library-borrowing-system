@@ -28,6 +28,7 @@ export type Book = {
     digital_file?: {
         original_name: string;
         file_size?: number | null;
+        preview_url?: string | null;
         download_url?: string | null;
     } | null;
     is_archived: boolean;
