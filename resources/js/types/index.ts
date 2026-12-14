@@ -7,6 +7,7 @@ export type * from './account';
 export type * from './inventory';
 // F28–F32: Dashboard, history, and report contracts for Inertia pages.
 export type * from './dashboard';
+export type * from './digital-analytics';
 export type * from './reporting';
 export type * from './navigation';
 export type * from './ui';

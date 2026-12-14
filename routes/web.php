@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountManagementController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CirculationController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DigitalUsageAnalyticsController;
 use App\Http\Controllers\LibraryReportingController;
 use App\Http\Controllers\PhysicalBookCopyController;
 use App\Http\Controllers\ProfileUpdateRequestController;
@@ -32,6 +33,12 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::middleware('role:librarian,administrator')->group(function () {
         Route::get('staff', DashboardController::class)->name('staff.dashboard');
+        Route::get('staff/digital-usage-analytics', [DigitalUsageAnalyticsController::class, 'index'])
+            ->middleware('can:view-digital-usage-analytics')
+            ->name('staff.digital-usage-analytics');
+        Route::get('staff/digital-usage-analytics/report', [DigitalUsageAnalyticsController::class, 'exportPdf'])
+            ->middleware('can:view-digital-usage-analytics')
+            ->name('staff.digital-usage-analytics.report');
     });
 
     Route::get('borrower/history', [LibraryReportingController::class, 'personalHistory'])

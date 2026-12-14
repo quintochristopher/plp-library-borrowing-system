@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             CatalogSeeder::class,
             BorrowingSeeder::class,
             ProfileUpdateRequestSeeder::class,
+            DigitalBookActivitySeeder::class,
         ]);
     }
 }

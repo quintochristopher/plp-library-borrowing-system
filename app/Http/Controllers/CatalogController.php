@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\DigitalActivityType;
 use App\Models\Book;
 use App\Models\BookCategory;
 use App\Services\CatalogBookMedia;
+use App\Services\DigitalActivityLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -72,12 +74,14 @@ class CatalogController extends Controller
         ]);
     }
 
-    public function preview(Request $request, Book $book): StreamedResponse
+    public function preview(Request $request, Book $book, DigitalActivityLogger $activityLogger): StreamedResponse
     {
         abort_if($book->is_archived && ! $request->user()->can('manage-books'), 404);
 
         $digitalFile = $book->digitalFile;
         abort_if($digitalFile === null || ! $digitalFile->existsOnDisk(), 404, 'Digital file is not available on disk.');
+
+        $activityLogger->record($request, $book, $digitalFile, DigitalActivityType::View);
 
         return Storage::disk('local')->response(
             $digitalFile->file_path,
@@ -86,12 +90,14 @@ class CatalogController extends Controller
         );
     }
 
-    public function download(Request $request, Book $book): StreamedResponse
+    public function download(Request $request, Book $book, DigitalActivityLogger $activityLogger): StreamedResponse
     {
         abort_if($book->is_archived && ! $request->user()->can('manage-books'), 404);
 
         $digitalFile = $book->digitalFile;
         abort_if($digitalFile === null || ! $digitalFile->existsOnDisk(), 404, 'Digital file is not available on disk.');
+
+        $activityLogger->record($request, $book, $digitalFile, DigitalActivityType::Download);
 
         return Storage::disk('local')->download(
             $digitalFile->file_path,
