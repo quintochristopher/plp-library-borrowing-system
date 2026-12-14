@@ -1,12 +1,11 @@
 import { Head, router } from '@inertiajs/react';
 import { Inbox, Search } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { BorrowRequestTable } from '@/components/borrowing/borrow-request-table';
 import { RequestReviewDialog } from '@/components/borrowing/request-review-dialog';
 import Heading from '@/components/heading';
 import { ResultsPagination } from '@/components/reports/results-pagination';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -30,6 +29,7 @@ type LibrarianRequestsIndexProps = {
 };
 
 const ALL_STATUS = 'all';
+const SEARCH_DEBOUNCE_MS = 300;
 
 // PLBS Phase 3.4 (F19): Librarian request queue for approving or rejecting pending requests.
 export default function LibrarianRequestsIndex({
@@ -42,6 +42,26 @@ export default function LibrarianRequestsIndex({
     );
     const [search, setSearch] = useState(initialFilters.search ?? '');
     const [loading, setLoading] = useState(false);
+    const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const cancelFilterVisit = useRef<(() => void) | undefined>(undefined);
+    const filterVersion = useRef(0);
+
+    useEffect(() => {
+        const removeListener = router.on('before', ({ detail: { visit } }) => {
+            if (!visit.prefetch && searchTimer.current !== undefined) {
+                clearTimeout(searchTimer.current);
+                searchTimer.current = undefined;
+                setLoading(false);
+            }
+        });
+
+        return () => {
+            removeListener();
+            clearTimeout(searchTimer.current);
+            ++filterVersion.current;
+            cancelFilterVisit.current?.();
+        };
+    }, []);
 
     const [selectedRequest, setSelectedRequest] =
         useState<BorrowingRequest | null>(null);
@@ -54,27 +74,45 @@ export default function LibrarianRequestsIndex({
 
     const items = requests?.data ?? [];
 
-    const applyFilters = (nextStatus: string, nextSearch: string) => {
-        const query: Record<string, string> = {};
-        query.status = nextStatus;
-        if (nextSearch.trim()) query.search = nextSearch.trim();
+    const filterRequests = (nextStatus: string, nextSearch: string, delay = 0) => {
+        clearTimeout(searchTimer.current);
+        searchTimer.current = undefined;
+        const version = ++filterVersion.current;
+        cancelFilterVisit.current?.();
+        cancelFilterVisit.current = undefined;
+        setLoading(true);
 
-        router.get('/librarian/requests', query, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            onStart: () => setLoading(true),
-            onFinish: () => setLoading(false),
-        });
-    };
+        const visit = () => {
+            searchTimer.current = undefined;
+            const query: Record<string, string> = { status: nextStatus };
+            const term = nextSearch.trim();
+            if (term) query.search = term;
 
-    const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        applyFilters(statusFilter, search);
+            router.get('/librarian/requests', query, {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onCancelToken: (token) => {
+                    cancelFilterVisit.current = () => token.cancel();
+                },
+                onFinish: () => {
+                    if (filterVersion.current === version) {
+                        cancelFilterVisit.current = undefined;
+                        setLoading(false);
+                    }
+                },
+            });
+        };
+
+        if (delay) {
+            searchTimer.current = setTimeout(visit, delay);
+        } else {
+            visit();
+        }
     };
 
     const handleConfirmReview = () => {
-        if (!selectedRequest || !reviewAction || reviewing) return;
+        if (!selectedRequest || !reviewAction || reviewing || loading) return;
 
         setActionError(null);
         const endpoint =
@@ -113,10 +151,7 @@ export default function LibrarianRequestsIndex({
                     description="Review pending physical book requests from borrowers. Approved requests proceed to counter release."
                 />
 
-                <form
-                    onSubmit={handleSearchSubmit}
-                    className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4"
-                >
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
                     <div className="relative min-w-[220px] flex-1">
                         <Search
                             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -126,10 +161,15 @@ export default function LibrarianRequestsIndex({
                             type="search"
                             aria-label="Search requests"
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Search by borrower or book title"
+                            onChange={(event) => {
+                                const value = event.target.value;
+                                setSearch(value);
+                                filterRequests(statusFilter, value, SEARCH_DEBOUNCE_MS);
+                            }}
+                            maxLength={255}
+                            placeholder="Search by borrower, student ID, or book title"
                             className="h-11 pl-9"
-                            disabled={loading}
+                            disabled={reviewing}
                         />
                     </div>
                     <div className="w-full sm:w-48">
@@ -137,9 +177,9 @@ export default function LibrarianRequestsIndex({
                             value={statusFilter}
                             onValueChange={(value) => {
                                 setStatusFilter(value);
-                                applyFilters(value, search);
+                                filterRequests(value, search);
                             }}
-                            disabled={loading}
+                            disabled={reviewing}
                         >
                             <SelectTrigger
                                 aria-label="Filter by request status"
@@ -163,10 +203,7 @@ export default function LibrarianRequestsIndex({
                             </SelectContent>
                         </Select>
                     </div>
-                    <Button type="submit" className="h-11" disabled={loading}>
-                        Search
-                    </Button>
-                </form>
+                </div>
 
                 {(error || actionError) && (
                     <AlertError

@@ -44,8 +44,8 @@ class LibraryReportingController extends Controller
                 'returned' => (int) $book->return_count,
             ]);
 
-        return Inertia::render('librarian/reports/borrowing', [
-            'reportUrl' => route('librarian.reports.borrowing', absolute: false),
+        return Inertia::render('admin/reports/borrowing', [
+            'reportUrl' => route('admin.reports.borrowing', absolute: false),
             'period' => $period,
             'scope' => 'Physical loans across all catalog titles.',
             'asOf' => now()->toDayDateTimeString(),
@@ -94,8 +94,8 @@ class LibraryReportingController extends Controller
                 ];
             });
 
-        return Inertia::render('librarian/reports/inventory', [
-            'reportUrl' => route('librarian.reports.inventory', absolute: false),
+        return Inertia::render('admin/reports/inventory', [
+            'reportUrl' => route('admin.reports.inventory', absolute: false),
             'filters' => $filters,
             'categories' => BookCategory::query()->orderBy('name')->get(['id', 'name'])->map(fn (BookCategory $category) => [
                 'value' => (string) $category->id,
@@ -144,7 +144,7 @@ class LibraryReportingController extends Controller
             ->latest('released_at')->orderByDesc('id')->paginate(20)->withQueryString()
             ->through(fn (BorrowingTransaction $loan) => $loan->toWorkflowData(includeBorrower: ! $personal));
 
-        $side = $personal ? 'borrower' : 'librarian';
+        $side = $personal ? 'borrower' : 'admin';
 
         $props = [
             'historyUrl' => route($side.'.history.index', absolute: false),

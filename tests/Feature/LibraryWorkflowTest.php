@@ -19,7 +19,7 @@ class LibraryWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_staff_can_create_catalog_records_and_borrower_sees_real_availability(): void
+    public function test_catalog_availability_reflects_admin_titles_and_librarian_copy_updates(): void
     {
         $administrator = User::factory()->administrator()->create();
         $librarian = User::factory()->librarian()->create();
@@ -30,7 +30,7 @@ class LibraryWorkflowTest extends TestCase
         $category = BookCategory::query()->firstOrFail();
         $this->inertiaGet(route('admin.categories.index'))->assertJsonPath('props.categories.0.id', $category->id);
 
-        $this->actingAs($librarian)->post(route('librarian.books.store'), [
+        $this->post(route('librarian.books.store'), [
             'title' => 'Practical Library Science',
             'author' => 'A. Author',
             'category_id' => $category->id,
@@ -40,6 +40,15 @@ class LibraryWorkflowTest extends TestCase
         $this->inertiaGet(route('librarian.books.create'))->assertJsonPath('props.categories.0.id', $category->id);
         $this->inertiaGet(route('librarian.books.edit', $book))->assertJsonPath('props.book.id', $book->id);
         $this->inertiaGet(route('librarian.books.index'))->assertJsonPath('props.books.data.0.id', $book->id);
+
+        $this->actingAs($librarian);
+        $this->inertiaGet(route('librarian.books.index'))
+            ->assertJsonPath('props.permissions.canCreate', false)
+            ->assertJsonPath('props.permissions.canEdit', false)
+            ->assertJsonPath('props.permissions.canArchive', true);
+        $this->inertiaGet(route('books.show', $book))
+            ->assertJsonPath('props.permissions.canEdit', false)
+            ->assertJsonPath('props.permissions.canArchive', true);
 
         $copiesUrl = route('librarian.books.copies.index', $book);
         $this->post(route('librarian.books.copies.store', $book), ['accession_number' => 'PLP-0042'])
@@ -76,11 +85,11 @@ class LibraryWorkflowTest extends TestCase
 
     public function test_archived_book_stays_in_staff_records_and_is_hidden_from_borrower(): void
     {
-        $administrator = User::factory()->administrator()->create();
+        $librarian = User::factory()->librarian()->create();
         $borrower = User::factory()->create();
         $book = Book::query()->create(['title' => 'Book', 'author' => 'Author']);
 
-        $this->actingAs($administrator)->delete(route('librarian.books.archive', $book))
+        $this->actingAs($librarian)->delete(route('librarian.books.archive', $book))
             ->assertRedirect(route('librarian.books.index'));
         $this->inertiaGet(route('librarian.books.index', ['archived' => 1]))
             ->assertJsonPath('props.books.data.0.id', $book->id);
@@ -114,6 +123,9 @@ class LibraryWorkflowTest extends TestCase
         $this->actingAs($librarian);
         $queue = route('librarian.requests.index');
         $this->inertiaGet($queue)->assertJsonPath('props.requests.total', 2);
+        $this->inertiaGet(route('librarian.requests.index', ['search' => $firstBorrower->student_id]))
+            ->assertJsonPath('props.requests.total', 1)
+            ->assertJsonPath('props.requests.data.0.id', $first->id);
         $this->from($queue)->post(route('librarian.requests.approve', $first))->assertSessionHasNoErrors();
         $this->assertSame(CopyStatus::Reserved, $copy->fresh()->status);
         $this->postJson(route('librarian.requests.approve', $second))->assertUnprocessable()->assertJsonValidationErrors('request');
@@ -124,6 +136,7 @@ class LibraryWorkflowTest extends TestCase
 
         $circulation = route('librarian.circulation.index');
         $this->inertiaGet($circulation)->assertJsonPath('props.approvedRequests.0.id', $first->id);
+        $this->delete(route('librarian.books.archive', $book))->assertRedirect(route('librarian.books.index'));
         $this->from($circulation)->post(route('librarian.requests.release', $first))->assertSessionHasNoErrors();
         $loan = BorrowingTransaction::query()->firstOrFail();
         $this->assertSame(CopyStatus::Borrowed, $copy->fresh()->status);
@@ -143,15 +156,27 @@ class LibraryWorkflowTest extends TestCase
         $this->postJson($returnUrl, ['book_condition' => 'lost'])->assertUnprocessable()->assertJsonValidationErrors('book_condition');
         $this->assertSame(CopyStatus::Available, $copy->fresh()->status);
 
-        $this->inertiaGet(route('librarian.history.index', ['search' => 'LOAN-1', 'status' => 'returned']))
+        $administrator = User::factory()->administrator()->create();
+        $this->actingAs($administrator);
+        $this->inertiaGet(route('librarian.requests.index', ['status' => 'released', 'search' => 'Physical Book']))
+            ->assertJsonPath('props.requests.total', 1)
+            ->assertJsonPath('props.requests.data.0.id', $first->id);
+        $this->inertiaGet(route('admin.history.index', ['search' => 'LOAN-1', 'status' => 'returned']))
+            ->assertJsonPath('component', 'admin/history/index')
+            ->assertJsonPath('props.libraryHistoryUrl', '/admin/history')
             ->assertJsonPath('props.transactions.data.0.borrower.id', $firstBorrower->id);
-        $this->inertiaGet(route('librarian.reports.borrowing', ['start_date' => now()->toDateString()]))
+        $this->inertiaGet(route('admin.reports.borrowing', ['start_date' => now()->toDateString()]))
+            ->assertJsonPath('component', 'admin/reports/borrowing')
+            ->assertJsonPath('props.reportUrl', '/admin/reports/borrowing')
             ->assertJsonPath('props.totals.released', 0)
             ->assertJsonPath('props.totals.returned', 1)
             ->assertJsonPath('props.rows.data.0.returned', 1);
-        $this->inertiaGet(route('librarian.reports.inventory', ['status' => 'available']))
+        $this->inertiaGet(route('admin.reports.inventory', ['status' => 'available']))
+            ->assertJsonPath('component', 'admin/reports/inventory')
+            ->assertJsonPath('props.reportUrl', '/admin/reports/inventory')
             ->assertJsonPath('props.summary.total', 1)
-            ->assertJsonPath('props.rows.data.0.borrowable_copies', 1);
+            ->assertJsonPath('props.rows.data.0.borrowable_copies', 0);
+        $this->getJson(route('borrower.history.index'))->assertForbidden();
 
         $this->actingAs($firstBorrower);
         $this->inertiaGet(route('borrower.requests.index', ['status' => 'released']))
@@ -162,13 +187,19 @@ class LibraryWorkflowTest extends TestCase
 
         $this->actingAs($secondBorrower);
         $this->inertiaGet(route('borrower.history.index'))->assertJsonPath('props.transactions.total', 0);
-        $this->getJson(route('librarian.history.index'))->assertForbidden();
-
-        $administrator = User::factory()->administrator()->create();
-        $this->actingAs($administrator)->getJson(route('librarian.history.index'))->assertForbidden();
-        $this->getJson(route('librarian.reports.borrowing'))->assertForbidden();
-        $this->getJson(route('librarian.reports.inventory'))->assertForbidden();
-        $this->getJson(route('borrower.history.index'))->assertForbidden();
+        foreach ([$secondBorrower, $librarian] as $user) {
+            $this->actingAs($user);
+            foreach (['admin.history.index', 'admin.reports.borrowing', 'admin.reports.inventory'] as $report) {
+                $this->getJson(route($report))->assertForbidden();
+            }
+        }
+        $this->inertiaGet(route('staff.dashboard'))
+            ->assertJsonPath('props.libraryHistoryUrl', null)
+            ->assertJsonPath('props.borrowingReportUrl', null)
+            ->assertJsonPath('props.inventoryReportUrl', null);
+        foreach (['/librarian/history', '/librarian/reports/borrowing', '/librarian/reports/inventory'] as $oldUrl) {
+            $this->getJson($oldUrl)->assertNotFound();
+        }
     }
 
     public function test_borrower_cancellation_releases_an_approved_copy(): void

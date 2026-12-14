@@ -1,5 +1,7 @@
 # PLBS Phase 3: Consolidated UI Base-Files Plan & Changes Summary (F1–F32)
 
+> Historical implementation plan. The approved role revision supersedes the original F10 and F30–F32 role assignments. Administrators create and edit titles and access library-wide history and both reports. Librarians view and archive titles and maintain physical copies. Borrowers retain personal history.
+
 This document consolidates the UI/UX base-file plans and implemented changes across **Phases 3.1, 3.2, 3.4, 3.5, and 3.6** into a single reference. All paths are relative to `my-app/`.
 
 ---

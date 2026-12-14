@@ -50,9 +50,9 @@ class HandleInertiaRequests extends Middleware
                 ? route($name, absolute: false)
                 : null;
         $borrowerHistoryUrl = $authorizedUrl('borrower.history.index', 'view-own-borrowing-history');
-        $librarianHistoryUrl = $authorizedUrl('librarian.history.index', 'view-library-borrowing-history');
-        $borrowingReportUrl = $authorizedUrl('librarian.reports.borrowing', 'view-library-reports');
-        $inventoryReportUrl = $authorizedUrl('librarian.reports.inventory', 'view-library-reports');
+        $libraryHistoryUrl = $authorizedUrl('admin.history.index', 'view-library-borrowing-history');
+        $borrowingReportUrl = $authorizedUrl('admin.reports.borrowing', 'view-library-reports');
+        $inventoryReportUrl = $authorizedUrl('admin.reports.inventory', 'view-library-reports');
 
         return [
             ...parent::share($request),
@@ -75,14 +75,14 @@ class HandleInertiaRequests extends Middleware
                 'canManageBorrowing' => $user?->can('manage-borrowing') ?? false,
                 'canManageInventory' => $canManageInventory,
                 'canViewOwnBorrowingHistory' => $borrowerHistoryUrl !== null,
-                'canViewLibraryBorrowingHistory' => $librarianHistoryUrl !== null,
+                'canViewLibraryBorrowingHistory' => $libraryHistoryUrl !== null,
                 'canViewLibraryReports' => $borrowingReportUrl !== null || $inventoryReportUrl !== null,
             ],
             'inventoryUrl' => $canManageInventory
                 ? route('librarian.inventory.index', absolute: false)
                 : null,
             'borrowerHistoryUrl' => $borrowerHistoryUrl,
-            'librarianHistoryUrl' => $librarianHistoryUrl,
+            'libraryHistoryUrl' => $libraryHistoryUrl,
             'borrowingReportUrl' => $borrowingReportUrl,
             'inventoryReportUrl' => $inventoryReportUrl,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',

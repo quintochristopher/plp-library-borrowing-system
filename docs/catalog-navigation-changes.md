@@ -1,5 +1,7 @@
 # Catalog Navigation Changes
 
+> Current role rules. Both staff roles see Manage Books. Administrators create, edit, and restore catalog titles. Both staff roles can archive titles. The route gates enforce these actions.
+
 ## Summary
 
 This change prepares the shared frontend types and sidebar navigation for the book catalog and role-specific management links.

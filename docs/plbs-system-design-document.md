@@ -535,8 +535,8 @@ erDiagram
 3. **Role-Based Dashboard Redirect & Route Guards (`role:` middleware -> `EnsureUserHasRole`)**  
    After login, the user's single `users.role_id` -> `roles.name` determines their destination and permissions:
     - `borrower` -> Borrower Dashboard, Catalog, My Borrowings, Profile.
-    - `librarian` -> Staff Dashboard, Requests, Circulation (Release & Return), Books, Borrowers, Reports.
-    - `administrator` -> Staff Dashboard, full User/Account & Borrower Management, Books & Categories Management, Requests, Circulation, Reports.
+    - `librarian` -> Staff Dashboard, Requests, Circulation (Release & Return), Books (view and archive), Physical Copy Inventory, Borrowers.
+    - `administrator` -> Staff Dashboard, full User/Account & Borrower Management, Books & Categories Management, Requests, Circulation, library-wide Borrowing History (/admin/history), Borrowing Reports (/admin/reports/borrowing), and Inventory Reports (/admin/reports/inventory).
 
 ---
 
@@ -558,7 +558,7 @@ Using `Book::active()->withCatalogAvailability()`:
 
 ### Books Management (Staff/Admin)
 
-- **Details Tab:** Create/edit `books` metadata, upload cover image (`cover_image_path`), archive/restore (`archived_at`).
+- **Details Tab:** Administrators create/edit `books` metadata, upload cover image (`cover_image_path`), and restore archived titles. Administrators and librarians can archive titles.
 - **Physical Copies Tab:** Add/edit/remove `physical_book_copies` with unique `accession_number` and view live `status`.
 - **Digital File Tab:** Upload or replace the title's single PDF in `digital_book_files` (stored privately on the `local` disk and served via authenticated download route).
 

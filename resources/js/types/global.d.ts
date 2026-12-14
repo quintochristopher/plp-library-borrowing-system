@@ -17,7 +17,7 @@ declare module '@inertiajs/core' {
             inventoryUrl?: string | null;
             // F30–F32: Share only authorized destinations, never private rows.
             borrowerHistoryUrl?: string | null;
-            librarianHistoryUrl?: string | null;
+            libraryHistoryUrl?: string | null;
             borrowingReportUrl?: string | null;
             inventoryReportUrl?: string | null;
             sidebarOpen: boolean;
