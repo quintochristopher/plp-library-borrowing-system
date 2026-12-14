@@ -37,7 +37,7 @@ export function BorrowingTransactionTable<T extends HistoryTransaction>({
     return (
         <>
             <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
-                <Table>
+                <Table className={showBorrower ? "staff-table" : undefined}>
                     <TableHeader>
                         <TableRow>
                             {showBorrower && <TableHead>Borrower</TableHead>}

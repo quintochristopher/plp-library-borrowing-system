@@ -21,9 +21,9 @@ export function ReportPeriodFilter({
             label="Borrowing report period"
             url={url}
             disabled={loading}
-            key={JSON.stringify([period.start_date, period.end_date])}
+            compact
         >
-            <div className="space-y-2">
+            <div className="w-full space-y-2 sm:w-44">
                 <Label htmlFor={`${id}-start`}>Start date</Label>
                 <Input
                     id={`${id}-start`}
@@ -33,7 +33,7 @@ export function ReportPeriodFilter({
                     className="h-11"
                 />
             </div>
-            <div className="space-y-2">
+            <div className="w-full space-y-2 sm:w-44">
                 <Label htmlFor={`${id}-end`}>End date (inclusive)</Label>
                 <Input
                     id={`${id}-end`}

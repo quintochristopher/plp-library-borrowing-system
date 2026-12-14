@@ -42,11 +42,6 @@ export default function AdminInventoryReport({
                     label="Inventory report filters"
                     url={reportUrl}
                     disabled={loading}
-                    key={JSON.stringify([
-                        filters.search,
-                        filters.category,
-                        filters.status,
-                    ])}
                 >
                     <div className="space-y-2">
                         <Label htmlFor={`${id}-title`}>Book title</Label>
@@ -54,6 +49,7 @@ export default function AdminInventoryReport({
                             id={`${id}-title`}
                             name="search"
                             type="search"
+                            maxLength={255}
                             defaultValue={filters.search}
                             className="h-11"
                         />

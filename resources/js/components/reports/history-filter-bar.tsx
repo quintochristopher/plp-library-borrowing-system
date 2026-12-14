@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { HistoryFilters } from '@/types/reporting';
 
-// F30: History dates refer to the original release date. Only the librarian
+// F30: History dates refer to the original release date. Only the administrator
 // view renders a search field. The borrower route always scopes by session user.
 export function HistoryFilterBar({
     filters,
@@ -23,14 +23,9 @@ export function HistoryFilterBar({
             label="History filters"
             url={url}
             disabled={loading}
-            key={JSON.stringify([
-                filters.start_date,
-                filters.end_date,
-                filters.status,
-                staff ? filters.search : undefined,
-            ])}
+            compact
         >
-            <div className="space-y-2">
+            <div className="w-full space-y-2 sm:w-44">
                 <Label htmlFor={`${id}-status`}>Loan status</Label>
                 <select
                     id={`${id}-status`}
@@ -44,7 +39,7 @@ export function HistoryFilterBar({
                     <option value="returned">Returned</option>
                 </select>
             </div>
-            <div className="space-y-2">
+            <div className="w-full space-y-2 sm:w-44">
                 <Label htmlFor={`${id}-start`}>Borrowed from</Label>
                 <Input
                     id={`${id}-start`}
@@ -54,7 +49,7 @@ export function HistoryFilterBar({
                     className="h-11"
                 />
             </div>
-            <div className="space-y-2">
+            <div className="w-full space-y-2 sm:w-44">
                 <Label htmlFor={`${id}-end`}>Borrowed through</Label>
                 <Input
                     id={`${id}-end`}
@@ -65,7 +60,7 @@ export function HistoryFilterBar({
                 />
             </div>
             {staff && (
-                <div className="space-y-2">
+                <div className="w-full space-y-2 sm:w-72">
                     <Label htmlFor={`${id}-search`}>
                         Borrower, title, or accession number
                     </Label>
@@ -73,6 +68,7 @@ export function HistoryFilterBar({
                         id={`${id}-search`}
                         name="search"
                         type="search"
+                        maxLength={255}
                         defaultValue={filters.search}
                         className="h-11"
                     />

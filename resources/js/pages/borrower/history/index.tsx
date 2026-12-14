@@ -3,15 +3,14 @@ import {
     AlertTriangle,
     BookOpen,
     BookOpenCheck,
-    CalendarRange,
     CheckCircle2,
     Library,
     X,
 } from 'lucide-react';
-import type { FormEvent } from 'react';
 import { useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { BookCover } from '@/components/books/book-cover';
+import InputError from '@/components/input-error';
 import { TransactionStatusBadge } from '@/components/borrowing/transaction-status-badge';
 import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Button } from '@/components/ui/button';
@@ -150,8 +149,9 @@ export default function BorrowerHistoryIndex({
     const [loading, setLoading] = useState(false);
     const [startDate, setStartDate] = useState(filters.start_date ?? '');
     const [endDate, setEndDate] = useState(filters.end_date ?? '');
-    const status: StatusKey = filters.status ?? '';
-    const hasDates = Boolean(filters.start_date || filters.end_date);
+    const [status, setStatus] = useState<StatusKey>(filters.status ?? '');
+    const hasDates = Boolean(startDate || endDate);
+    const invalidRange = Boolean(startDate && endDate && endDate < startDate);
 
     const visit = (next: { status?: StatusKey; start_date?: string; end_date?: string }) => {
         const query = { status, start_date: filters.start_date ?? '', end_date: filters.end_date ?? '', ...next };
@@ -166,15 +166,15 @@ export default function BorrowerHistoryIndex({
         });
     };
 
-    const applyDates = (event: FormEvent) => {
-        event.preventDefault();
-        visit({ start_date: startDate, end_date: endDate });
+    const changeDates = (start: string, end: string) => {
+        setStartDate(start);
+        setEndDate(end);
+        if (start && end && end < start) return;
+        visit({ start_date: start, end_date: end });
     };
 
     const clearDates = () => {
-        setStartDate('');
-        setEndDate('');
-        visit({ start_date: '', end_date: '' });
+        changeDates('', '');
     };
 
     const items = transactions?.data ?? [];
@@ -220,7 +220,10 @@ export default function BorrowerHistoryIndex({
                                     role="tab"
                                     aria-selected={active}
                                     disabled={loading}
-                                    onClick={() => visit({ status: tab.value })}
+                                    onClick={() => {
+                                        setStatus(tab.value);
+                                        visit({ status: tab.value });
+                                    }}
                                     className={cn(
                                         'inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors lg:flex-none',
                                         active
@@ -244,7 +247,7 @@ export default function BorrowerHistoryIndex({
                         })}
                     </div>
 
-                    <form onSubmit={applyDates} className="flex flex-wrap items-end gap-2">
+                    <div role="group" aria-label="Filter by borrowing date" className="flex flex-wrap items-end gap-2">
                         <div className="flex flex-col gap-1">
                             <Label htmlFor="history-start" className="text-xs text-muted-foreground">
                                 Borrowed from
@@ -253,7 +256,11 @@ export default function BorrowerHistoryIndex({
                                 id="history-start"
                                 type="date"
                                 value={startDate}
-                                onChange={(event) => setStartDate(event.target.value)}
+                                onChange={(event) => {
+                                    if (!event.currentTarget.validity.badInput) {
+                                        changeDates(event.currentTarget.value, endDate);
+                                    }
+                                }}
                                 className="h-9 w-40"
                             />
                         </div>
@@ -265,22 +272,30 @@ export default function BorrowerHistoryIndex({
                                 id="history-end"
                                 type="date"
                                 value={endDate}
-                                min={startDate || undefined}
-                                onChange={(event) => setEndDate(event.target.value)}
+                                aria-invalid={invalidRange || undefined}
+                                aria-describedby={invalidRange ? 'history-date-error' : undefined}
+                                onChange={(event) => {
+                                    if (!event.currentTarget.validity.badInput) {
+                                        changeDates(startDate, event.currentTarget.value);
+                                    }
+                                }}
                                 className="h-9 w-40"
                             />
                         </div>
-                        <Button type="submit" size="sm" className="h-9" disabled={loading}>
-                            <CalendarRange className="size-4" aria-hidden="true" />
-                            Apply
-                        </Button>
                         {hasDates && (
-                            <Button type="button" variant="ghost" size="sm" className="h-9" onClick={clearDates} disabled={loading}>
+                            <Button type="button" variant="ghost" size="sm" className="h-9" onClick={clearDates}>
                                 <X className="size-4" aria-hidden="true" />
                                 Clear
                             </Button>
                         )}
-                    </form>
+                        {invalidRange && (
+                            <InputError
+                                id="history-date-error"
+                                message="End date must be on or after the start date."
+                                className="basis-full"
+                            />
+                        )}
+                    </div>
                 </div>
 
                 {error ? (

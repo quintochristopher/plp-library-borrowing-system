@@ -28,6 +28,8 @@
 
     --color-primary: var(--primary);
     --color-primary-foreground: var(--primary-foreground);
+    --color-badge-primary: var(--badge-primary);
+    --color-badge-primary-foreground: var(--badge-primary-foreground);
 
     --color-secondary: var(--secondary);
     --color-secondary-foreground: var(--secondary-foreground);
@@ -70,6 +72,8 @@
     --popover-foreground: oklch(0.145 0 0);
     --primary: oklch(0.45 0.13 148);
     --primary-foreground: oklch(0.985 0 0);
+    --badge-primary: oklch(0.45 0.13 148);
+    --badge-primary-foreground: oklch(0.985 0 0);
     --secondary: oklch(0.965 0.006 255);
     --secondary-foreground: oklch(0.27 0.02 255);
     --muted: oklch(0.965 0.006 255);
@@ -106,6 +110,8 @@
     --popover-foreground: oklch(0.985 0 0);
     --primary: oklch(0.68 0.14 148);
     --primary-foreground: oklch(0.145 0 0);
+    --badge-primary: oklch(0.68 0.14 148);
+    --badge-primary-foreground: oklch(0.145 0 0);
     --secondary: oklch(0.255 0.015 255);
     --secondary-foreground: oklch(0.975 0.003 255);
     --muted: oklch(0.255 0.015 255);
@@ -130,6 +136,51 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(0.269 0 0);
     --sidebar-ring: oklch(0.68 0.14 148);
+}
+
+:root[data-accent-color="forest"] {
+    --primary: #174b32;
+    --accent: #e8f2eb;
+    --accent-foreground: #174b32;
+}
+
+:root[data-accent-color="emerald"] {
+    --primary: #087551;
+    --accent: #e5f5ee;
+    --accent-foreground: #09513c;
+}
+
+:root.dark[data-accent-color="forest"] {
+    --primary: #8cc5a0;
+    --accent: #293d30;
+    --accent-foreground: #e0f3e4;
+}
+
+:root.dark[data-accent-color="emerald"] {
+    --primary: #52d4a5;
+    --accent: #1c4035;
+    --accent-foreground: #ddf8eb;
+}
+
+:root[data-accent-color="forest"],
+:root[data-accent-color="emerald"] {
+    --ring: var(--primary);
+    --sidebar-primary: var(--primary);
+    --sidebar-ring: var(--primary);
+    --sidebar-accent: var(--accent);
+    --sidebar-accent-foreground: var(--accent-foreground);
+}
+
+:root[data-text-size="large"] {
+    font-size: 112.5%;
+}
+
+:root[data-table-spacing="compact"] .staff-table > thead > tr > th {
+    height: 2.5rem;
+}
+
+:root[data-table-spacing="compact"] .staff-table > tbody > tr > td {
+    padding-block: 0.5rem;
 }
 
 @layer base {

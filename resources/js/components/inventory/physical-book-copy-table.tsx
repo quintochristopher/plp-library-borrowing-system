@@ -65,7 +65,7 @@ export function PhysicalBookCopyTable({
     return (
         <>
             <div className="hidden rounded-xl border bg-card md:block">
-                <Table>
+                <Table className="staff-table">
                     <caption className="sr-only">Physical book copies</caption>
                     <TableHeader>
                         <TableRow>
