@@ -72,6 +72,20 @@ class CatalogController extends Controller
         ]);
     }
 
+    public function preview(Request $request, Book $book): StreamedResponse
+    {
+        abort_if($book->is_archived && ! $request->user()->can('manage-books'), 404);
+
+        $digitalFile = $book->digitalFile;
+        abort_if($digitalFile === null || ! $digitalFile->existsOnDisk(), 404, 'Digital file is not available on disk.');
+
+        return Storage::disk('local')->response(
+            $digitalFile->file_path,
+            $digitalFile->original_name,
+            ['Content-Type' => 'application/pdf'],
+        );
+    }
+
     public function download(Request $request, Book $book): StreamedResponse
     {
         abort_if($book->is_archived && ! $request->user()->can('manage-books'), 404);
@@ -271,6 +285,7 @@ class CatalogController extends Controller
             'digital_file' => $hasDigitalCopy ? [
                 'original_name' => $book->digitalFile->original_name,
                 'file_size' => $book->digitalFile->file_size,
+                'preview_url' => route('books.preview', $book, absolute: false),
                 'download_url' => route('books.download', $book, absolute: false),
             ] : null,
         ];

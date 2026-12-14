@@ -55,6 +55,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::get('books', [CatalogController::class, 'index'])->name('books.index');
     Route::get('books/{book}', [CatalogController::class, 'show'])->name('books.show');
+    Route::get('books/{book}/preview', [CatalogController::class, 'preview'])->name('books.preview');
     Route::get('books/{book}/download', [CatalogController::class, 'download'])->name('books.download');
     Route::post('books/{book}/borrow-requests', [CirculationController::class, 'submit'])
         ->middleware('can:request-physical-borrowing')->name('books.requests.store');
