@@ -139,7 +139,7 @@ export function AppSidebar() {
         ...(capabilities.canViewDigitalUsageAnalytics && digitalUsageAnalyticsUrl
             ? [
                   {
-                      title: 'Digital Analytics',
+                      title: 'Digital Borrowing',
                       href: digitalUsageAnalyticsUrl,
                       icon: BarChart3,
                   },

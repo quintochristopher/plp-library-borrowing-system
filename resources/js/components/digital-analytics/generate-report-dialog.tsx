@@ -24,7 +24,6 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import type {
-    DigitalActivityTypeFilter,
     DigitalAnalyticsFilters,
     DigitalDateRangePreset,
 } from '@/types/digital-analytics';
@@ -34,7 +33,6 @@ type ReportSectionKey =
     | 'overview_statistics'
     | 'activity_trends'
     | 'most_accessed_books'
-    | 'most_downloaded_books'
     | 'detailed_records'
     | 'analytical_insights';
 
@@ -56,8 +54,7 @@ const REPORT_SECTIONS: {
     {
         key: 'activity_trends',
         label: 'Digital Activity Trends',
-        description:
-            'High-resolution time-series, comparison, and distribution charts',
+        description: 'High-resolution view trends and request status charts',
     },
     {
         key: 'most_accessed_books',
@@ -65,14 +62,9 @@ const REPORT_SECTIONS: {
         description: 'Ranked table of top viewed digital titles',
     },
     {
-        key: 'most_downloaded_books',
-        label: 'Most Downloaded Books',
-        description: 'Ranked table of top downloaded digital titles',
-    },
-    {
         key: 'detailed_records',
-        label: 'Detailed Activity Records',
-        description: 'Complete multi-page log of all matching activities',
+        label: 'Detailed View Records',
+        description: 'Complete multi-page log of all matching view activities',
     },
     {
         key: 'analytical_insights',
@@ -94,12 +86,6 @@ const RANGE_OPTIONS: { value: DigitalDateRangePreset; label: string }[] = [
     { value: 'custom', label: 'Custom date range' },
 ];
 
-const TYPE_OPTIONS: { value: DigitalActivityTypeFilter; label: string }[] = [
-    { value: 'all', label: 'All Activities' },
-    { value: 'view', label: 'Digital Book Views' },
-    { value: 'download', label: 'PDF Downloads' },
-];
-
 function extractFilename(header: string | null, fallback: string): string {
     if (!header) return fallback;
     const match = header.match(/filename="?([^";]+)"?/i);
@@ -114,15 +100,12 @@ export function GenerateReportDialog({
     currentFilters: DigitalAnalyticsFilters;
 }) {
     const [open, setOpen] = useState(false);
-    const [title, setTitle] = useState('Digital Resource Usage Report');
+    const [title, setTitle] = useState('Digital Borrowing & Usage Report');
     const [range, setRange] = useState<DigitalDateRangePreset>(
         currentFilters.range,
     );
     const [startDate, setStartDate] = useState(currentFilters.start_date);
     const [endDate, setEndDate] = useState(currentFilters.end_date);
-    const [activityType, setActivityType] = useState<DigitalActivityTypeFilter>(
-        currentFilters.type,
-    );
     const [selectedSections, setSelectedSections] =
         useState<ReportSectionKey[]>(ALL_SECTION_KEYS);
     const [generating, setGenerating] = useState(false);
@@ -135,7 +118,6 @@ export function GenerateReportDialog({
             setRange(currentFilters.range);
             setStartDate(currentFilters.start_date);
             setEndDate(currentFilters.end_date);
-            setActivityType(currentFilters.type);
             setError(null);
         }
 
@@ -184,7 +166,6 @@ export function GenerateReportDialog({
             params.set('start_date', startDate);
             params.set('end_date', endDate);
         }
-        params.set('type', activityType);
         params.set('disposition', disposition);
         selectedSections.forEach((section) => {
             params.append('sections[]', section);
@@ -271,8 +252,8 @@ export function GenerateReportDialog({
                 <DialogHeader className="shrink-0 border-b border-border px-6 py-4 pr-12">
                     <DialogTitle>Generate Official PDF Report</DialogTitle>
                     <DialogDescription>
-                        Configure the reporting period, scope, and sections to
-                        download a formatted institutional PDF report.
+                        Configure the reporting period and sections to download
+                        a formatted institutional PDF report.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -284,7 +265,6 @@ export function GenerateReportDialog({
                         />
                     )}
 
-                    {/* Report Title */}
                     <div className="space-y-1.5">
                         <Label htmlFor="report-title">Report title</Label>
                         <Input
@@ -293,70 +273,35 @@ export function GenerateReportDialog({
                             maxLength={150}
                             disabled={generating}
                             onChange={(e) => setTitle(e.target.value)}
-                            placeholder="Digital Resource Usage Report"
+                            placeholder="Digital Borrowing & Usage Report"
                         />
                     </div>
 
-                    {/* Period & Activity Type */}
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="report-range">
-                                Reporting period
-                            </Label>
-                            <Select
-                                value={range}
-                                disabled={generating}
-                                onValueChange={(value) =>
-                                    setRange(value as DigitalDateRangePreset)
-                                }
-                            >
-                                <SelectTrigger id="report-range">
-                                    <SelectValue placeholder="Select period" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {RANGE_OPTIONS.map((option) => (
-                                        <SelectItem
-                                            key={option.value}
-                                            value={option.value}
-                                        >
-                                            {option.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="report-activity-type">
-                                Activity type
-                            </Label>
-                            <Select
-                                value={activityType}
-                                disabled={generating}
-                                onValueChange={(value) =>
-                                    setActivityType(
-                                        value as DigitalActivityTypeFilter,
-                                    )
-                                }
-                            >
-                                <SelectTrigger id="report-activity-type">
-                                    <SelectValue placeholder="Select activity type" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {TYPE_OPTIONS.map((option) => (
-                                        <SelectItem
-                                            key={option.value}
-                                            value={option.value}
-                                        >
-                                            {option.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
+                    <div className="space-y-1.5">
+                        <Label htmlFor="report-range">Reporting period</Label>
+                        <Select
+                            value={range}
+                            disabled={generating}
+                            onValueChange={(value) =>
+                                setRange(value as DigitalDateRangePreset)
+                            }
+                        >
+                            <SelectTrigger id="report-range">
+                                <SelectValue placeholder="Select period" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {RANGE_OPTIONS.map((option) => (
+                                    <SelectItem
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
 
-                    {/* Custom Date Range */}
                     {range === 'custom' && (
                         <div className="grid gap-3 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-2">
                             <div className="space-y-1">
@@ -396,7 +341,6 @@ export function GenerateReportDialog({
                         </div>
                     )}
 
-                    {/* Report Sections */}
                     <div className="space-y-2">
                         <div className="flex items-center justify-between">
                             <Label>Report contents</Label>

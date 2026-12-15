@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Enums\DigitalActivityType;
+use App\Enums\DigitalBorrowingRequestStatus;
 use App\Models\Book;
 use App\Models\DigitalBookActivity;
+use App\Models\DigitalBorrowingRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -12,12 +14,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Server-side analytics aggregation for digital book PDF views and downloads.
+ * Server-side analytics aggregation for digital book PDF views and digital borrowing requests.
  *
  * @phpstan-type KpiMetric array{value: int, previous: int, changePercent: ?float}
  * @phpstan-type RankedBook array{id: int, title: string, author: string, count: int, href: string}
- * @phpstan-type TrendPoint array{date: string, views: int, downloads: int, total: int}
- * @phpstan-type ComparisonPoint array{bookId: int, title: string, shortTitle: string, views: int, downloads: int, total: int, href: string}
+ * @phpstan-type TrendPoint array{date: string, views: int}
  * @phpstan-type RankedChartPoint array{bookId: int, title: string, shortTitle: string, author: string, count: int, href: string}
  * @phpstan-type ActivityRow array{
  *     id: int,
@@ -39,7 +40,7 @@ class DigitalUsageAnalyticsService
     public const INTERVALS = ['daily', 'weekly', 'monthly'];
 
     /** @var list<string> */
-    public const SORT_COLUMNS = ['occurred_at', 'book_title', 'user_name', 'activity_type'];
+    public const SORT_COLUMNS = ['occurred_at', 'book_title', 'user_name'];
 
     /** @var list<string> */
     private const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -52,7 +53,6 @@ class DigitalUsageAnalyticsService
      *     start_date?: string|null,
      *     end_date?: string|null,
      *     interval?: string|null,
-     *     type?: string|null,
      *     search?: string|null,
      *     sort?: string|null,
      *     direction?: string|null
@@ -82,29 +82,32 @@ class DigitalUsageAnalyticsService
         $prevStartUtc = $period['previousStart']->utc();
         $prevEndUtc = $period['previousEnd']->utc();
 
-        // Current & previous period KPIs
         $currentCounts = $this->periodCounts($startUtc, $endUtc);
         $previousCounts = $this->periodCounts($prevStartUtc, $prevEndUtc);
 
-        $mostAccessedBooks = $this->rankedBooksByType($startUtc, $endUtc, DigitalActivityType::View, 8);
-        $mostDownloadedBooks = $this->rankedBooksByType($startUtc, $endUtc, DigitalActivityType::Download, 8);
-        $viewsVsDownloads = $this->viewsVsDownloadsByBook($startUtc, $endUtc, 8);
+        $currentApprovedBorrows = $this->approvedBorrowsCount($startUtc, $endUtc);
+        $previousApprovedBorrows = $this->approvedBorrowsCount($prevStartUtc, $prevEndUtc);
+        $pendingDigitalRequests = DigitalBorrowingRequest::query()->pending()->count();
+
+        $mostAccessedBooks = $this->rankedViewedBooks($startUtc, $endUtc, 8);
+        $requestDistribution = $this->requestStatusDistribution($startUtc, $endUtc);
 
         $trendAndPattern = $this->trendsAndPeakPattern($period['start'], $period['end'], $interval);
-        $insights = $this->insights($startUtc, $endUtc, $currentCounts['views'], $currentCounts['downloads'], $trendAndPattern['peakDay'], $trendAndPattern['peakHour']);
+        $insights = $this->insights(
+            $startUtc,
+            $endUtc,
+            $requestDistribution,
+            $trendAndPattern['peakDay'],
+            $trendAndPattern['peakHour'],
+        );
 
-        $typeFilter = in_array($filters['type'] ?? null, ['view', 'download'], true)
-            ? (string) $filters['type']
-            : 'all';
         $search = trim((string) ($filters['search'] ?? ''));
         $sort = in_array($filters['sort'] ?? null, self::SORT_COLUMNS, true)
             ? (string) $filters['sort']
             : 'occurred_at';
         $direction = ($filters['direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
 
-        $activities = $this->paginatedActivities($startUtc, $endUtc, $typeFilter, $search, $sort, $direction);
-
-        $totalActivities = $currentCounts['views'] + $currentCounts['downloads'];
+        $activities = $this->paginatedActivities($startUtc, $endUtc, $search, $sort, $direction);
 
         return [
             'filters' => [
@@ -112,7 +115,6 @@ class DigitalUsageAnalyticsService
                 'start_date' => $period['start']->toDateString(),
                 'end_date' => $period['end']->toDateString(),
                 'interval' => $interval,
-                'type' => $typeFilter,
                 'search' => $search,
                 'sort' => $sort,
                 'direction' => $direction,
@@ -127,23 +129,15 @@ class DigitalUsageAnalyticsService
             ],
             'summary' => [
                 'totalViews' => $this->kpiMetric($currentCounts['views'], $previousCounts['views']),
-                'totalDownloads' => $this->kpiMetric($currentCounts['downloads'], $previousCounts['downloads']),
                 'uniqueUsers' => $this->kpiMetric($currentCounts['uniqueUsers'], $previousCounts['uniqueUsers']),
+                'approvedDigitalBorrows' => $this->kpiMetric($currentApprovedBorrows, $previousApprovedBorrows),
+                'pendingDigitalRequests' => $pendingDigitalRequests,
                 'mostAccessedBook' => $mostAccessedBooks !== [] ? $this->toRankedBookSummary($mostAccessedBooks[0]) : null,
-                'mostDownloadedBook' => $mostDownloadedBooks !== [] ? $this->toRankedBookSummary($mostDownloadedBooks[0]) : null,
             ],
             'charts' => [
                 'trends' => $trendAndPattern['points'],
-                'viewsVsDownloads' => $viewsVsDownloads,
                 'mostAccessedBooks' => $mostAccessedBooks,
-                'mostDownloadedBooks' => $mostDownloadedBooks,
-                'distribution' => [
-                    'views' => $currentCounts['views'],
-                    'downloads' => $currentCounts['downloads'],
-                    'total' => $totalActivities,
-                    'viewPercentage' => $totalActivities > 0 ? round(($currentCounts['views'] / $totalActivities) * 100, 1) : 0.0,
-                    'downloadPercentage' => $totalActivities > 0 ? round(($currentCounts['downloads'] / $totalActivities) * 100, 1) : 0.0,
-                ],
+                'requestDistribution' => $requestDistribution,
             ],
             'insights' => $insights,
             'activities' => $activities,
@@ -227,22 +221,55 @@ class DigitalUsageAnalyticsService
     }
 
     /**
-     * @return array{views: int, downloads: int, uniqueUsers: int}
+     * @return array{views: int, uniqueUsers: int}
      */
     private function periodCounts(CarbonImmutable $startUtc, CarbonImmutable $endUtc): array
     {
         $row = DB::table('digital_book_activities')
+            ->where('activity_type', DigitalActivityType::View->value)
             ->where('occurred_at', '>=', $startUtc)
             ->where('occurred_at', '<=', $endUtc)
-            ->selectRaw('SUM(CASE WHEN activity_type = ? THEN 1 ELSE 0 END) as views_count', [DigitalActivityType::View->value])
-            ->selectRaw('SUM(CASE WHEN activity_type = ? THEN 1 ELSE 0 END) as downloads_count', [DigitalActivityType::Download->value])
+            ->selectRaw('COUNT(*) as views_count')
             ->selectRaw('COUNT(DISTINCT user_id) as unique_users_count')
             ->first();
 
         return [
             'views' => (int) ($row->views_count ?? 0),
-            'downloads' => (int) ($row->downloads_count ?? 0),
             'uniqueUsers' => (int) ($row->unique_users_count ?? 0),
+        ];
+    }
+
+    private function approvedBorrowsCount(CarbonImmutable $startUtc, CarbonImmutable $endUtc): int
+    {
+        return DigitalBorrowingRequest::query()
+            ->where('status', DigitalBorrowingRequestStatus::Approved->value)
+            ->whereNotNull('reviewed_at')
+            ->where('reviewed_at', '>=', $startUtc)
+            ->where('reviewed_at', '<=', $endUtc)
+            ->count();
+    }
+
+    /**
+     * @return array{approved: int, pending: int, rejected: int, cancelled: int, total: int}
+     */
+    private function requestStatusDistribution(CarbonImmutable $startUtc, CarbonImmutable $endUtc): array
+    {
+        $row = DB::table('digital_borrowing_requests')
+            ->where('requested_at', '>=', $startUtc)
+            ->where('requested_at', '<=', $endUtc)
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as approved_count', [DigitalBorrowingRequestStatus::Approved->value])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as pending_count', [DigitalBorrowingRequestStatus::Pending->value])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as rejected_count', [DigitalBorrowingRequestStatus::Rejected->value])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as cancelled_count', [DigitalBorrowingRequestStatus::Cancelled->value])
+            ->selectRaw('COUNT(*) as total_count')
+            ->first();
+
+        return [
+            'approved' => (int) ($row->approved_count ?? 0),
+            'pending' => (int) ($row->pending_count ?? 0),
+            'rejected' => (int) ($row->rejected_count ?? 0),
+            'cancelled' => (int) ($row->cancelled_count ?? 0),
+            'total' => (int) ($row->total_count ?? 0),
         ];
     }
 
@@ -265,17 +292,16 @@ class DigitalUsageAnalyticsService
     /**
      * @return list<RankedChartPoint>
      */
-    private function rankedBooksByType(
+    private function rankedViewedBooks(
         CarbonImmutable $startUtc,
         CarbonImmutable $endUtc,
-        DigitalActivityType $type,
         int $limit,
     ): array {
         $rows = DB::table('digital_book_activities')
             ->join('books', 'books.id', '=', 'digital_book_activities.book_id')
+            ->where('digital_book_activities.activity_type', DigitalActivityType::View->value)
             ->where('digital_book_activities.occurred_at', '>=', $startUtc)
             ->where('digital_book_activities.occurred_at', '<=', $endUtc)
-            ->where('digital_book_activities.activity_type', $type->value)
             ->groupBy('books.id', 'books.title', 'books.author')
             ->select('books.id', 'books.title', 'books.author')
             ->selectRaw('COUNT(*) as activity_count')
@@ -311,40 +337,6 @@ class DigitalUsageAnalyticsService
     }
 
     /**
-     * @return list<ComparisonPoint>
-     */
-    private function viewsVsDownloadsByBook(
-        CarbonImmutable $startUtc,
-        CarbonImmutable $endUtc,
-        int $limit,
-    ): array {
-        $rows = DB::table('digital_book_activities')
-            ->join('books', 'books.id', '=', 'digital_book_activities.book_id')
-            ->where('digital_book_activities.occurred_at', '>=', $startUtc)
-            ->where('digital_book_activities.occurred_at', '<=', $endUtc)
-            ->groupBy('books.id', 'books.title')
-            ->select('books.id', 'books.title')
-            ->selectRaw('SUM(CASE WHEN digital_book_activities.activity_type = ? THEN 1 ELSE 0 END) as views_count', [DigitalActivityType::View->value])
-            ->selectRaw('SUM(CASE WHEN digital_book_activities.activity_type = ? THEN 1 ELSE 0 END) as downloads_count', [DigitalActivityType::Download->value])
-            ->selectRaw('COUNT(*) as total_count')
-            ->orderByDesc('total_count')
-            ->orderBy('books.title')
-            ->orderBy('books.id')
-            ->limit($limit)
-            ->get();
-
-        return array_values($rows->map(fn (object $row): array => [
-            'bookId' => (int) $row->id,
-            'title' => (string) $row->title,
-            'shortTitle' => Str::limit((string) $row->title, 24),
-            'views' => (int) $row->views_count,
-            'downloads' => (int) $row->downloads_count,
-            'total' => (int) $row->total_count,
-            'href' => route('books.show', (int) $row->id, absolute: false),
-        ])->all());
-    }
-
-    /**
      * @return array{points: list<TrendPoint>, peakDay: ?string, peakHour: ?int}
      */
     private function trendsAndPeakPattern(
@@ -352,7 +344,7 @@ class DigitalUsageAnalyticsService
         CarbonImmutable $endLocal,
         string $interval,
     ): array {
-        /** @var array<string, array{views: int, downloads: int}> $buckets */
+        /** @var array<string, int> $buckets */
         $buckets = [];
 
         $cursor = match ($interval) {
@@ -368,7 +360,7 @@ class DigitalUsageAnalyticsService
         };
 
         while ($cursor->lessThanOrEqualTo($endCursor)) {
-            $buckets[$cursor->toDateString()] = ['views' => 0, 'downloads' => 0];
+            $buckets[$cursor->toDateString()] = 0;
             $cursor = match ($interval) {
                 'weekly' => $cursor->addWeek(),
                 'monthly' => $cursor->addMonth(),
@@ -381,8 +373,9 @@ class DigitalUsageAnalyticsService
         $totalEvents = 0;
 
         foreach (DigitalBookActivity::query()
+            ->views()
             ->occurredBetween($startLocal->utc(), $endLocal->utc())
-            ->select('id', 'activity_type', 'occurred_at')
+            ->select('id', 'occurred_at')
             ->lazyById() as $activity) {
             $local = $activity->occurred_at->toImmutable()->setTimezone(self::TIMEZONE);
             $bucketKey = match ($interval) {
@@ -392,11 +385,7 @@ class DigitalUsageAnalyticsService
             };
 
             if (isset($buckets[$bucketKey])) {
-                if ($activity->activity_type === DigitalActivityType::View) {
-                    $buckets[$bucketKey]['views']++;
-                } else {
-                    $buckets[$bucketKey]['downloads']++;
-                }
+                $buckets[$bucketKey]++;
             }
 
             $dayCounts[$local->dayOfWeekIso - 1]++;
@@ -405,12 +394,10 @@ class DigitalUsageAnalyticsService
         }
 
         $points = [];
-        foreach ($buckets as $date => $counts) {
+        foreach ($buckets as $date => $views) {
             $points[] = [
                 'date' => $date,
-                'views' => $counts['views'],
-                'downloads' => $counts['downloads'],
-                'total' => $counts['views'] + $counts['downloads'],
+                'views' => $views,
             ];
         }
 
@@ -438,14 +425,14 @@ class DigitalUsageAnalyticsService
     }
 
     /**
+     * @param  array{approved: int, pending: int, rejected: int, cancelled: int, total: int}  $requestDistribution
      * @return array{
-     *     downloadConversionRate: ?float,
+     *     approvalRate: ?float,
      *     totalDigitalBooks: int,
      *     engagedDigitalBooks: int,
      *     engagementRate: ?float,
      *     peakDay: ?string,
      *     peakHour: ?int,
-     *     highViewsLowDownloads: list<array{id: int, title: string, author: string, views: int, downloads: int, downloadRate: float, href: string}>,
      *     zeroEngagementCount: int,
      *     zeroEngagementBooks: list<array{id: int, title: string, author: string, href: string}>
      * }
@@ -453,8 +440,7 @@ class DigitalUsageAnalyticsService
     private function insights(
         CarbonImmutable $startUtc,
         CarbonImmutable $endUtc,
-        int $totalViews,
-        int $totalDownloads,
+        array $requestDistribution,
         ?string $peakDay,
         ?int $peakHour,
     ): array {
@@ -464,6 +450,7 @@ class DigitalUsageAnalyticsService
             ->join('books', 'books.id', '=', 'digital_book_activities.book_id')
             ->join('digital_book_files', 'digital_book_files.book_id', '=', 'books.id')
             ->whereNull('books.archived_at')
+            ->where('digital_book_activities.activity_type', DigitalActivityType::View->value)
             ->where('digital_book_activities.occurred_at', '>=', $startUtc)
             ->where('digital_book_activities.occurred_at', '<=', $endUtc)
             ->distinct()
@@ -491,54 +478,18 @@ class DigitalUsageAnalyticsService
                 ])->all(),
         );
 
-        // Books with at least 2 views in the period where downloads are less than 40% of views.
-        $highViewsRows = DB::table('digital_book_activities')
-            ->join('books', 'books.id', '=', 'digital_book_activities.book_id')
-            ->where('digital_book_activities.occurred_at', '>=', $startUtc)
-            ->where('digital_book_activities.occurred_at', '<=', $endUtc)
-            ->groupBy('books.id', 'books.title', 'books.author')
-            ->select('books.id', 'books.title', 'books.author')
-            ->selectRaw('SUM(CASE WHEN digital_book_activities.activity_type = ? THEN 1 ELSE 0 END) as views_count', [DigitalActivityType::View->value])
-            ->selectRaw('SUM(CASE WHEN digital_book_activities.activity_type = ? THEN 1 ELSE 0 END) as downloads_count', [DigitalActivityType::Download->value])
-            ->havingRaw('SUM(CASE WHEN digital_book_activities.activity_type = ? THEN 1 ELSE 0 END) >= 2', [DigitalActivityType::View->value])
-            ->orderByDesc('views_count')
-            ->orderBy('books.title')
-            ->limit(25)
-            ->get();
-
-        $highViewsLowDownloads = array_values(
-            $highViewsRows
-                ->filter(function (object $row): bool {
-                    $views = (int) $row->views_count;
-                    $downloads = (int) $row->downloads_count;
-
-                    return $views > 0 && ($downloads / $views) < 0.4;
-                })
-                ->take(5)
-                ->map(function (object $row): array {
-                    $views = (int) $row->views_count;
-                    $downloads = (int) $row->downloads_count;
-
-                    return [
-                        'id' => (int) $row->id,
-                        'title' => (string) $row->title,
-                        'author' => (string) $row->author,
-                        'views' => $views,
-                        'downloads' => $downloads,
-                        'downloadRate' => round(($downloads / $views) * 100, 1),
-                        'href' => route('books.show', (int) $row->id, absolute: false),
-                    ];
-                })->all(),
-        );
+        $reviewedTotal = $requestDistribution['approved'] + $requestDistribution['rejected'];
+        $approvalRate = $reviewedTotal > 0
+            ? round(($requestDistribution['approved'] / $reviewedTotal) * 100, 1)
+            : null;
 
         return [
-            'downloadConversionRate' => $totalViews > 0 ? round(($totalDownloads / $totalViews) * 100, 1) : null,
+            'approvalRate' => $approvalRate,
             'totalDigitalBooks' => $totalDigitalBooks,
             'engagedDigitalBooks' => $engagedCount,
             'engagementRate' => $totalDigitalBooks > 0 ? round(($engagedCount / $totalDigitalBooks) * 100, 1) : null,
             'peakDay' => $peakDay,
             'peakHour' => $peakHour,
-            'highViewsLowDownloads' => $highViewsLowDownloads,
             'zeroEngagementCount' => $zeroEngagementCount,
             'zeroEngagementBooks' => $zeroEngagementBooks,
         ];
@@ -551,7 +502,6 @@ class DigitalUsageAnalyticsService
     private function paginatedActivities(
         CarbonImmutable $startUtc,
         CarbonImmutable $endUtc,
-        string $typeFilter,
         string $search,
         string $sort,
         string $direction,
@@ -560,6 +510,7 @@ class DigitalUsageAnalyticsService
             ->join('books', 'books.id', '=', 'digital_book_activities.book_id')
             ->join('users', 'users.id', '=', 'digital_book_activities.user_id')
             ->leftJoin('roles', 'roles.id', '=', 'users.role_id')
+            ->where('digital_book_activities.activity_type', DigitalActivityType::View->value)
             ->where('digital_book_activities.occurred_at', '>=', $startUtc)
             ->where('digital_book_activities.occurred_at', '<=', $endUtc)
             ->select([
@@ -575,10 +526,6 @@ class DigitalUsageAnalyticsService
                 'roles.name as user_role',
             ]);
 
-        if ($typeFilter !== 'all') {
-            $query->where('digital_book_activities.activity_type', $typeFilter);
-        }
-
         if ($search !== '') {
             $like = '%'.mb_strtolower($search).'%';
             $query->where(function (Builder $match) use ($like): void {
@@ -592,7 +539,6 @@ class DigitalUsageAnalyticsService
         match ($sort) {
             'book_title' => $query->orderBy('books.title', $direction)->orderByDesc('digital_book_activities.id'),
             'user_name' => $query->orderBy('users.name', $direction)->orderByDesc('digital_book_activities.id'),
-            'activity_type' => $query->orderBy('digital_book_activities.activity_type', $direction)->orderByDesc('digital_book_activities.occurred_at'),
             default => $query->orderBy('digital_book_activities.occurred_at', $direction)->orderBy('digital_book_activities.id', $direction),
         };
 

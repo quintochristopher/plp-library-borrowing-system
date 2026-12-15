@@ -9,22 +9,25 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { CatalogCapabilities } from '@/types';
 import type { Book, BookPermissions } from '@/types/book';
-import type { BookBorrowingState } from '@/types/borrowing';
+import type {
+    BookBorrowingState,
+    BookDigitalBorrowingState,
+} from '@/types/borrowing';
 
 type BookShowProps = {
     book?: Book | null;
     permissions?: BookPermissions;
     borrowing?: BookBorrowingState;
+    digitalBorrowing?: BookDigitalBorrowingState;
     error?: string | null;
 };
 
-// PLBS Phase 3.2 (F9–F10) & Phase 3.4 (F17): All-role book detail page.
-// Displays a not-found state when no record is supplied, gates management controls
-// behind server-provided permission props, and integrates borrowing & PDF download actions.
+// All-role book detail page: integrates physical & digital borrowing actions.
 export default function BooksShow({
     book = null,
     permissions = {},
     borrowing,
+    digitalBorrowing,
     error = null,
 }: BookShowProps) {
     const { capabilities } = usePage().props;
@@ -86,6 +89,7 @@ export default function BooksShow({
                                 <BorrowRequestAction
                                     book={book}
                                     borrowingState={borrowing}
+                                    digitalBorrowingState={digitalBorrowing}
                                 />
                             }
                         />

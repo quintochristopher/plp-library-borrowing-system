@@ -100,14 +100,13 @@ class BorrowerInterfaceTest extends TestCase
                 ->where('books.data.1.title', 'Valid Book')
                 ->where('books.data.1.cover_url', Storage::disk('public')->url('book-covers/real_cover.jpg'))
                 ->where('books.data.1.has_digital_copy', true)
-                ->where('books.data.1.digital_file.download_url', route('books.download', $validBook, absolute: false)));
+                ->where('books.data.1.digital_file.preview_url', route('books.preview', $validBook, absolute: false)));
 
-        $this->get(route('books.download', $validBook))
-            ->assertOk()
-            ->assertDownload('real-book.pdf');
+        // Borrower must be blocked from previewing until an administrator approves a digital borrowing request
+        $this->get(route('books.preview', $validBook))->assertForbidden();
 
         // Must return 404 when private file is missing even if a file exists on public disk
-        $this->get(route('books.download', $missingAssetsBook))->assertNotFound();
+        $this->get(route('books.preview', $missingAssetsBook))->assertNotFound();
     }
 
     public function test_borrower_request_submission_cancellation_history_and_dashboard_use_database_records(): void

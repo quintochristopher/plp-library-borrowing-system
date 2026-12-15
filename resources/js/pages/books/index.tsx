@@ -1,14 +1,14 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { BookOpen, LayoutGrid, List } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import AlertError from '@/components/alert-error';
-import { BookCard } from '@/components/books/book-card';
-import { BookCatalogToolbar } from '@/components/books/book-catalog-toolbar';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
-import type { BookCategory, BookFilters, PaginatedBooks } from '@/types/book';
+import { Head, Link, router } from "@inertiajs/react";
+import { BookOpen, LayoutGrid, List } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import AlertError from "@/components/alert-error";
+import { BookCard } from "@/components/books/book-card";
+import { BookCatalogToolbar } from "@/components/books/book-catalog-toolbar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+import type { BookCategory, BookFilters, PaginatedBooks } from "@/types/book";
 
 type BooksIndexProps = {
     books?: PaginatedBooks;
@@ -20,7 +20,7 @@ type BooksIndexProps = {
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-// PLBS Phase 3.2 (F6–F8): All-role book catalog page.
+// PLBS Phase 3.2 (F6–F8): All-role book catalog page
 // Expects paginated catalog data and filter options from Inertia props;
 // does not fake persistence with local demo records.
 export default function BooksIndex({
@@ -32,12 +32,15 @@ export default function BooksIndex({
 }: BooksIndexProps) {
     const [filters, setFilters] = useState<BookFilters>(initialFilters);
     const [loading, setLoading] = useState(false);
-    const [view, setView] = useState<'grid' | 'list'>(() =>
-        typeof window !== 'undefined' && window.localStorage.getItem('catalog-view') === 'list' ? 'list' : 'grid',
+    const [view, setView] = useState<"grid" | "list">(() =>
+        typeof window !== "undefined" &&
+        window.localStorage.getItem("catalog-view") === "list"
+            ? "list"
+            : "grid",
     );
-    const changeView = (next: 'grid' | 'list') => {
+    const changeView = (next: "grid" | "list") => {
         setView(next);
-        window.localStorage.setItem('catalog-view', next);
+        window.localStorage.setItem("catalog-view", next);
     };
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -51,9 +54,9 @@ export default function BooksIndex({
 
     const hasActiveFilters = Boolean(
         filters.search ||
-            filters.category ||
-            filters.year ||
-            filters.availability,
+        filters.category ||
+        filters.year ||
+        filters.availability,
     );
 
     const requestCatalog = (next: BookFilters) => {
@@ -64,11 +67,11 @@ export default function BooksIndex({
         if (next.availability) query.availability = next.availability;
 
         // Reflect active search/filter state in the URL query string for reload and back/forward support.
-        router.get('/books', query, {
+        router.get("/books", query, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
-            only: ['books', 'filters'],
+            only: ["books", "filters"],
             onStart: () => setLoading(true),
             onFinish: () => setLoading(false),
         });
@@ -125,20 +128,31 @@ export default function BooksIndex({
 
                 {!error && (
                     <div className="flex items-center justify-between gap-3">
-                        <p role="status" className="text-sm text-muted-foreground">
+                        <p
+                            role="status"
+                            className="text-sm text-muted-foreground"
+                        >
                             {books ? (
                                 <>
-                                    <span className="font-semibold text-foreground">{books.total.toLocaleString()}</span>{' '}
-                                    {books.total === 1 ? 'title' : 'titles'}
-                                    {hasActiveFilters ? ' match your filters' : ' in the catalog'}
+                                    <span className="font-semibold text-foreground">
+                                        {books.total.toLocaleString()}
+                                    </span>{" "}
+                                    {books.total === 1 ? "title" : "titles"}
+                                    {hasActiveFilters
+                                        ? " match your filters"
+                                        : " in the catalog"}
                                 </>
                             ) : null}
                         </p>
-                        <div role="group" aria-label="Layout" className="inline-flex rounded-lg border bg-card p-0.5 shadow-xs">
+                        <div
+                            role="group"
+                            aria-label="Layout"
+                            className="inline-flex rounded-lg border bg-card p-0.5 shadow-xs"
+                        >
                             {(
                                 [
-                                    ['grid', LayoutGrid, 'Grid view'],
-                                    ['list', List, 'List view'],
+                                    ["grid", LayoutGrid, "Grid view"],
+                                    ["list", List, "List view"],
                                 ] as const
                             ).map(([value, Icon, label]) => (
                                 <button
@@ -148,11 +162,16 @@ export default function BooksIndex({
                                     aria-pressed={view === value}
                                     onClick={() => changeView(value)}
                                     className={cn(
-                                        'rounded-md p-1.5 transition-colors',
-                                        view === value ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+                                        "rounded-md p-1.5 transition-colors",
+                                        view === value
+                                            ? "bg-muted text-foreground"
+                                            : "text-muted-foreground hover:text-foreground",
                                     )}
                                 >
-                                    <Icon className="size-4" aria-hidden="true" />
+                                    <Icon
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
                                 </button>
                             ))}
                         </div>
@@ -162,7 +181,10 @@ export default function BooksIndex({
                 {loading && items.length === 0 ? (
                     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                         {Array.from({ length: 10 }).map((_, index) => (
-                            <Skeleton key={index} className="aspect-[3/5] w-full rounded-xl" />
+                            <Skeleton
+                                key={index}
+                                className="aspect-[3/5] w-full rounded-xl"
+                            />
                         ))}
                     </div>
                 ) : items.length === 0 ? (
@@ -175,13 +197,13 @@ export default function BooksIndex({
                             <div className="space-y-1">
                                 <h2 className="text-lg font-semibold">
                                     {hasActiveFilters
-                                        ? 'No matching books found'
-                                        : 'No books in the catalog yet'}
+                                        ? "No matching books found"
+                                        : "No books in the catalog yet"}
                                 </h2>
                                 <p className="text-sm text-muted-foreground">
                                     {hasActiveFilters
-                                        ? 'Try adjusting or clearing your search and filter criteria.'
-                                        : 'Catalog titles will appear here once added by a librarian.'}
+                                        ? "Try adjusting or clearing your search and filter criteria."
+                                        : "Catalog titles will appear here once added by a librarian."}
                                 </p>
                             </div>
                             {hasActiveFilters && (
@@ -201,11 +223,11 @@ export default function BooksIndex({
                         <div
                             aria-busy={loading}
                             className={cn(
-                                'grid gap-4 transition-opacity duration-150',
-                                view === 'grid'
-                                    ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
-                                    : 'grid-cols-1 lg:grid-cols-2',
-                                loading ? 'opacity-60' : 'opacity-100',
+                                "grid gap-4 transition-opacity duration-150",
+                                view === "grid"
+                                    ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+                                    : "grid-cols-1 lg:grid-cols-2",
+                                loading ? "opacity-60" : "opacity-100",
                             )}
                         >
                             {items.map((book) => (
@@ -224,7 +246,7 @@ export default function BooksIndex({
                                 className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4"
                             >
                                 <p className="text-sm text-muted-foreground">
-                                    Showing {books.from ?? 0}–{books.to ?? 0} of{' '}
+                                    Showing {books.from ?? 0}–{books.to ?? 0} of{" "}
                                     {books.total} titles
                                 </p>
                                 <div className="flex flex-wrap items-center gap-1">
@@ -234,8 +256,8 @@ export default function BooksIndex({
                                             asChild={Boolean(link.url)}
                                             variant={
                                                 link.active
-                                                    ? 'default'
-                                                    : 'outline'
+                                                    ? "default"
+                                                    : "outline"
                                             }
                                             size="sm"
                                             className="min-h-11"
@@ -245,14 +267,14 @@ export default function BooksIndex({
                                                 <Link href={link.url}>
                                                     {link.label.replace(
                                                         /&laquo;|&raquo;/g,
-                                                        '',
+                                                        "",
                                                     )}
                                                 </Link>
                                             ) : (
                                                 <span>
                                                     {link.label.replace(
                                                         /&laquo;|&raquo;/g,
-                                                        '',
+                                                        "",
                                                     )}
                                                 </span>
                                             )}
@@ -270,8 +292,8 @@ export default function BooksIndex({
 
 BooksIndex.layout = {
     headerHeading: {
-        title: 'Book Catalog',
+        title: "Book Catalog",
         description:
-            'Browse available library titles, search by title or author, and filter by category, year, or availability.',
+            "Browse available library titles, search by title or author, and filter by category, year, or availability.",
     },
 };

@@ -5,7 +5,6 @@ import {
     BarChart,
     CartesianGrid,
     Cell,
-    Legend,
     Pie,
     PieChart,
     ResponsiveContainer,
@@ -16,9 +15,8 @@ import {
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type {
-    DigitalComparisonPoint,
-    DigitalDistribution,
     DigitalRankedChartPoint,
+    DigitalRequestDistribution,
     DigitalTrendInterval,
     DigitalTrendPoint,
 } from '@/types/digital-analytics';
@@ -46,7 +44,10 @@ const tooltipStyle = {
 };
 
 const VIEW_COLOR = 'var(--primary)';
-const DOWNLOAD_COLOR = '#10b981';
+const APPROVED_COLOR = '#10b981';
+const PENDING_COLOR = '#f59e0b';
+const REJECTED_COLOR = '#ef4444';
+const CANCELLED_COLOR = '#94a3b8';
 
 function formatDateLabel(date: string, interval: DigitalTrendInterval): string {
     const parsed = new Date(`${date}T00:00:00Z`);
@@ -67,120 +68,44 @@ function EmptyChart({ message }: { message: string }) {
     );
 }
 
-function RankedHorizontalBarChart({
-    title,
-    subtitle,
-    data,
-    barColor,
-    metricName,
-    emptyMessage,
-    loading,
-}: {
-    title: string;
-    subtitle: string;
-    data: DigitalRankedChartPoint[];
-    barColor: string;
-    metricName: string;
-    emptyMessage: string;
-    loading: boolean;
-}) {
-    return (
-        <Card className="min-w-0 gap-3 py-4 shadow-none">
-            <CardHeader className="px-4">
-                <h3 className="text-sm font-semibold">{title}</h3>
-                <p className="text-xs text-muted-foreground">{subtitle}</p>
-            </CardHeader>
-            <CardContent className="px-4">
-                {loading ? (
-                    <Skeleton className="h-56 w-full" />
-                ) : data.length === 0 ? (
-                    <EmptyChart message={emptyMessage} />
-                ) : (
-                    <ResponsiveContainer width="100%" height={240} minWidth={0}>
-                        <BarChart
-                            data={data}
-                            layout="vertical"
-                            margin={{ top: 4, right: 16, bottom: 4, left: 4 }}
-                            accessibilityLayer
-                            title={title}
-                        >
-                            <CartesianGrid
-                                strokeDasharray="3 3"
-                                horizontal={false}
-                                stroke="var(--border)"
-                            />
-                            <XAxis
-                                type="number"
-                                tick={axisTick}
-                                tickLine={false}
-                                axisLine={false}
-                                allowDecimals={false}
-                            />
-                            <YAxis
-                                type="category"
-                                dataKey="shortTitle"
-                                width={135}
-                                tick={axisTick}
-                                tickLine={false}
-                                axisLine={false}
-                            />
-                            <Tooltip
-                                contentStyle={tooltipStyle}
-                                itemStyle={{
-                                    color: 'var(--popover-foreground)',
-                                }}
-                                labelFormatter={(_, payload) => {
-                                    const item = payload?.[0]?.payload as
-                                        | DigitalRankedChartPoint
-                                        | undefined;
-                                    return item ? item.title : '';
-                                }}
-                                cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
-                            />
-                            <Bar
-                                dataKey="count"
-                                name={metricName}
-                                fill={barColor}
-                                radius={[0, 4, 4, 0]}
-                                maxBarSize={22}
-                                isAnimationActive={false}
-                            />
-                        </BarChart>
-                    </ResponsiveContainer>
-                )}
-            </CardContent>
-        </Card>
-    );
-}
-
 export function AnalyticsCharts({
     trends,
     interval,
     onIntervalChange,
-    viewsVsDownloads,
     mostAccessedBooks,
-    mostDownloadedBooks,
-    distribution,
+    requestDistribution,
     loading,
 }: {
     trends: DigitalTrendPoint[];
     interval: DigitalTrendInterval;
     onIntervalChange: (interval: DigitalTrendInterval) => void;
-    viewsVsDownloads: DigitalComparisonPoint[];
     mostAccessedBooks: DigitalRankedChartPoint[];
-    mostDownloadedBooks: DigitalRankedChartPoint[];
-    distribution: DigitalDistribution;
+    requestDistribution: DigitalRequestDistribution;
     loading: boolean;
 }) {
-    const hasTrendData = trends.some((point) => point.total > 0);
+    const hasTrendData = trends.some((point) => point.views > 0);
     const pieData = [
-        { name: 'Views', value: distribution.views, color: VIEW_COLOR },
         {
-            name: 'Downloads',
-            value: distribution.downloads,
-            color: DOWNLOAD_COLOR,
+            name: 'Approved',
+            value: requestDistribution.approved,
+            color: APPROVED_COLOR,
         },
-    ];
+        {
+            name: 'Pending',
+            value: requestDistribution.pending,
+            color: PENDING_COLOR,
+        },
+        {
+            name: 'Rejected',
+            value: requestDistribution.rejected,
+            color: REJECTED_COLOR,
+        },
+        {
+            name: 'Cancelled',
+            value: requestDistribution.cancelled,
+            color: CANCELLED_COLOR,
+        },
+    ].filter((entry) => entry.value > 0);
 
     return (
         <section
@@ -195,16 +120,16 @@ export function AnalyticsCharts({
                 Usage visualizations
             </h2>
 
-            {/* Row 1: Activity Trends + Distribution */}
+            {/* Row 1: Digital Views Trend + Request Status Distribution */}
             <div className="grid gap-3 lg:grid-cols-3">
                 <Card className="min-w-0 gap-3 py-4 shadow-none lg:col-span-2">
                     <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 px-4">
                         <div>
                             <h3 className="text-sm font-semibold">
-                                Digital Activity Trends
+                                Digital Views Over Time
                             </h3>
                             <p className="text-xs text-muted-foreground">
-                                PDF views and downloads over the selected period
+                                Digital book PDF views over the selected period
                             </p>
                         </div>
 
@@ -233,7 +158,7 @@ export function AnalyticsCharts({
                         {loading ? (
                             <Skeleton className="h-60 w-full" />
                         ) : !hasTrendData ? (
-                            <EmptyChart message="No digital views or downloads recorded in this date range." />
+                            <EmptyChart message="No digital book views recorded in this date range." />
                         ) : (
                             <ResponsiveContainer
                                 width="100%"
@@ -249,7 +174,7 @@ export function AnalyticsCharts({
                                         left: 0,
                                     }}
                                     accessibilityLayer
-                                    title="Digital Activity Trends"
+                                    title="Digital Views Over Time"
                                 >
                                     <defs>
                                         <linearGradient
@@ -267,24 +192,6 @@ export function AnalyticsCharts({
                                             <stop
                                                 offset="95%"
                                                 stopColor={VIEW_COLOR}
-                                                stopOpacity={0}
-                                            />
-                                        </linearGradient>
-                                        <linearGradient
-                                            id="digitalDownloadsGradient"
-                                            x1="0"
-                                            y1="0"
-                                            x2="0"
-                                            y2="1"
-                                        >
-                                            <stop
-                                                offset="5%"
-                                                stopColor={DOWNLOAD_COLOR}
-                                                stopOpacity={0.25}
-                                            />
-                                            <stop
-                                                offset="95%"
-                                                stopColor={DOWNLOAD_COLOR}
                                                 stopOpacity={0}
                                             />
                                         </linearGradient>
@@ -328,9 +235,6 @@ export function AnalyticsCharts({
                                             color: 'var(--popover-foreground)',
                                         }}
                                     />
-                                    <Legend
-                                        wrapperStyle={{ fontSize: '0.75rem' }}
-                                    />
                                     <Area
                                         type="monotone"
                                         dataKey="views"
@@ -340,36 +244,27 @@ export function AnalyticsCharts({
                                         strokeWidth={2}
                                         isAnimationActive={false}
                                     />
-                                    <Area
-                                        type="monotone"
-                                        dataKey="downloads"
-                                        name="Downloads"
-                                        stroke={DOWNLOAD_COLOR}
-                                        fill="url(#digitalDownloadsGradient)"
-                                        strokeWidth={2}
-                                        isAnimationActive={false}
-                                    />
                                 </AreaChart>
                             </ResponsiveContainer>
                         )}
                     </CardContent>
                 </Card>
 
-                {/* Activity Distribution Donut */}
+                {/* Digital Borrowing Requests Status Donut */}
                 <Card className="min-w-0 gap-3 py-4 shadow-none">
                     <CardHeader className="px-4">
                         <h3 className="text-sm font-semibold">
-                            Activity Distribution
+                            Digital Request Status
                         </h3>
                         <p className="text-xs text-muted-foreground">
-                            Proportion of views vs. downloads
+                            Breakdown of digital borrowing requests in period
                         </p>
                     </CardHeader>
                     <CardContent className="space-y-3 px-4">
                         {loading ? (
                             <Skeleton className="h-60 w-full" />
-                        ) : distribution.total === 0 ? (
-                            <EmptyChart message="No digital activity to distribute." />
+                        ) : requestDistribution.total === 0 ? (
+                            <EmptyChart message="No digital borrowing requests in this period." />
                         ) : (
                             <>
                                 <ResponsiveContainer
@@ -379,7 +274,7 @@ export function AnalyticsCharts({
                                 >
                                     <PieChart
                                         accessibilityLayer
-                                        title="Activity Distribution"
+                                        title="Digital Request Status"
                                     >
                                         <Pie
                                             data={pieData}
@@ -407,51 +302,48 @@ export function AnalyticsCharts({
                                 </ResponsiveContainer>
 
                                 <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-xs">
-                                    <div className="space-y-0.5">
-                                        <div className="flex items-center gap-1.5 text-muted-foreground">
-                                            <span
-                                                aria-hidden="true"
-                                                className="inline-block size-2.5 rounded-xs"
-                                                style={{
-                                                    backgroundColor: VIEW_COLOR,
-                                                }}
-                                            />
-                                            Views
-                                        </div>
-                                        <p className="font-semibold tabular-nums">
-                                            {distribution.views.toLocaleString()}{' '}
-                                            <span className="font-normal text-muted-foreground">
-                                                (
-                                                {distribution.viewPercentage.toFixed(
-                                                    1,
-                                                )}
-                                                %)
+                                    {[
+                                        {
+                                            label: 'Approved',
+                                            value: requestDistribution.approved,
+                                            color: APPROVED_COLOR,
+                                        },
+                                        {
+                                            label: 'Pending',
+                                            value: requestDistribution.pending,
+                                            color: PENDING_COLOR,
+                                        },
+                                        {
+                                            label: 'Rejected',
+                                            value: requestDistribution.rejected,
+                                            color: REJECTED_COLOR,
+                                        },
+                                        {
+                                            label: 'Cancelled',
+                                            value: requestDistribution.cancelled,
+                                            color: CANCELLED_COLOR,
+                                        },
+                                    ].map((item) => (
+                                        <div
+                                            key={item.label}
+                                            className="flex items-center justify-between gap-1"
+                                        >
+                                            <span className="flex items-center gap-1.5 text-muted-foreground">
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="inline-block size-2.5 rounded-xs"
+                                                    style={{
+                                                        backgroundColor:
+                                                            item.color,
+                                                    }}
+                                                />
+                                                {item.label}
                                             </span>
-                                        </p>
-                                    </div>
-                                    <div className="space-y-0.5">
-                                        <div className="flex items-center gap-1.5 text-muted-foreground">
-                                            <span
-                                                aria-hidden="true"
-                                                className="inline-block size-2.5 rounded-xs"
-                                                style={{
-                                                    backgroundColor:
-                                                        DOWNLOAD_COLOR,
-                                                }}
-                                            />
-                                            Downloads
-                                        </div>
-                                        <p className="font-semibold tabular-nums">
-                                            {distribution.downloads.toLocaleString()}{' '}
-                                            <span className="font-normal text-muted-foreground">
-                                                (
-                                                {distribution.downloadPercentage.toFixed(
-                                                    1,
-                                                )}
-                                                %)
+                                            <span className="font-semibold tabular-nums">
+                                                {item.value.toLocaleString()}
                                             </span>
-                                        </p>
-                                    </div>
+                                        </div>
+                                    ))}
                                 </div>
                             </>
                         )}
@@ -459,68 +351,58 @@ export function AnalyticsCharts({
                 </Card>
             </div>
 
-            {/* Row 2: Views vs. Downloads by Book */}
+            {/* Row 2: Most Accessed Books */}
             <Card className="min-w-0 gap-3 py-4 shadow-none">
                 <CardHeader className="px-4">
                     <h3 className="text-sm font-semibold">
-                        Views vs. Downloads by Book
+                        Most Accessed Books
                     </h3>
                     <p className="text-xs text-muted-foreground">
-                        Side-by-side comparison for the top digital books in the
-                        selected period
+                        Ranked by total digital PDF views in the selected period
                     </p>
                 </CardHeader>
                 <CardContent className="px-4">
                     {loading ? (
-                        <Skeleton className="h-60 w-full" />
-                    ) : viewsVsDownloads.length === 0 ? (
-                        <EmptyChart message="No book-level view or download comparisons available for this period." />
+                        <Skeleton className="h-56 w-full" />
+                    ) : mostAccessedBooks.length === 0 ? (
+                        <EmptyChart message="No digital book views recorded in this period." />
                     ) : (
                         <ResponsiveContainer
                             width="100%"
-                            height={250}
+                            height={240}
                             minWidth={0}
                         >
                             <BarChart
-                                data={viewsVsDownloads}
+                                data={mostAccessedBooks}
+                                layout="vertical"
                                 margin={{
-                                    top: 8,
-                                    right: 12,
-                                    bottom: 8,
-                                    left: 0,
+                                    top: 4,
+                                    right: 16,
+                                    bottom: 4,
+                                    left: 4,
                                 }}
                                 accessibilityLayer
-                                title="Views vs Downloads by Book"
+                                title="Most Accessed Books"
                             >
                                 <CartesianGrid
                                     strokeDasharray="3 3"
-                                    vertical={false}
+                                    horizontal={false}
                                     stroke="var(--border)"
                                 />
                                 <XAxis
-                                    dataKey="shortTitle"
+                                    type="number"
                                     tick={axisTick}
-                                    tickLine={false}
-                                    axisLine={false}
-                                    interval={0}
-                                    angle={
-                                        viewsVsDownloads.length > 4 ? -15 : 0
-                                    }
-                                    textAnchor={
-                                        viewsVsDownloads.length > 4
-                                            ? 'end'
-                                            : 'middle'
-                                    }
-                                    height={
-                                        viewsVsDownloads.length > 4 ? 54 : 30
-                                    }
-                                />
-                                <YAxis
-                                    tick={axisTick}
-                                    width={36}
                                     tickLine={false}
                                     axisLine={false}
                                     allowDecimals={false}
+                                />
+                                <YAxis
+                                    type="category"
+                                    dataKey="shortTitle"
+                                    width={150}
+                                    tick={axisTick}
+                                    tickLine={false}
+                                    axisLine={false}
                                 />
                                 <Tooltip
                                     contentStyle={tooltipStyle}
@@ -529,7 +411,7 @@ export function AnalyticsCharts({
                                     }}
                                     labelFormatter={(_, payload) => {
                                         const item = payload?.[0]?.payload as
-                                            | DigitalComparisonPoint
+                                            | DigitalRankedChartPoint
                                             | undefined;
                                         return item ? item.title : '';
                                     }}
@@ -538,23 +420,12 @@ export function AnalyticsCharts({
                                         opacity: 0.4,
                                     }}
                                 />
-                                <Legend
-                                    wrapperStyle={{ fontSize: '0.75rem' }}
-                                />
                                 <Bar
-                                    dataKey="views"
+                                    dataKey="count"
                                     name="Views"
                                     fill={VIEW_COLOR}
-                                    radius={[4, 4, 0, 0]}
-                                    maxBarSize={28}
-                                    isAnimationActive={false}
-                                />
-                                <Bar
-                                    dataKey="downloads"
-                                    name="Downloads"
-                                    fill={DOWNLOAD_COLOR}
-                                    radius={[4, 4, 0, 0]}
-                                    maxBarSize={28}
+                                    radius={[0, 4, 4, 0]}
+                                    maxBarSize={22}
                                     isAnimationActive={false}
                                 />
                             </BarChart>
@@ -562,28 +433,6 @@ export function AnalyticsCharts({
                     )}
                 </CardContent>
             </Card>
-
-            {/* Row 3: Most Accessed & Most Downloaded Ranked Charts */}
-            <div className="grid gap-3 lg:grid-cols-2">
-                <RankedHorizontalBarChart
-                    title="Most Accessed Books"
-                    subtitle="Ranked by total digital PDF views"
-                    data={mostAccessedBooks}
-                    barColor={VIEW_COLOR}
-                    metricName="Views"
-                    emptyMessage="No digital book views recorded in this period."
-                    loading={loading}
-                />
-                <RankedHorizontalBarChart
-                    title="Most Downloaded Books"
-                    subtitle="Ranked by successful PDF downloads"
-                    data={mostDownloadedBooks}
-                    barColor={DOWNLOAD_COLOR}
-                    metricName="Downloads"
-                    emptyMessage="No digital book downloads recorded in this period."
-                    loading={loading}
-                />
-            </div>
         </section>
     );
 }

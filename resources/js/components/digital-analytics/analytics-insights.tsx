@@ -1,11 +1,5 @@
 import { Link } from '@inertiajs/react';
-import {
-    BookMarked,
-    Clock,
-    Sparkles,
-    TrendingDown,
-    TrendingUp,
-} from 'lucide-react';
+import { BookMarked, CheckCircle2, Clock, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -40,32 +34,30 @@ export function AnalyticsInsights({
                 Collection insights
             </h2>
 
-            {/* Quick engagement metrics */}
             <div className="grid gap-3 md:grid-cols-3">
                 <Card className="py-4 shadow-none">
                     <CardContent className="space-y-1 px-4">
                         <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                            <TrendingUp
+                            <CheckCircle2
                                 className="size-3.5 text-primary"
                                 aria-hidden="true"
                             />
-                            Download conversion rate
+                            Digital request approval rate
                         </div>
                         {loading ? (
                             <Skeleton className="h-7 w-20" />
-                        ) : insights.downloadConversionRate !== null ? (
+                        ) : insights.approvalRate !== null ? (
                             <>
                                 <p className="text-xl font-semibold tabular-nums">
-                                    {insights.downloadConversionRate.toFixed(1)}
-                                    %
+                                    {insights.approvalRate.toFixed(1)}%
                                 </p>
                                 <p className="text-xs text-muted-foreground">
-                                    Downloads per digital PDF view
+                                    Approved among reviewed digital requests
                                 </p>
                             </>
                         ) : (
                             <p className="text-sm text-muted-foreground">
-                                No views in this period
+                                No reviewed requests in this period
                             </p>
                         )}
                     </CardContent>
@@ -91,7 +83,7 @@ export function AnalyticsInsights({
                                     {insights.engagedDigitalBooks.toLocaleString()}{' '}
                                     of{' '}
                                     {insights.totalDigitalBooks.toLocaleString()}{' '}
-                                    active digital titles accessed
+                                    active digital titles viewed
                                 </p>
                             </>
                         ) : (
@@ -133,134 +125,66 @@ export function AnalyticsInsights({
                 </Card>
             </div>
 
-            {/* Actionable lists */}
-            <div className="grid gap-3 lg:grid-cols-2">
-                <Card className="gap-3 py-4 shadow-none">
-                    <CardHeader className="px-4">
-                        <div className="flex items-center justify-between gap-2">
-                            <h3 className="flex items-center gap-2 text-sm font-semibold">
-                                <TrendingDown
-                                    className="size-4 text-amber-600 dark:text-amber-400"
-                                    aria-hidden="true"
-                                />
-                                High views, low downloads
-                            </h3>
-                            <Badge variant="secondary" className="text-xs">
-                                {insights.highViewsLowDownloads.length}
-                            </Badge>
+            <Card className="gap-3 py-4 shadow-none">
+                <CardHeader className="px-4">
+                    <div className="flex items-center justify-between gap-2">
+                        <h3 className="flex items-center gap-2 text-sm font-semibold">
+                            <BookMarked
+                                className="size-4 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            Digital books without engagement
+                        </h3>
+                        <Badge variant="secondary" className="text-xs">
+                            {insights.zeroEngagementCount.toLocaleString()}
+                        </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                        Active digital titles with zero PDF views during this
+                        period.
+                    </p>
+                </CardHeader>
+                <CardContent className="px-4">
+                    {loading ? (
+                        <div className="space-y-2">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                            Titles frequently previewed online with fewer than
-                            40% downloaded.
+                    ) : insights.zeroEngagementBooks.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                            Every active digital book received views during this
+                            period.
                         </p>
-                    </CardHeader>
-                    <CardContent className="px-4">
-                        {loading ? (
-                            <div className="space-y-2">
-                                <Skeleton className="h-10 w-full" />
-                                <Skeleton className="h-10 w-full" />
-                            </div>
-                        ) : insights.highViewsLowDownloads.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">
-                                No titles currently match this pattern for the
-                                selected period.
-                            </p>
-                        ) : (
-                            <ul className="divide-y divide-border">
-                                {insights.highViewsLowDownloads.map((book) => (
-                                    <li
-                                        key={book.id}
-                                        className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                                    >
-                                        <div className="min-w-0">
-                                            <Link
-                                                href={book.href}
-                                                className="block truncate text-sm font-medium text-foreground hover:text-primary hover:underline"
-                                            >
-                                                {book.title}
-                                            </Link>
-                                            <p className="truncate text-xs text-muted-foreground">
-                                                {book.author}
-                                            </p>
-                                        </div>
-                                        <div className="shrink-0 text-right text-xs tabular-nums">
-                                            <p className="font-medium text-foreground">
-                                                {book.views} views &middot;{' '}
-                                                {book.downloads} downloads
-                                            </p>
-                                            <p className="text-muted-foreground">
-                                                {book.downloadRate.toFixed(0)}%
-                                                download rate
-                                            </p>
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </CardContent>
-                </Card>
-
-                <Card className="gap-3 py-4 shadow-none">
-                    <CardHeader className="px-4">
-                        <div className="flex items-center justify-between gap-2">
-                            <h3 className="flex items-center gap-2 text-sm font-semibold">
-                                <BookMarked
-                                    className="size-4 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                                Digital books without engagement
-                            </h3>
-                            <Badge variant="secondary" className="text-xs">
-                                {insights.zeroEngagementCount.toLocaleString()}
-                            </Badge>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                            Active digital titles with zero views or downloads
-                            during this period.
-                        </p>
-                    </CardHeader>
-                    <CardContent className="px-4">
-                        {loading ? (
-                            <div className="space-y-2">
-                                <Skeleton className="h-10 w-full" />
-                                <Skeleton className="h-10 w-full" />
-                            </div>
-                        ) : insights.zeroEngagementBooks.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">
-                                Every active digital book received engagement
-                                during this period.
-                            </p>
-                        ) : (
-                            <ul className="divide-y divide-border">
-                                {insights.zeroEngagementBooks.map((book) => (
-                                    <li
-                                        key={book.id}
-                                        className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                                    >
-                                        <div className="min-w-0">
-                                            <Link
-                                                href={book.href}
-                                                className="block truncate text-sm font-medium text-foreground hover:text-primary hover:underline"
-                                            >
-                                                {book.title}
-                                            </Link>
-                                            <p className="truncate text-xs text-muted-foreground">
-                                                {book.author}
-                                            </p>
-                                        </div>
+                    ) : (
+                        <ul className="divide-y divide-border">
+                            {insights.zeroEngagementBooks.map((book) => (
+                                <li
+                                    key={book.id}
+                                    className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                                >
+                                    <div className="min-w-0">
                                         <Link
                                             href={book.href}
-                                            className="shrink-0 text-xs font-medium text-primary hover:underline"
+                                            className="block truncate text-sm font-medium text-foreground hover:text-primary hover:underline"
                                         >
-                                            View title
+                                            {book.title}
                                         </Link>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </CardContent>
-                </Card>
-            </div>
+                                        <p className="truncate text-xs text-muted-foreground">
+                                            {book.author}
+                                        </p>
+                                    </div>
+                                    <Link
+                                        href={book.href}
+                                        className="shrink-0 text-xs font-medium text-primary hover:underline"
+                                    >
+                                        View title
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </CardContent>
+            </Card>
         </section>
     );
 }

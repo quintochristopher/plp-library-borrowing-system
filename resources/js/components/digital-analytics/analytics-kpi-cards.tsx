@@ -3,9 +3,8 @@ import {
     ArrowDownRight,
     ArrowUpRight,
     BookOpen,
-    Download,
+    CheckCircle2,
     Eye,
-    FileDown,
     Minus,
     Users,
 } from 'lucide-react';
@@ -192,7 +191,7 @@ export function AnalyticsKpiCards({
                 Overview
             </h2>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <MetricKpiCard
                     label="Total Digital Views"
                     metric={summary.totalViews}
@@ -201,9 +200,9 @@ export function AnalyticsKpiCards({
                     loading={loading}
                 />
                 <MetricKpiCard
-                    label="Total Downloads"
-                    metric={summary.totalDownloads}
-                    icon={Download}
+                    label="Approved Digital Borrows"
+                    metric={summary.approvedDigitalBorrows}
+                    icon={CheckCircle2}
                     accentClass="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                     loading={loading}
                 />
@@ -214,9 +213,6 @@ export function AnalyticsKpiCards({
                     accentClass="bg-amber-500/10 text-amber-600 dark:text-amber-400"
                     loading={loading}
                 />
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-2">
                 <FeaturedBookKpiCard
                     label="Most Accessed Book"
                     book={summary.mostAccessedBook}
@@ -225,18 +221,6 @@ export function AnalyticsKpiCards({
                     }
                     icon={BookOpen}
                     accentClass="bg-primary/10 text-primary"
-                    loading={loading}
-                />
-                <FeaturedBookKpiCard
-                    label="Most Downloaded Book"
-                    book={summary.mostDownloadedBook}
-                    unitLabel={
-                        summary.mostDownloadedBook?.count === 1
-                            ? 'download'
-                            : 'downloads'
-                    }
-                    icon={FileDown}
-                    accentClass="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                     loading={loading}
                 />
             </div>

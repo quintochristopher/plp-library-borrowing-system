@@ -26,7 +26,6 @@
             padding: 0;
         }
 
-        /* Running Header & Footer (appear on pages 2..N; cover hides them with white overlay or z-index) */
         .running-header {
             position: fixed;
             top: -52px;
@@ -76,7 +75,6 @@
             color: #64748b;
         }
 
-        /* Page 1 Cover */
         .cover-page {
             position: relative;
             width: 100%;
@@ -212,7 +210,6 @@
             color: #64748b;
         }
 
-        /* Section Layout */
         .section-page {
             page-break-before: always;
         }
@@ -253,7 +250,6 @@
             letter-spacing: 0.1px;
         }
 
-        /* KPI Summary Grid */
         .kpi-grid {
             width: 100%;
             border-collapse: separate;
@@ -307,7 +303,6 @@
             font-weight: normal;
         }
 
-        /* Callout / Narrative Boxes */
         .narrative-box {
             background-color: #f8fafc;
             border: 1px solid #e2e8f0;
@@ -328,7 +323,6 @@
             margin-bottom: 0;
         }
 
-        /* Data Tables */
         table.data-table {
             width: 100%;
             border-collapse: collapse;
@@ -404,12 +398,6 @@
             color: #166534;
         }
 
-        .badge-download {
-            background-color: #ccfbf1;
-            color: #0f766e;
-        }
-
-        /* Chart Frames */
         .chart-frame {
             border: 1px solid #e2e8f0;
             border-radius: 4px;
@@ -449,7 +437,6 @@
             margin: 8px 0 14px 0;
         }
 
-        /* Insights & Recommendations */
         .insight-block {
             border: 1px solid #e2e8f0;
             border-radius: 4px;
@@ -524,7 +511,6 @@
         $firstSectionRendered = false;
     @endphp
 
-    {{-- Running Header & Footer for Content Pages --}}
     <div class="running-header">
         <table class="running-header-table">
             <tr>
@@ -544,9 +530,7 @@
         {{ $meta['confidentiality'] }} &middot; Generated {{ $meta['generatedDateShort'] }}
     </div>
 
-    {{-- ===================================================================== --}}
-    {{-- PAGE 1: OFFICIAL REPORT COVER                                         --}}
-    {{-- ===================================================================== --}}
+    {{-- PAGE 1: OFFICIAL REPORT COVER --}}
     <div class="cover-page">
         <div class="cover-top-band"></div>
         <div class="cover-accent-strip"></div>
@@ -564,8 +548,8 @@
             <p class="cover-eyebrow">Official Institutional Analytics Report</p>
             <h1 class="cover-title">{{ $meta['title'] }}</h1>
             <p class="cover-subtitle">
-                Comprehensive assessment of digital book PDF viewing, downloading, user engagement,
-                and collection utilization recorded by the {{ $meta['systemName'] }}.
+                Comprehensive assessment of digital book PDF viewing, administrator-approved digital borrowing,
+                user engagement, and collection utilization recorded by the {{ $meta['systemName'] }}.
             </p>
             <div class="cover-divider"></div>
 
@@ -581,10 +565,6 @@
                             {{ $meta['periodLabel'] }}<br>
                             <span style="color: #64748b; font-size: 8.4pt;">{{ $meta['periodRangeText'] }}</span>
                         </td>
-                    </tr>
-                    <tr>
-                        <td class="cover-meta-label">Activity Scope</td>
-                        <td class="cover-meta-value">{{ $meta['activityTypeLabel'] }}</td>
                     </tr>
                     <tr>
                         <td class="cover-meta-label">Date &amp; Time Generated</td>
@@ -607,17 +587,15 @@
         </div>
     </div>
 
-    {{-- ===================================================================== --}}
-    {{-- PAGE 2: EXECUTIVE SUMMARY                                             --}}
-    {{-- ===================================================================== --}}
+    {{-- EXECUTIVE SUMMARY --}}
     @if ($sections['executive_summary'])
         <div class="section-page {{ ! $firstSectionRendered ? 'first-content-page' : '' }}">
             @php $firstSectionRendered = true; @endphp
             <p class="section-eyebrow">Section 01</p>
             <h2 class="section-title">Executive Summary</h2>
             <p class="section-intro">
-                Summary of digital resource engagement recorded between <strong>{{ $meta['periodRangeText'] }}</strong>
-                under filter scope: <strong>{{ $meta['activityTypeLabel'] }}</strong>.
+                Summary of digital resource viewing and borrowing activity recorded between
+                <strong>{{ $meta['periodRangeText'] }}</strong>.
             </p>
 
             <table class="kpi-grid">
@@ -636,15 +614,15 @@
                         </p>
                     </td>
                     <td class="kpi-card teal">
-                        <p class="kpi-card-label">Total PDF Downloads</p>
-                        <p class="kpi-card-value">{{ number_format($summary['totalDownloads']['value']) }}</p>
+                        <p class="kpi-card-label">Approved Digital Borrows</p>
+                        <p class="kpi-card-value">{{ number_format($summary['approvedDigitalBorrows']['value']) }}</p>
                         <p class="kpi-card-sub">
-                            @if ($summary['totalDownloads']['changePercent'] !== null)
-                                <span class="{{ $summary['totalDownloads']['changePercent'] >= 0 ? 'delta-up' : 'delta-down' }}">
-                                    {{ $formatDelta($summary['totalDownloads']) }}
+                            @if ($summary['approvedDigitalBorrows']['changePercent'] !== null)
+                                <span class="{{ $summary['approvedDigitalBorrows']['changePercent'] >= 0 ? 'delta-up' : 'delta-down' }}">
+                                    {{ $formatDelta($summary['approvedDigitalBorrows']) }}
                                 </span> vs. prior period
                             @else
-                                Successful PDF downloads
+                                Admin-approved viewing grants
                             @endif
                         </p>
                     </td>
@@ -692,36 +670,24 @@
                         </td>
                     </tr>
                     <tr>
-                        <td class="cell-primary">Most Downloaded Digital Book</td>
-                        <td>
-                            @if ($summary['mostDownloadedBook'])
-                                <strong>{{ $summary['mostDownloadedBook']['title'] }}</strong>
-                                by {{ $summary['mostDownloadedBook']['author'] }}
-                                ({{ number_format($summary['mostDownloadedBook']['downloads']) }} downloads)
-                            @else
-                                No PDF downloads recorded in this period.
-                            @endif
-                        </td>
-                    </tr>
-                    <tr>
                         <td class="cell-primary">Digital Collection Engagement</td>
                         <td>
                             @if ($insights['engagementRate'] !== null)
                                 <strong>{{ number_format((float) $insights['engagementRate'], 1) }}%</strong>
-                                ({{ number_format($insights['engagedDigitalBooks']) }} of {{ number_format($insights['totalDigitalBooks']) }} active digital titles accessed)
+                                ({{ number_format($insights['engagedDigitalBooks']) }} of {{ number_format($insights['totalDigitalBooks']) }} active digital titles viewed)
                             @else
                                 No active digital titles currently cataloged.
                             @endif
                         </td>
                     </tr>
                     <tr>
-                        <td class="cell-primary">Download Conversion Rate</td>
+                        <td class="cell-primary">Digital Request Approval Rate</td>
                         <td>
-                            @if ($insights['downloadConversionRate'] !== null)
-                                <strong>{{ number_format((float) $insights['downloadConversionRate'], 1) }}%</strong>
-                                (downloads relative to total digital PDF views)
+                            @if ($insights['approvalRate'] !== null)
+                                <strong>{{ number_format((float) $insights['approvalRate'], 1) }}%</strong>
+                                (approved among reviewed digital borrowing requests)
                             @else
-                                Not applicable (no digital views recorded in period).
+                                No digital borrowing requests reviewed in period.
                             @endif
                         </td>
                     </tr>
@@ -730,9 +696,7 @@
         </div>
     @endif
 
-    {{-- ===================================================================== --}}
-    {{-- PAGE 3: STATISTICAL OVERVIEW                                          --}}
-    {{-- ===================================================================== --}}
+    {{-- STATISTICAL OVERVIEW --}}
     @if ($sections['overview_statistics'])
         <div class="section-page {{ ! $firstSectionRendered ? 'first-content-page' : '' }}">
             @php $firstSectionRendered = true; @endphp
@@ -755,10 +719,10 @@
                 </thead>
                 <tbody>
                     <tr>
-                        <td class="cell-primary">Total Views</td>
+                        <td class="cell-primary">Total Digital Views</td>
                         <td>
-                            Total recorded digital book viewing activities
-                            <span class="cell-muted">Basis: Activity count</span>
+                            Total recorded digital book PDF viewing events
+                            <span class="cell-muted">Basis: View count</span>
                         </td>
                         <td class="num cell-primary">{{ number_format($summary['totalViews']['value']) }}</td>
                         <td class="num">{{ number_format($summary['totalViews']['previous']) }}</td>
@@ -773,17 +737,17 @@
                         </td>
                     </tr>
                     <tr>
-                        <td class="cell-primary">Total Downloads</td>
+                        <td class="cell-primary">Approved Digital Borrows</td>
                         <td>
-                            Total successful PDF file downloads
-                            <span class="cell-muted">Basis: Activity count</span>
+                            Digital borrowing requests approved by administrators
+                            <span class="cell-muted">Basis: Approved requests</span>
                         </td>
-                        <td class="num cell-primary">{{ number_format($summary['totalDownloads']['value']) }}</td>
-                        <td class="num">{{ number_format($summary['totalDownloads']['previous']) }}</td>
+                        <td class="num cell-primary">{{ number_format($summary['approvedDigitalBorrows']['value']) }}</td>
+                        <td class="num">{{ number_format($summary['approvedDigitalBorrows']['previous']) }}</td>
                         <td class="num">
-                            @if ($summary['totalDownloads']['changePercent'] !== null)
-                                <span class="{{ $summary['totalDownloads']['changePercent'] >= 0 ? 'delta-up' : 'delta-down' }}">
-                                    {{ $formatDelta($summary['totalDownloads']) }}
+                            @if ($summary['approvedDigitalBorrows']['changePercent'] !== null)
+                                <span class="{{ $summary['approvedDigitalBorrows']['changePercent'] >= 0 ? 'delta-up' : 'delta-down' }}">
+                                    {{ $formatDelta($summary['approvedDigitalBorrows']) }}
                                 </span>
                             @else
                                 <span style="color: #64748b;">N/A</span>
@@ -793,7 +757,7 @@
                     <tr>
                         <td class="cell-primary">Unique Users</td>
                         <td>
-                            Distinct authenticated users who accessed digital resources
+                            Distinct authenticated users who viewed digital resources
                             <span class="cell-muted">Basis: Distinct user IDs</span>
                         </td>
                         <td class="num cell-primary">{{ number_format($summary['uniqueUsers']['value']) }}</td>
@@ -808,195 +772,96 @@
                             @endif
                         </td>
                     </tr>
-                    <tr>
-                        <td class="cell-primary">Total Activities</td>
-                        <td>
-                            Combined recorded digital views and PDF downloads
-                            <span class="cell-muted">Basis: Total interactions</span>
-                        </td>
-                        <td class="num cell-primary">{{ number_format($summary['totalActivities']['value']) }}</td>
-                        <td class="num">{{ number_format($summary['totalActivities']['previous']) }}</td>
-                        <td class="num">
-                            @if ($summary['totalActivities']['changePercent'] !== null)
-                                <span class="{{ $summary['totalActivities']['changePercent'] >= 0 ? 'delta-up' : 'delta-down' }}">
-                                    {{ $formatDelta($summary['totalActivities']) }}
-                                </span>
-                            @else
-                                <span style="color: #64748b;">N/A</span>
-                            @endif
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="cell-primary">Most Accessed Book</td>
-                        <td>
-                            Digital book with the highest number of recorded views
-                            <span class="cell-muted">Basis: Ranked view total</span>
-                        </td>
-                        <td class="num" colspan="3" style="text-align: left;">
-                            @if ($summary['mostAccessedBook'])
-                                <strong>{{ $summary['mostAccessedBook']['title'] }}</strong>
-                                ({{ number_format($summary['mostAccessedBook']['views']) }} views)
-                            @else
-                                <span style="color: #64748b;">None recorded</span>
-                            @endif
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="cell-primary">Most Downloaded Book</td>
-                        <td>
-                            Digital book with the highest number of PDF downloads
-                            <span class="cell-muted">Basis: Ranked download total</span>
-                        </td>
-                        <td class="num" colspan="3" style="text-align: left;">
-                            @if ($summary['mostDownloadedBook'])
-                                <strong>{{ $summary['mostDownloadedBook']['title'] }}</strong>
-                                ({{ number_format($summary['mostDownloadedBook']['downloads']) }} downloads)
-                            @else
-                                <span style="color: #64748b;">None recorded</span>
-                            @endif
-                        </td>
-                    </tr>
                 </tbody>
             </table>
-
-            <p style="font-size: 8pt; color: #64748b; margin-top: 6px;">
-                Note: Percentage change is displayed as "N/A" when the prior equivalent reporting period recorded zero activity
-                for the corresponding metric. All date boundaries are evaluated in Philippine Time (Asia/Manila, UTC+8).
-            </p>
         </div>
     @endif
 
-    {{-- ===================================================================== --}}
-    {{-- PAGE 4: DIGITAL ACTIVITY TRENDS (CHARTS)                              --}}
-    {{-- ===================================================================== --}}
+    {{-- ACTIVITY TRENDS & VISUALIZATIONS --}}
     @if ($sections['activity_trends'])
         <div class="section-page {{ ! $firstSectionRendered ? 'first-content-page' : '' }}">
             @php $firstSectionRendered = true; @endphp
             <p class="section-eyebrow">Section 03</p>
             <h2 class="section-title">Digital Activity Trends</h2>
             <p class="section-intro">
-                Visual analysis of digital book engagement grouped by <strong>{{ strtolower($meta['intervalLabel']) }}</strong> intervals
-                for {{ $meta['periodLabel'] }}.
+                Visual distribution of digital PDF views and digital borrowing request outcomes across
+                <strong>{{ $meta['periodRangeText'] }}</strong> ({{ $meta['intervalLabel'] }} interval).
             </p>
 
             <div class="chart-frame">
-                <p class="chart-title">1. Digital Activity Over Time ({{ $meta['intervalLabel'] }})</p>
-                <p class="chart-caption">Recorded views and downloads across the selected reporting period.</p>
+                <p class="chart-title">Digital Views Over Time</p>
+                <p class="chart-caption">Recorded PDF view activity grouped by {{ strtolower($meta['intervalLabel']) }} interval.</p>
                 @if ($charts['trends'])
-                    <img src="{{ $charts['trends'] }}" alt="Digital Activity Over Time" class="chart-img">
+                    <img class="chart-img" src="{{ $charts['trends'] }}" alt="Digital Views Over Time">
                 @else
-                    <div class="empty-state">No time-series activity data available for this reporting period.</div>
+                    <div class="empty-state">No digital book views recorded during this period.</div>
                 @endif
             </div>
 
-            <div class="chart-frame">
-                <p class="chart-title">2. Views vs. Downloads by Book</p>
-                <p class="chart-caption">Comparison of viewing and downloading volumes across top digital titles.</p>
-                @if ($charts['viewsVsDownloads'])
-                    <img src="{{ $charts['viewsVsDownloads'] }}" alt="Views vs Downloads" class="chart-img">
-                @else
-                    <div class="empty-state">No book-level view or download comparisons available for this period.</div>
-                @endif
-            </div>
+            @if ($charts['mostAccessed'])
+                <div class="chart-frame">
+                    <p class="chart-title">Top Viewed Digital Books</p>
+                    <p class="chart-caption">Leading titles ranked by total PDF views during the selected period.</p>
+                    <img class="chart-img" src="{{ $charts['mostAccessed'] }}" alt="Top Viewed Digital Books">
+                </div>
+            @endif
 
-            <div class="chart-frame">
-                <p class="chart-title">3. Activity Distribution</p>
-                <p class="chart-caption">Proportion of digital book views relative to PDF downloads.</p>
-                @if ($charts['distribution'])
-                    <img src="{{ $charts['distribution'] }}" alt="Activity Distribution" class="chart-img" style="max-width: 480px; margin: 0 auto;">
-                @else
-                    <div class="empty-state">No digital activities recorded to compute distribution.</div>
-                @endif
-            </div>
+            @if ($charts['requestDistribution'])
+                <div class="chart-frame">
+                    <p class="chart-title">Digital Borrowing Request Status</p>
+                    <p class="chart-caption">Distribution of borrower digital access requests submitted in this period.</p>
+                    <img class="chart-img" src="{{ $charts['requestDistribution'] }}" alt="Digital Request Status Distribution" style="max-width: 460px;">
+                </div>
+            @endif
         </div>
     @endif
 
-    {{-- ===================================================================== --}}
-    {{-- PAGE 5: POPULAR DIGITAL RESOURCES                                     --}}
-    {{-- ===================================================================== --}}
-    @if ($sections['most_accessed_books'] || $sections['most_downloaded_books'])
+    {{-- MOST ACCESSED BOOKS --}}
+    @if ($sections['most_accessed_books'])
         <div class="section-page {{ ! $firstSectionRendered ? 'first-content-page' : '' }}">
             @php $firstSectionRendered = true; @endphp
             <p class="section-eyebrow">Section 04</p>
-            <h2 class="section-title">Popular Digital Resources</h2>
+            <h2 class="section-title">Most Accessed Digital Books</h2>
             <p class="section-intro">
-                Ranked titles based on recorded digital engagement during <strong>{{ $meta['periodRangeText'] }}</strong>.
+                Ranked listing of top viewed digital titles recorded between <strong>{{ $meta['periodRangeText'] }}</strong>.
             </p>
 
-            @if ($sections['most_accessed_books'])
-                <h3 class="subsection-title">Most Accessed Books (by Views)</h3>
-                @if (count($mostAccessedBooks) > 0)
-                    <table class="data-table">
-                        <thead>
+            @if (count($mostAccessedBooks) > 0)
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th class="center" style="width: 10%;">Rank</th>
+                            <th style="width: 48%;">Book Title</th>
+                            <th style="width: 28%;">Author</th>
+                            <th class="num" style="width: 14%;">Views</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($mostAccessedBooks as $book)
                             <tr>
-                                <th class="center" style="width: 8%;">Rank</th>
-                                <th style="width: 44%;">Book Title</th>
-                                <th style="width: 24%;">Author</th>
-                                <th class="num" style="width: 12%;">Views</th>
-                                <th class="num" style="width: 12%;">Downloads</th>
+                                <td class="center cell-primary">#{{ $book['rank'] }}</td>
+                                <td class="cell-primary">{{ $book['title'] }}</td>
+                                <td>{{ $book['author'] }}</td>
+                                <td class="num cell-primary">{{ number_format($book['views']) }}</td>
                             </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($mostAccessedBooks as $book)
-                                <tr>
-                                    <td class="center cell-primary">#{{ $book['rank'] }}</td>
-                                    <td class="cell-primary">{{ $book['title'] }}</td>
-                                    <td>{{ $book['author'] }}</td>
-                                    <td class="num cell-primary">{{ number_format($book['views']) }}</td>
-                                    <td class="num">{{ number_format($book['downloads']) }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                @else
-                    <div class="empty-state">No digital book views were recorded under the selected filters.</div>
-                @endif
-            @endif
-
-            @if ($sections['most_downloaded_books'])
-                <h3 class="subsection-title">Most Downloaded Books (by Downloads)</h3>
-                @if (count($mostDownloadedBooks) > 0)
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th class="center" style="width: 8%;">Rank</th>
-                                <th style="width: 44%;">Book Title</th>
-                                <th style="width: 24%;">Author</th>
-                                <th class="num" style="width: 12%;">Downloads</th>
-                                <th class="num" style="width: 12%;">Views</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($mostDownloadedBooks as $book)
-                                <tr>
-                                    <td class="center cell-primary">#{{ $book['rank'] }}</td>
-                                    <td class="cell-primary">{{ $book['title'] }}</td>
-                                    <td>{{ $book['author'] }}</td>
-                                    <td class="num cell-primary">{{ number_format($book['downloads']) }}</td>
-                                    <td class="num">{{ number_format($book['views']) }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                @else
-                    <div class="empty-state">No PDF downloads were recorded under the selected filters.</div>
-                @endif
+                        @endforeach
+                    </tbody>
+                </table>
+            @else
+                <div class="empty-state">No digital book views were recorded under the selected period.</div>
             @endif
         </div>
     @endif
 
-    {{-- ===================================================================== --}}
-    {{-- PAGE 6+: DETAILED ACTIVITY RECORDS                                    --}}
-    {{-- ===================================================================== --}}
+    {{-- DETAILED VIEW RECORDS --}}
     @if ($sections['detailed_records'])
         <div class="section-page {{ ! $firstSectionRendered ? 'first-content-page' : '' }}">
             @php $firstSectionRendered = true; @endphp
             <p class="section-eyebrow">Section 05</p>
-            <h2 class="section-title">Detailed Activity Records</h2>
+            <h2 class="section-title">Detailed View Records</h2>
             <p class="section-intro">
-                Complete log of all <strong>{{ number_format(count($records)) }}</strong> matching digital resource
-                {{ count($records) === 1 ? 'record' : 'records' }} for {{ $meta['periodRangeText'] }}
-                ({{ $meta['activityTypeLabel'] }}).
+                Complete log of all <strong>{{ number_format(count($records)) }}</strong> digital book PDF
+                {{ count($records) === 1 ? 'view' : 'views' }} for {{ $meta['periodRangeText'] }}.
             </p>
 
             @if (count($records) > 0)
@@ -1006,7 +871,7 @@
                             <th class="center" style="width: 7%;">No.</th>
                             <th style="width: 35%;">Book Title</th>
                             <th style="width: 24%;">User</th>
-                            <th class="center" style="width: 13%;">Activity Type</th>
+                            <th class="center" style="width: 13%;">Activity</th>
                             <th class="num" style="width: 21%;">Date and Time</th>
                         </tr>
                     </thead>
@@ -1025,9 +890,7 @@
                                     <span class="cell-muted">{{ $record['user_meta'] }}</span>
                                 </td>
                                 <td class="center">
-                                    <span class="badge {{ $record['activity_type'] === 'Download' ? 'badge-download' : 'badge-view' }}">
-                                        {{ $record['activity_type'] }}
-                                    </span>
+                                    <span class="badge badge-view">{{ $record['activity_type'] }}</span>
                                 </td>
                                 <td class="num" style="white-space: nowrap;">{{ $record['occurred_at'] }}</td>
                             </tr>
@@ -1036,15 +899,13 @@
                 </table>
             @else
                 <div class="empty-state">
-                    No digital book activity records matched the selected reporting period and activity type filter.
+                    No digital book view records matched the selected reporting period.
                 </div>
             @endif
         </div>
     @endif
 
-    {{-- ===================================================================== --}}
-    {{-- FINAL SECTION: ANALYTICAL INSIGHTS AND RECOMMENDATIONS                --}}
-    {{-- ===================================================================== --}}
+    {{-- ANALYTICAL INSIGHTS --}}
     @if ($sections['analytical_insights'])
         <div class="section-page {{ ! $firstSectionRendered ? 'first-content-page' : '' }}">
             @php $firstSectionRendered = true; @endphp
@@ -1073,35 +934,9 @@
                 </ul>
             </div>
 
-            @if (count($insights['highViewsLowDownloads']) > 0)
-                <h3 class="subsection-title">Titles with High Views &amp; Comparatively Low Downloads</h3>
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 44%;">Book Title</th>
-                            <th style="width: 26%;">Author</th>
-                            <th class="num" style="width: 10%;">Views</th>
-                            <th class="num" style="width: 10%;">Downloads</th>
-                            <th class="num" style="width: 10%;">Rate</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($insights['highViewsLowDownloads'] as $book)
-                            <tr>
-                                <td class="cell-primary">{{ $book['title'] }}</td>
-                                <td>{{ $book['author'] }}</td>
-                                <td class="num">{{ number_format($book['views']) }}</td>
-                                <td class="num">{{ number_format($book['downloads']) }}</td>
-                                <td class="num">{{ number_format((float) $book['downloadRate'], 0) }}%</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            @endif
-
             @if ($insights['zeroEngagementCount'] > 0)
                 <h3 class="subsection-title">
-                    Active Digital Titles Without Engagement ({{ number_format($insights['zeroEngagementCount']) }})
+                    Active Digital Titles Without Views ({{ number_format($insights['zeroEngagementCount']) }})
                 </h3>
                 <table class="data-table">
                     <thead>
@@ -1138,7 +973,6 @@
         </div>
     @endif
 
-    {{-- Exact Page X of Y numbering on pages 2..N via DomPDF canvas script --}}
     <script type="text/php">
         if (isset($pdf)) {
             $pdf->page_script('

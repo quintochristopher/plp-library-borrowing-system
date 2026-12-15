@@ -1,3 +1,4 @@
+import type { DigitalBorrowingEffectiveStatus } from '@/types/borrowing';
 import type { ReportPagination } from '@/types/reporting';
 
 export type DigitalDateRangePreset =
@@ -10,20 +11,16 @@ export type DigitalDateRangePreset =
 
 export type DigitalTrendInterval = 'daily' | 'weekly' | 'monthly';
 
-export type DigitalActivityTypeFilter = 'all' | 'view' | 'download';
-
 export type DigitalActivitySortColumn =
     | 'occurred_at'
     | 'book_title'
-    | 'user_name'
-    | 'activity_type';
+    | 'user_name';
 
 export type DigitalAnalyticsFilters = {
     range: DigitalDateRangePreset;
     start_date: string;
     end_date: string;
     interval: DigitalTrendInterval;
-    type: DigitalActivityTypeFilter;
     search: string;
     sort: DigitalActivitySortColumn;
     direction: 'asc' | 'desc';
@@ -45,27 +42,15 @@ export type DigitalRankedBookSummary = {
 
 export type DigitalAnalyticsSummary = {
     totalViews: DigitalKpiMetric;
-    totalDownloads: DigitalKpiMetric;
     uniqueUsers: DigitalKpiMetric;
+    approvedDigitalBorrows: DigitalKpiMetric;
+    pendingDigitalRequests: number;
     mostAccessedBook: DigitalRankedBookSummary | null;
-    mostDownloadedBook: DigitalRankedBookSummary | null;
 };
 
 export type DigitalTrendPoint = {
     date: string;
     views: number;
-    downloads: number;
-    total: number;
-};
-
-export type DigitalComparisonPoint = {
-    bookId: number;
-    title: string;
-    shortTitle: string;
-    views: number;
-    downloads: number;
-    total: number;
-    href: string;
 };
 
 export type DigitalRankedChartPoint = {
@@ -77,22 +62,12 @@ export type DigitalRankedChartPoint = {
     href: string;
 };
 
-export type DigitalDistribution = {
-    views: number;
-    downloads: number;
+export type DigitalRequestDistribution = {
+    approved: number;
+    pending: number;
+    rejected: number;
+    cancelled: number;
     total: number;
-    viewPercentage: number;
-    downloadPercentage: number;
-};
-
-export type DigitalHighViewLowDownloadBook = {
-    id: number;
-    title: string;
-    author: string;
-    views: number;
-    downloads: number;
-    downloadRate: number;
-    href: string;
 };
 
 export type DigitalZeroEngagementBook = {
@@ -103,20 +78,19 @@ export type DigitalZeroEngagementBook = {
 };
 
 export type DigitalAnalyticsInsights = {
-    downloadConversionRate: number | null;
+    approvalRate: number | null;
     totalDigitalBooks: number;
     engagedDigitalBooks: number;
     engagementRate: number | null;
     peakDay: string | null;
     peakHour: number | null;
-    highViewsLowDownloads: DigitalHighViewLowDownloadBook[];
     zeroEngagementCount: number;
     zeroEngagementBooks: DigitalZeroEngagementBook[];
 };
 
 export type DigitalActivityRecord = {
     id: number;
-    activity_type: 'view' | 'download';
+    activity_type: 'view';
     occurred_at: string;
     occurred_at_formatted: string;
     book: {
@@ -133,6 +107,51 @@ export type DigitalActivityRecord = {
     };
 };
 
+export type DigitalBorrowingRequestItem = {
+    id: number;
+    status: DigitalBorrowingEffectiveStatus;
+    raw_status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+    is_active_access: boolean;
+    is_expired: boolean;
+    requested_at: string;
+    requested_at_formatted: string;
+    reviewed_at_formatted: string | null;
+    access_duration_days: number | null;
+    expires_at: string | null;
+    expires_at_formatted: string | null;
+    rejection_reason: string | null;
+    approve_url: string | null;
+    reject_url: string | null;
+    borrower: {
+        id: number;
+        name: string;
+        student_id: string | null;
+        email: string;
+    };
+    book: {
+        id: number;
+        title: string;
+        author: string;
+        href: string;
+    };
+    reviewer: {
+        id: number;
+        name: string;
+    } | null;
+};
+
+export type PaginatedDigitalBorrowingRequests = ReportPagination & {
+    from?: number | null;
+    to?: number | null;
+    per_page?: number;
+    data: DigitalBorrowingRequestItem[];
+};
+
+export type DigitalRequestFilters = {
+    status: string;
+    search: string;
+};
+
 export type DigitalUsageAnalyticsPayload = {
     filters: DigitalAnalyticsFilters;
     period: {
@@ -146,10 +165,8 @@ export type DigitalUsageAnalyticsPayload = {
     summary: DigitalAnalyticsSummary;
     charts: {
         trends: DigitalTrendPoint[];
-        viewsVsDownloads: DigitalComparisonPoint[];
         mostAccessedBooks: DigitalRankedChartPoint[];
-        mostDownloadedBooks: DigitalRankedChartPoint[];
-        distribution: DigitalDistribution;
+        requestDistribution: DigitalRequestDistribution;
     };
     insights: DigitalAnalyticsInsights;
     activities: ReportPagination & {
@@ -164,5 +181,10 @@ export type DigitalUsageAnalyticsPageProps = {
     analyticsUrl: string;
     reportUrl: string;
     analytics: DigitalUsageAnalyticsPayload;
+    canReviewDigitalRequests: boolean;
+    activeTab: 'requests' | 'analytics';
+    pendingDigitalRequestsCount: number;
+    digitalRequests: PaginatedDigitalBorrowingRequests | null;
+    requestFilters: DigitalRequestFilters;
     error?: string | null;
 };

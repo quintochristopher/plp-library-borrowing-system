@@ -81,9 +81,7 @@ export function AnalyticsFilterBar({
     };
 
     const hasCustomFilters =
-        filters.range !== '30d' ||
-        filters.type !== 'all' ||
-        filters.search !== '';
+        filters.range !== '30d' || filters.search !== '';
 
     return (
         <Card className="py-4 shadow-none">

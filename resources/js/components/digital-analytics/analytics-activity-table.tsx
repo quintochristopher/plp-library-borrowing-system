@@ -3,7 +3,6 @@ import {
     ArrowDown,
     ArrowUp,
     ArrowUpDown,
-    Download,
     Eye,
     FileSearch,
     Search,
@@ -27,7 +26,6 @@ import {
 import type {
     DigitalActivityRecord,
     DigitalActivitySortColumn,
-    DigitalActivityTypeFilter,
     DigitalAnalyticsFilters,
 } from '@/types/digital-analytics';
 import type { ReportPagination } from '@/types/reporting';
@@ -43,12 +41,6 @@ type AnalyticsActivityTableProps = {
     loading: boolean;
     onFilterChange: (patch: Partial<DigitalAnalyticsFilters>) => void;
 };
-
-const TYPE_OPTIONS: { value: DigitalActivityTypeFilter; label: string }[] = [
-    { value: 'all', label: 'All' },
-    { value: 'view', label: 'Views' },
-    { value: 'download', label: 'Downloads' },
-];
 
 function SortButton({
     column,
@@ -131,7 +123,7 @@ export function AnalyticsActivityTable({
                             id="digital-analytics-records-heading"
                             className="text-base font-semibold"
                         >
-                            Activity Records
+                            Digital View Records
                         </h2>
                         <p className="text-xs text-muted-foreground">
                             {activities.total.toLocaleString()}{' '}
@@ -140,69 +132,44 @@ export function AnalyticsActivityTable({
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                        <div
-                            role="group"
-                            aria-label="Filter by activity type"
-                            className="inline-flex rounded-md bg-muted p-0.5"
-                        >
-                            {TYPE_OPTIONS.map((option) => (
+                    <form
+                        onSubmit={handleSearchSubmit}
+                        className="flex items-center gap-1.5"
+                    >
+                        <div className="relative">
+                            <Search
+                                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <Input
+                                type="search"
+                                value={searchInput}
+                                onChange={(e) => setSearchInput(e.target.value)}
+                                placeholder="Search book or user..."
+                                aria-label="Search by book title or user"
+                                className="h-9 w-52 pr-8 pl-8 text-xs sm:w-64"
+                            />
+                            {searchInput && (
                                 <button
-                                    key={option.value}
                                     type="button"
-                                    disabled={loading}
-                                    aria-pressed={filters.type === option.value}
-                                    onClick={() =>
-                                        onFilterChange({ type: option.value })
-                                    }
-                                    className="min-h-8 rounded-sm px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50 aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+                                    onClick={handleClearSearch}
+                                    aria-label="Clear search"
+                                    className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                                 >
-                                    {option.label}
+                                    <X className="size-3.5" />
                                 </button>
-                            ))}
+                            )}
                         </div>
-
-                        <form
-                            onSubmit={handleSearchSubmit}
-                            className="flex items-center gap-1.5"
+                        <Button
+                            type="submit"
+                            variant="outline"
+                            size="sm"
+                            disabled={loading}
+                            className="h-9"
                         >
-                            <div className="relative">
-                                <Search
-                                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                                <Input
-                                    type="search"
-                                    value={searchInput}
-                                    onChange={(e) =>
-                                        setSearchInput(e.target.value)
-                                    }
-                                    placeholder="Search book or user..."
-                                    aria-label="Search by book title or user"
-                                    className="h-9 w-52 pr-8 pl-8 text-xs sm:w-64"
-                                />
-                                {searchInput && (
-                                    <button
-                                        type="button"
-                                        onClick={handleClearSearch}
-                                        aria-label="Clear search"
-                                        className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                                    >
-                                        <X className="size-3.5" />
-                                    </button>
-                                )}
-                            </div>
-                            <Button
-                                type="submit"
-                                variant="outline"
-                                size="sm"
-                                disabled={loading}
-                                className="h-9"
-                            >
-                                Search
-                            </Button>
-                        </form>
-                    </div>
+                            Search
+                        </Button>
+                    </form>
                 </CardHeader>
 
                 <CardContent className="space-y-4 px-4">
@@ -219,11 +186,11 @@ export function AnalyticsActivityTable({
                                 aria-hidden="true"
                             />
                             <p className="text-sm font-medium text-foreground">
-                                No digital activity records found
+                                No digital view records found
                             </p>
                             <p className="max-w-sm text-xs text-muted-foreground">
                                 Try expanding the date range or clearing your
-                                search and activity type filters.
+                                search filter.
                             </p>
                         </div>
                     ) : (
@@ -254,17 +221,7 @@ export function AnalyticsActivityTable({
                                                     onSort={handleSort}
                                                 />
                                             </TableHead>
-                                            <TableHead>
-                                                <SortButton
-                                                    column="activity_type"
-                                                    label="Activity Type"
-                                                    currentSort={filters.sort}
-                                                    currentDirection={
-                                                        filters.direction
-                                                    }
-                                                    onSort={handleSort}
-                                                />
-                                            </TableHead>
+                                            <TableHead>Activity</TableHead>
                                             <TableHead className="text-right">
                                                 <SortButton
                                                     column="occurred_at"
@@ -308,30 +265,16 @@ export function AnalyticsActivityTable({
                                                     </div>
                                                 </TableCell>
                                                 <TableCell>
-                                                    {record.activity_type ===
-                                                    'download' ? (
-                                                        <Badge
-                                                            variant="secondary"
-                                                            className="gap-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                                                        >
-                                                            <Download
-                                                                className="size-3"
-                                                                aria-hidden="true"
-                                                            />
-                                                            Download
-                                                        </Badge>
-                                                    ) : (
-                                                        <Badge
-                                                            variant="secondary"
-                                                            className="gap-1 bg-primary/10 text-primary"
-                                                        >
-                                                            <Eye
-                                                                className="size-3"
-                                                                aria-hidden="true"
-                                                            />
-                                                            View
-                                                        </Badge>
-                                                    )}
+                                                    <Badge
+                                                        variant="secondary"
+                                                        className="gap-1 bg-primary/10 text-primary"
+                                                    >
+                                                        <Eye
+                                                            className="size-3"
+                                                            aria-hidden="true"
+                                                        />
+                                                        View
+                                                    </Badge>
                                                 </TableCell>
                                                 <TableCell className="text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                                                     {

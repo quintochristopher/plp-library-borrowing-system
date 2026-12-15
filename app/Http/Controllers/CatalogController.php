@@ -7,6 +7,8 @@ use App\Models\Book;
 use App\Models\BookCategory;
 use App\Services\CatalogBookMedia;
 use App\Services\DigitalActivityLogger;
+use App\Services\DigitalBorrowingService;
+use App\Services\DigitalUsageAnalyticsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -49,7 +51,7 @@ class CatalogController extends Controller
         ]);
     }
 
-    public function show(Request $request, Book $book): Response
+    public function show(Request $request, Book $book, DigitalBorrowingService $digitalBorrowing): Response
     {
         $canManage = $request->user()->can('manage-books');
         abort_if($book->is_archived && ! $canManage, 404);
@@ -59,6 +61,14 @@ class CatalogController extends Controller
         $openRequest = $canRequest
             ? $user->borrowingRequests()->whereBelongsTo($book)->open()->first()
             : null;
+
+        $canRequestDigital = $user->can('request-digital-borrowing');
+        $latestDigitalRequest = $canRequestDigital
+            ? $digitalBorrowing->latestForUserAndBook($user, $book)
+            : null;
+        $hasDigitalCopy = ! $book->is_archived
+            && $book->digitalFile !== null
+            && $book->digitalFile->existsOnDisk();
 
         return Inertia::render('books/show', [
             'book' => $this->bookProps($book),
@@ -71,37 +81,58 @@ class CatalogController extends Controller
                 'hasActiveRequest' => $openRequest !== null,
                 'activeRequestStatus' => $openRequest?->status->value,
             ],
+            'digitalBorrowing' => [
+                'canRequest' => $canRequestDigital,
+                'canViewDirectly' => $user->isStaff(),
+                'hasActiveAccess' => $hasDigitalCopy && $digitalBorrowing->hasActiveAccess($user, $book),
+                'requestUrl' => route('books.digital-requests.store', $book, absolute: false),
+                'latestRequest' => $latestDigitalRequest !== null ? [
+                    'id' => $latestDigitalRequest->id,
+                    'status' => $latestDigitalRequest->effectiveStatus(),
+                    'requested_at' => $latestDigitalRequest->requested_at->toIso8601String(),
+                    'expires_at' => $latestDigitalRequest->expires_at?->toIso8601String(),
+                    'expires_at_formatted' => $latestDigitalRequest->expires_at
+                        ? $latestDigitalRequest->expires_at->toImmutable()->setTimezone(DigitalUsageAnalyticsService::TIMEZONE)->format('M j, Y · g:i A').' PHT'
+                        : null,
+                    'access_duration_days' => $latestDigitalRequest->access_duration_days,
+                    'rejection_reason' => $latestDigitalRequest->rejection_reason,
+                    'cancel_url' => $latestDigitalRequest->status->value === 'pending'
+                        ? route('borrower.digital-requests.cancel', $latestDigitalRequest, absolute: false)
+                        : null,
+                ] : null,
+            ],
         ]);
     }
 
-    public function preview(Request $request, Book $book, DigitalActivityLogger $activityLogger): StreamedResponse
-    {
-        abort_if($book->is_archived && ! $request->user()->can('manage-books'), 404);
+    public function preview(
+        Request $request,
+        Book $book,
+        DigitalActivityLogger $activityLogger,
+        DigitalBorrowingService $digitalBorrowing,
+    ): StreamedResponse {
+        $user = $request->user();
+        abort_if($book->is_archived && ! $user->can('manage-books'), 404);
 
         $digitalFile = $book->digitalFile;
         abort_if($digitalFile === null || ! $digitalFile->existsOnDisk(), 404, 'Digital file is not available on disk.');
+
+        abort_unless(
+            $digitalBorrowing->hasActiveAccess($user, $book),
+            403,
+            'You need an active approved digital borrowing request to view this PDF.',
+        );
 
         $activityLogger->record($request, $book, $digitalFile, DigitalActivityType::View);
 
         return Storage::disk('local')->response(
             $digitalFile->file_path,
             $digitalFile->original_name,
-            ['Content-Type' => 'application/pdf'],
-        );
-    }
-
-    public function download(Request $request, Book $book, DigitalActivityLogger $activityLogger): StreamedResponse
-    {
-        abort_if($book->is_archived && ! $request->user()->can('manage-books'), 404);
-
-        $digitalFile = $book->digitalFile;
-        abort_if($digitalFile === null || ! $digitalFile->existsOnDisk(), 404, 'Digital file is not available on disk.');
-
-        $activityLogger->record($request, $book, $digitalFile, DigitalActivityType::Download);
-
-        return Storage::disk('local')->download(
-            $digitalFile->file_path,
-            $digitalFile->original_name,
+            [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => sprintf('inline; filename="%s"', addslashes($digitalFile->original_name)),
+                'Cache-Control' => 'no-store, private',
+                'X-Content-Type-Options' => 'nosniff',
+            ],
         );
     }
 
@@ -295,7 +326,6 @@ class CatalogController extends Controller
                 'original_name' => $book->digitalFile->original_name,
                 'file_size' => $book->digitalFile->file_size,
                 'preview_url' => route('books.preview', $book, absolute: false),
-                'download_url' => route('books.download', $book, absolute: false),
             ] : null,
         ];
     }

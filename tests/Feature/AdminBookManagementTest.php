@@ -43,7 +43,7 @@ class AdminBookManagementTest extends TestCase
         $this->patchJson($restoreUrl)->assertForbidden();
         $this->actingAs($borrower)->patchJson($restoreUrl)->assertForbidden();
         $this->getJson(route('books.show', $book))->assertNotFound();
-        $this->getJson(route('books.download', $book))->assertNotFound();
+        $this->getJson(route('books.preview', $book))->assertNotFound();
 
         $this->actingAs($administrator)->get($archiveUrl)->assertInertia(fn (Assert $page) => $page
             ->where('permissions.canRestore', true)
@@ -61,7 +61,9 @@ class AdminBookManagementTest extends TestCase
         $this->actingAs($borrower)->get(route('books.index'))->assertInertia(fn (Assert $page) => $page
             ->where('books.data.0.id', $book->id)
             ->where('books.data.0.available_copies', 1));
-        $this->get(route('books.download', $book))->assertDownload('Archived Title.pdf');
+        // Borrower cannot preview directly without an approved digital borrowing request; admin can preview.
+        $this->get(route('books.preview', $book))->assertForbidden();
+        $this->actingAs($administrator)->get(route('books.preview', $book))->assertOk();
     }
 
     public function test_admin_can_upload_and_replace_book_files_without_exposing_pdfs(): void
@@ -115,7 +117,9 @@ class AdminBookManagementTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('book.cover_url', $book->cover_url)
                 ->where('book.digital_file.original_name', 'Replacement.pdf'));
-        $this->get(route('books.download', $book))->assertDownload('Replacement.pdf');
+        $this->actingAs($administrator)->get(route('books.preview', $book))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
     }
 
     public function test_only_admin_can_remove_saved_book_files_on_update(): void
@@ -171,7 +175,7 @@ class AdminBookManagementTest extends TestCase
         $public->assertMissing($cover);
         $private->assertMissing($pdf);
         $this->assertSame($copy->id, $book->physicalCopies()->sole()->id);
-        $this->get(route('books.download', $book))->assertNotFound();
+        $this->get(route('books.preview', $book))->assertNotFound();
         $this->get($editUrl)->assertInertia(fn (Assert $page) => $page
             ->where('hasUploadedCover', false)
             ->where('currentPdf', null));
