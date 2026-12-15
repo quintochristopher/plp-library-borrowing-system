@@ -1,12 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import {
-    CheckCircle2,
-    Clock,
-    Inbox,
-    Search,
-    X,
-    XCircle,
-} from 'lucide-react';
+import { CheckCircle2, Clock, Inbox, Search, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { ResultsPagination } from '@/components/reports/results-pagination';
@@ -181,7 +174,7 @@ export function DigitalBorrowingRequestsPanel({
             className="space-y-4"
         >
             <Card className="gap-4 py-4 shadow-none">
-                <CardHeader className="flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between">
+                <CardHeader className="flex-col gap-4 px-4">
                     <div>
                         <h2
                             id="digital-borrowing-requests-heading"
@@ -196,46 +189,12 @@ export function DigitalBorrowingRequestsPanel({
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Select
-                            value={filters.status}
-                            onValueChange={(value) =>
-                                onFilterChange({ status: value })
-                            }
-                            disabled={loading || processing}
-                        >
-                            <SelectTrigger
-                                aria-label="Filter digital requests by status"
-                                className="h-9 w-40 text-xs"
-                            >
-                                <SelectValue placeholder="Status" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="pending">Pending</SelectItem>
-                                <SelectItem value="active">
-                                    Active access
-                                </SelectItem>
-                                <SelectItem value="expired">Expired</SelectItem>
-                                <SelectItem value="approved">
-                                    All approved
-                                </SelectItem>
-                                <SelectItem value="rejected">
-                                    Rejected
-                                </SelectItem>
-                                <SelectItem value="cancelled">
-                                    Cancelled
-                                </SelectItem>
-                                <SelectItem value="all">
-                                    All statuses
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                         <form
                             onSubmit={handleSearchSubmit}
-                            className="flex items-center gap-1.5"
+                            className="flex w-full items-center gap-1.5 sm:max-w-sm"
                         >
-                            <div className="relative">
+                            <div className="relative flex-1">
                                 <Search
                                     className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
                                     aria-hidden="true"
@@ -248,7 +207,7 @@ export function DigitalBorrowingRequestsPanel({
                                     }
                                     placeholder="Search borrower or book..."
                                     aria-label="Search digital borrowing requests"
-                                    className="h-9 w-52 pr-8 pl-8 text-xs sm:w-64"
+                                    className="h-9 w-full pr-8 pl-8 text-xs"
                                 />
                                 {searchInput && (
                                     <button
@@ -266,11 +225,58 @@ export function DigitalBorrowingRequestsPanel({
                                 variant="outline"
                                 size="sm"
                                 disabled={loading}
-                                className="h-9"
+                                className="h-9 shrink-0"
                             >
                                 Search
                             </Button>
                         </form>
+
+                        <div className="flex w-full flex-col gap-1.5 sm:w-48">
+                            <Label
+                                htmlFor="digital-request-status-filter"
+                                className="text-xs font-medium text-muted-foreground"
+                            >
+                                Status
+                            </Label>
+                            <Select
+                                value={filters.status}
+                                onValueChange={(value) =>
+                                    onFilterChange({ status: value })
+                                }
+                                disabled={loading || processing}
+                            >
+                                <SelectTrigger
+                                    id="digital-request-status-filter"
+                                    aria-label="Filter digital requests by status"
+                                    className="h-9 w-full text-xs"
+                                >
+                                    <SelectValue placeholder="Status" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="pending">
+                                        Pending
+                                    </SelectItem>
+                                    <SelectItem value="active">
+                                        Active access
+                                    </SelectItem>
+                                    <SelectItem value="expired">
+                                        Expired
+                                    </SelectItem>
+                                    <SelectItem value="approved">
+                                        All approved
+                                    </SelectItem>
+                                    <SelectItem value="rejected">
+                                        Rejected
+                                    </SelectItem>
+                                    <SelectItem value="cancelled">
+                                        Cancelled
+                                    </SelectItem>
+                                    <SelectItem value="all">
+                                        All statuses
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
                 </CardHeader>
 
@@ -484,7 +490,9 @@ export function DigitalBorrowingRequestsPanel({
                         <DialogDescription>
                             {selectedRequest && (
                                 <>
-                                    <strong>{selectedRequest.book.title}</strong>{' '}
+                                    <strong>
+                                        {selectedRequest.book.title}
+                                    </strong>{' '}
                                     requested by{' '}
                                     <strong>
                                         {selectedRequest.borrower.name}
