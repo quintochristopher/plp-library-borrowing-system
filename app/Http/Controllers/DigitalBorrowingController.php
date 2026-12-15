@@ -23,7 +23,7 @@ class DigitalBorrowingController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => 'Digital borrowing request submitted. An administrator will review it shortly.',
+            'message' => 'Digital borrowing request submitted. Library staff will review it shortly.',
             'action' => [
                 'label' => 'View my requests',
                 'href' => route('borrower.requests.index', ['tab' => 'digital'], absolute: false),

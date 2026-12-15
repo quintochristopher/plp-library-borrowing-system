@@ -69,7 +69,7 @@ const DIGITAL_STEPS = [
     {
         icon: Clock,
         title: 'Pending',
-        description: 'An administrator reviews your digital borrowing request.',
+        description: 'Library staff review your digital borrowing request.',
     },
     {
         icon: CheckCircle2,
