@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Enums\DigitalActivityType;
+use App\Enums\DigitalBorrowingRequestStatus;
 use App\Models\Book;
 use App\Models\DigitalBookActivity;
 use App\Models\DigitalBookFile;
+use App\Models\DigitalBorrowingRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -40,25 +43,70 @@ class DigitalUsageAnalyticsTest extends TestCase
         return $book->load('digitalFile');
     }
 
-    public function test_viewing_catalog_details_does_not_record_view_until_pdf_is_opened(): void
+    public function test_pdf_download_route_is_removed_and_borrower_requires_admin_approval_to_view(): void
     {
         $this->withoutVite();
         Storage::fake('local');
 
+        $this->assertFalse(Route::has('books.download'));
+
+        $admin = User::factory()->administrator()->create();
+        $librarian = User::factory()->librarian()->create();
         $student = User::factory()->create();
         $book = $this->createDigitalBook('Clean Architecture');
 
-        // Visiting the book details page must not record a PDF view.
+        // Visiting book details does not record a view and shows no active access yet.
         $this->actingAs($student)
             ->get(route('books.show', $book))
-            ->assertOk();
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('digitalBorrowing.canRequest', true)
+                ->where('digitalBorrowing.hasActiveAccess', false));
 
-        $this->assertDatabaseCount('digital_book_activities', 0);
-
-        // Opening the PDF preview records a view activity.
+        // Direct preview is forbidden before approval.
         $this->actingAs($student)
             ->get(route('books.preview', $book))
-            ->assertOk();
+            ->assertForbidden();
+
+        // Borrower submits a digital borrowing request.
+        $this->actingAs($student)
+            ->post(route('books.digital-requests.store', $book))
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $digitalRequest = DigitalBorrowingRequest::query()->sole();
+        $this->assertSame(DigitalBorrowingRequestStatus::Pending, $digitalRequest->status);
+
+        // Duplicate request while pending is rejected.
+        $this->actingAs($student)
+            ->post(route('books.digital-requests.store', $book))
+            ->assertSessionHasErrors('digital_borrowing');
+
+        // Librarian CANNOT approve or reject digital borrowing requests.
+        $this->actingAs($librarian)
+            ->post(route('staff.digital-borrowing.requests.approve', $digitalRequest), ['duration_days' => 5])
+            ->assertForbidden();
+        $this->actingAs($librarian)
+            ->post(route('staff.digital-borrowing.requests.reject', $digitalRequest), ['reason' => 'No'])
+            ->assertForbidden();
+
+        // Administrator approves the request for 5 days.
+        $this->actingAs($admin)
+            ->post(route('staff.digital-borrowing.requests.approve', $digitalRequest), ['duration_days' => 5])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $digitalRequest->refresh();
+        $this->assertSame(DigitalBorrowingRequestStatus::Approved, $digitalRequest->status);
+        $this->assertSame(5, $digitalRequest->access_duration_days);
+        $this->assertNotNull($digitalRequest->expires_at);
+        $this->assertTrue($digitalRequest->isActiveAccess());
+
+        // Borrower can now view the PDF inline and a view activity is recorded.
+        $this->actingAs($student)
+            ->get(route('books.preview', $book))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
 
         $this->assertDatabaseCount('digital_book_activities', 1);
         $this->assertDatabaseHas('digital_book_activities', [
@@ -67,6 +115,58 @@ class DigitalUsageAnalyticsTest extends TestCase
             'digital_book_file_id' => $book->digitalFile->id,
             'activity_type' => DigitalActivityType::View->value,
         ]);
+
+        // Once the viewing window expires, borrower is blocked again and may submit a new request.
+        $this->travel(6)->days();
+        $this->actingAs($student)
+            ->get(route('books.preview', $book))
+            ->assertForbidden();
+
+        $this->actingAs($student)
+            ->post(route('books.digital-requests.store', $book))
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('digital_borrowing_requests', 2);
+    }
+
+    public function test_admin_can_reject_and_borrower_can_cancel_digital_borrowing_requests(): void
+    {
+        Storage::fake('local');
+
+        $admin = User::factory()->administrator()->create();
+        $studentA = User::factory()->create();
+        $studentB = User::factory()->create();
+        $book = $this->createDigitalBook('Distributed Systems');
+
+        // Borrower A submits and cancels.
+        $this->actingAs($studentA)->post(route('books.digital-requests.store', $book))->assertRedirect();
+        $reqA = DigitalBorrowingRequest::query()->where('user_id', $studentA->id)->sole();
+
+        // Borrower B cannot cancel Borrower A's request.
+        $this->actingAs($studentB)
+            ->patch(route('borrower.digital-requests.cancel', $reqA))
+            ->assertForbidden();
+
+        $this->actingAs($studentA)
+            ->patch(route('borrower.digital-requests.cancel', $reqA))
+            ->assertRedirect();
+        $this->assertSame(DigitalBorrowingRequestStatus::Cancelled, $reqA->refresh()->status);
+
+        // Borrower B submits and Admin rejects with a reason.
+        $this->actingAs($studentB)->post(route('books.digital-requests.store', $book))->assertRedirect();
+        $reqB = DigitalBorrowingRequest::query()->where('user_id', $studentB->id)->sole();
+
+        $this->actingAs($admin)
+            ->post(route('staff.digital-borrowing.requests.reject', $reqB), ['reason' => 'License quota reached'])
+            ->assertRedirect();
+
+        $reqB->refresh();
+        $this->assertSame(DigitalBorrowingRequestStatus::Rejected, $reqB->status);
+        $this->assertSame('License quota reached', $reqB->rejection_reason);
+
+        // Rejected borrower still cannot preview PDF.
+        $this->actingAs($studentB)->get(route('books.preview', $book))->assertForbidden();
     }
 
     public function test_duplicate_preview_requests_and_range_continuations_are_deduplicated(): void
@@ -74,75 +174,49 @@ class DigitalUsageAnalyticsTest extends TestCase
         Storage::fake('local');
         $this->freezeTime();
 
+        $admin = User::factory()->administrator()->create();
         $student = User::factory()->create();
         $book = $this->createDigitalBook('Design Patterns');
 
-        // First preview logs a view.
+        DigitalBorrowingRequest::query()->create([
+            'user_id' => $student->id,
+            'book_id' => $book->id,
+            'status' => DigitalBorrowingRequestStatus::Approved,
+            'requested_at' => now()->subHour(),
+            'reviewed_by' => $admin->id,
+            'reviewed_at' => now()->subMinutes(30),
+            'access_duration_days' => 3,
+            'expires_at' => now()->addDays(3),
+        ]);
+
         $this->actingAs($student)->get(route('books.preview', $book))->assertOk();
         $this->assertDatabaseCount('digital_book_activities', 1);
 
-        // Immediate duplicate request (e.g. re-render/double fetch) is ignored.
         $this->actingAs($student)->get(route('books.preview', $book))->assertOk();
         $this->assertDatabaseCount('digital_book_activities', 1);
 
-        // Non-zero byte range continuation request after the dedup window is also ignored.
         $this->travel(15)->seconds();
         $this->actingAs($student)
             ->get(route('books.preview', $book), ['Range' => 'bytes=65536-131071'])
             ->assertOk();
         $this->assertDatabaseCount('digital_book_activities', 1);
 
-        // Fresh view request after the dedup window logs a second view.
         $this->actingAs($student)->get(route('books.preview', $book))->assertOk();
         $this->assertDatabaseCount('digital_book_activities', 2);
     }
 
-    public function test_downloading_pdf_records_download_activity_and_failed_attempts_are_not_counted(): void
-    {
-        Storage::fake('local');
-
-        $student = User::factory()->create();
-        $validBook = $this->createDigitalBook('Algorithms Illuminated');
-        $missingFileBook = $this->createDigitalBook('Missing PDF Book', putOnDisk: false);
-
-        // Successful download records a download event.
-        $this->actingAs($student)
-            ->get(route('books.download', $validBook))
-            ->assertOk();
-
-        $this->assertDatabaseCount('digital_book_activities', 1);
-        $this->assertDatabaseHas('digital_book_activities', [
-            'user_id' => $student->id,
-            'book_id' => $validBook->id,
-            'activity_type' => DigitalActivityType::Download->value,
-        ]);
-
-        // Missing file returns 404 and does not record any activity.
-        $this->actingAs($student)
-            ->get(route('books.download', $missingFileBook))
-            ->assertNotFound();
-
-        $this->actingAs($student)
-            ->get(route('books.preview', $missingFileBook))
-            ->assertNotFound();
-
-        $this->assertDatabaseCount('digital_book_activities', 1);
-    }
-
-    public function test_only_administrators_and_librarians_can_access_digital_usage_analytics(): void
+    public function test_only_administrators_see_request_review_queue_while_both_staff_roles_view_analytics(): void
     {
         $this->withoutVite();
 
-        $url = route('staff.digital-usage-analytics');
+        $url = route('staff.digital-borrowing');
 
-        // Guest redirected to login.
         $this->get($url)->assertRedirect(route('login'));
 
-        // Borrower forbidden.
         $borrower = User::factory()->create();
         $this->actingAs($borrower)->get($url)->assertForbidden();
 
-        // Administrator allowed.
+        // Administrator gets request review queue + analytics.
         $admin = User::factory()->administrator()->create();
         $this->actingAs($admin)
             ->get($url)
@@ -150,16 +224,23 @@ class DigitalUsageAnalyticsTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('staff/digital-usage-analytics')
                 ->where('capabilities.canViewDigitalUsageAnalytics', true)
-                ->where('digitalUsageAnalyticsUrl', '/staff/digital-usage-analytics'));
+                ->where('capabilities.canReviewDigitalBorrowingRequests', true)
+                ->where('canReviewDigitalRequests', true)
+                ->where('digitalUsageAnalyticsUrl', '/staff/digital-borrowing')
+                ->where('activeTab', 'requests'));
 
-        // Librarian allowed.
+        // Librarian can view analytics only (cannot review digital requests).
         $librarian = User::factory()->librarian()->create();
         $this->actingAs($librarian)
             ->get($url)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('staff/digital-usage-analytics')
-                ->where('capabilities.canViewDigitalUsageAnalytics', true));
+                ->where('capabilities.canViewDigitalUsageAnalytics', true)
+                ->where('capabilities.canReviewDigitalBorrowingRequests', false)
+                ->where('canReviewDigitalRequests', false)
+                ->where('digitalRequests', null)
+                ->where('activeTab', 'analytics'));
     }
 
     public function test_analytics_dashboard_aggregates_kpis_charts_insights_and_deltas_accurately(): void
@@ -173,12 +254,10 @@ class DigitalUsageAnalyticsTest extends TestCase
         $studentB = User::factory()->create(['name' => 'Ben Cruz', 'student_id' => '2026-0002']);
 
         $bookPopular = $this->createDigitalBook('Operating Systems');
-        $bookDownloadHeavy = $this->createDigitalBook('Database Internals');
-        $bookUnused = $this->createDigitalBook('Discrete Mathematics');
+        $bookSecondary = $this->createDigitalBook('Database Internals');
+        $this->createDigitalBook('Discrete Mathematics');
 
-        // Current 7d period activities (2026-12-08 to 2026-12-14 PHT):
-        // Operating Systems: 3 views, 0 downloads (high views, low downloads)
-        // Database Internals: 1 view, 2 downloads (most downloaded)
+        // Current 7d period views: 4 views across 2 unique users
         DigitalBookActivity::query()->create([
             'user_id' => $studentA->id,
             'book_id' => $bookPopular->id,
@@ -199,24 +278,12 @@ class DigitalUsageAnalyticsTest extends TestCase
         ]);
         DigitalBookActivity::query()->create([
             'user_id' => $studentB->id,
-            'book_id' => $bookDownloadHeavy->id,
+            'book_id' => $bookSecondary->id,
             'activity_type' => DigitalActivityType::View,
             'occurred_at' => Carbon::parse('2026-12-14 03:00:00', 'UTC'),
         ]);
-        DigitalBookActivity::query()->create([
-            'user_id' => $studentA->id,
-            'book_id' => $bookDownloadHeavy->id,
-            'activity_type' => DigitalActivityType::Download,
-            'occurred_at' => Carbon::parse('2026-12-14 04:00:00', 'UTC'),
-        ]);
-        DigitalBookActivity::query()->create([
-            'user_id' => $studentB->id,
-            'book_id' => $bookDownloadHeavy->id,
-            'activity_type' => DigitalActivityType::Download,
-            'occurred_at' => Carbon::parse('2026-12-14 05:00:00', 'UTC'),
-        ]);
 
-        // Previous equivalent 7d period: 2 views, 1 download, 1 unique user
+        // Previous equivalent 7d period: 2 views, 1 unique user
         DigitalBookActivity::query()->create([
             'user_id' => $studentA->id,
             'book_id' => $bookPopular->id,
@@ -229,43 +296,52 @@ class DigitalUsageAnalyticsTest extends TestCase
             'activity_type' => DigitalActivityType::View,
             'occurred_at' => Carbon::parse('2026-12-05 02:00:00', 'UTC'),
         ]);
-        DigitalBookActivity::query()->create([
+
+        // Digital borrowing requests in current period: 1 approved, 1 rejected -> 50% approval rate
+        DigitalBorrowingRequest::query()->create([
             'user_id' => $studentA->id,
-            'book_id' => $bookDownloadHeavy->id,
-            'activity_type' => DigitalActivityType::Download,
-            'occurred_at' => Carbon::parse('2026-12-05 03:00:00', 'UTC'),
+            'book_id' => $bookPopular->id,
+            'status' => DigitalBorrowingRequestStatus::Approved,
+            'requested_at' => Carbon::parse('2026-12-13 01:00:00', 'UTC'),
+            'reviewed_by' => $admin->id,
+            'reviewed_at' => Carbon::parse('2026-12-13 01:30:00', 'UTC'),
+            'access_duration_days' => 3,
+            'expires_at' => Carbon::parse('2026-12-16 01:30:00', 'UTC'),
+        ]);
+        DigitalBorrowingRequest::query()->create([
+            'user_id' => $studentB->id,
+            'book_id' => $bookSecondary->id,
+            'status' => DigitalBorrowingRequestStatus::Rejected,
+            'requested_at' => Carbon::parse('2026-12-13 04:00:00', 'UTC'),
+            'reviewed_by' => $admin->id,
+            'reviewed_at' => Carbon::parse('2026-12-13 04:30:00', 'UTC'),
         ]);
 
         $this->actingAs($admin)
-            ->get(route('staff.digital-usage-analytics', ['range' => '7d']))
+            ->get(route('staff.digital-borrowing', ['tab' => 'analytics', 'range' => '7d']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('staff/digital-usage-analytics')
                 ->where('analytics.summary.totalViews.value', 4)
                 ->where('analytics.summary.totalViews.previous', 2)
                 ->where('analytics.summary.totalViews.changePercent', 100)
-                ->where('analytics.summary.totalDownloads.value', 2)
-                ->where('analytics.summary.totalDownloads.previous', 1)
-                ->where('analytics.summary.totalDownloads.changePercent', 100)
+                ->where('analytics.summary.approvedDigitalBorrows.value', 1)
                 ->where('analytics.summary.uniqueUsers.value', 2)
                 ->where('analytics.summary.uniqueUsers.previous', 1)
                 ->where('analytics.summary.mostAccessedBook.title', 'Operating Systems')
                 ->where('analytics.summary.mostAccessedBook.count', 3)
-                ->where('analytics.summary.mostDownloadedBook.title', 'Database Internals')
-                ->where('analytics.summary.mostDownloadedBook.count', 2)
-                ->where('analytics.charts.distribution.views', 4)
-                ->where('analytics.charts.distribution.downloads', 2)
-                ->where('analytics.charts.distribution.total', 6)
-                ->where('analytics.insights.downloadConversionRate', 50)
+                ->where('analytics.charts.requestDistribution.approved', 1)
+                ->where('analytics.charts.requestDistribution.rejected', 1)
+                ->where('analytics.charts.requestDistribution.total', 2)
+                ->where('analytics.insights.approvalRate', 50)
                 ->where('analytics.insights.totalDigitalBooks', 3)
                 ->where('analytics.insights.engagedDigitalBooks', 2)
                 ->where('analytics.insights.zeroEngagementCount', 1)
                 ->where('analytics.insights.zeroEngagementBooks.0.title', 'Discrete Mathematics')
-                ->where('analytics.insights.highViewsLowDownloads.0.title', 'Operating Systems')
-                ->where('analytics.activities.total', 6));
+                ->where('analytics.activities.total', 4));
     }
 
-    public function test_activity_table_supports_search_type_filter_custom_dates_sorting_and_pagination(): void
+    public function test_activity_table_supports_search_custom_dates_sorting_and_pagination(): void
     {
         $this->withoutVite();
         Storage::fake('local');
@@ -278,7 +354,6 @@ class DigitalUsageAnalyticsTest extends TestCase
         $alphaBook = $this->createDigitalBook('Alpha Networking');
         $zebraBook = $this->createDigitalBook('Zebra Compilers');
 
-        // Create 11 activities in Dec 10-14 so pagination (10 per page) spans 2 pages.
         for ($i = 0; $i < 10; $i++) {
             DigitalBookActivity::query()->create([
                 'user_id' => $alice->id,
@@ -291,28 +366,13 @@ class DigitalUsageAnalyticsTest extends TestCase
         DigitalBookActivity::query()->create([
             'user_id' => $bob->id,
             'book_id' => $zebraBook->id,
-            'activity_type' => DigitalActivityType::Download,
+            'activity_type' => DigitalActivityType::View,
             'occurred_at' => Carbon::parse('2026-12-12 05:00:00', 'UTC'),
         ]);
 
-        // Filter by type=download
-        $this->actingAs($librarian)
-            ->get(route('staff.digital-usage-analytics', [
-                'range' => 'custom',
-                'start_date' => '2026-12-10',
-                'end_date' => '2026-12-14',
-                'type' => 'download',
-            ]))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('analytics.activities.total', 1)
-                ->where('analytics.activities.data.0.book.title', 'Zebra Compilers')
-                ->where('analytics.activities.data.0.user.name', 'Bob Lim')
-                ->where('analytics.activities.data.0.activity_type', 'download'));
-
         // Search by user student_id
         $this->actingAs($librarian)
-            ->get(route('staff.digital-usage-analytics', [
+            ->get(route('staff.digital-borrowing', [
                 'range' => '30d',
                 'search' => '2026-1002',
             ]))
@@ -323,7 +383,7 @@ class DigitalUsageAnalyticsTest extends TestCase
 
         // Sort by book_title ascending + pagination page 2
         $this->actingAs($librarian)
-            ->get(route('staff.digital-usage-analytics', [
+            ->get(route('staff.digital-borrowing', [
                 'range' => '30d',
                 'sort' => 'book_title',
                 'direction' => 'asc',

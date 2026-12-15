@@ -93,7 +93,7 @@ class Book extends Model
     }
 
     /**
-     * The single downloadable PDF of this title (if any).
+     * The single digital PDF of this title (if any).
      *
      * @return HasOne<DigitalBookFile, $this>
      */
@@ -103,13 +103,23 @@ class Book extends Model
     }
 
     /**
-     * Recorded digital PDF view and download events for this title.
+     * Recorded digital PDF view events for this title.
      *
      * @return HasMany<DigitalBookActivity, $this>
      */
     public function digitalActivities(): HasMany
     {
         return $this->hasMany(DigitalBookActivity::class);
+    }
+
+    /**
+     * Digital borrowing requests submitted for this title.
+     *
+     * @return HasMany<DigitalBorrowingRequest, $this>
+     */
+    public function digitalBorrowingRequests(): HasMany
+    {
+        return $this->hasMany(DigitalBorrowingRequest::class);
     }
 
     /**
@@ -281,9 +291,9 @@ class Book extends Model
     }
 
     /**
-     * "Download PDF" is shown only for active titles with a digital file.
+     * Digital PDF is available for viewing/digital borrowing when active and on disk.
      */
-    public function canBeDownloaded(): bool
+    public function hasViewableDigitalFile(): bool
     {
         return ! $this->is_archived && ($this->digitalFile?->existsOnDisk() ?? false);
     }

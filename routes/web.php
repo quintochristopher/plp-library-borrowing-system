@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountManagementController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CirculationController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DigitalBorrowingController;
 use App\Http\Controllers\DigitalUsageAnalyticsController;
 use App\Http\Controllers\LibraryReportingController;
 use App\Http\Controllers\PhysicalBookCopyController;
@@ -40,12 +41,18 @@ Route::middleware(['auth', 'active'])->group(function () {
     // LIBRARIAN & ADMINISTRATOR DASHBOARD
     Route::middleware('role:librarian,administrator')->group(function () {
         Route::get('staff', DashboardController::class)->name('staff.dashboard');
-        Route::get('staff/digital-usage-analytics', [DigitalUsageAnalyticsController::class, 'index'])
+        Route::get('staff/digital-borrowing', [DigitalUsageAnalyticsController::class, 'index'])
             ->middleware('can:view-digital-usage-analytics')
-            ->name('staff.digital-usage-analytics');
-        Route::get('staff/digital-usage-analytics/report', [DigitalUsageAnalyticsController::class, 'exportPdf'])
+            ->name('staff.digital-borrowing');
+        Route::get('staff/digital-borrowing/report', [DigitalUsageAnalyticsController::class, 'exportPdf'])
             ->middleware('can:view-digital-usage-analytics')
-            ->name('staff.digital-usage-analytics.report');
+            ->name('staff.digital-borrowing.report');
+        Route::post('staff/digital-borrowing/requests/{digitalBorrowingRequest}/approve', [DigitalBorrowingController::class, 'approve'])
+            ->middleware('can:review-digital-borrowing-requests')
+            ->name('staff.digital-borrowing.requests.approve');
+        Route::post('staff/digital-borrowing/requests/{digitalBorrowingRequest}/reject', [DigitalBorrowingController::class, 'reject'])
+            ->middleware('can:review-digital-borrowing-requests')
+            ->name('staff.digital-borrowing.requests.reject');
     });
 
     // BORROWING OPERATIONS
@@ -83,14 +90,18 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('books', [CatalogController::class, 'index'])->name('books.index');
     Route::get('books/{book}', [CatalogController::class, 'show'])->name('books.show');
     Route::get('books/{book}/preview', [CatalogController::class, 'preview'])->name('books.preview');
-    Route::get('books/{book}/download', [CatalogController::class, 'download'])->name('books.download');
     Route::post('books/{book}/borrow-requests', [CirculationController::class, 'submit'])
         ->middleware('can:request-physical-borrowing')->name('books.requests.store');
+    Route::post('books/{book}/digital-borrow-requests', [DigitalBorrowingController::class, 'submit'])
+        ->middleware('can:request-digital-borrowing')->name('books.digital-requests.store');
 
     Route::prefix('borrower/requests')->name('borrower.requests.')->middleware('can:view-borrowing-requests')->group(function () {
         Route::get('/', [CirculationController::class, 'borrowerRequests'])->name('index');
         Route::patch('{borrowingRequest}/cancel', [CirculationController::class, 'cancel'])->name('cancel');
     });
+
+    Route::patch('borrower/digital-requests/{digitalBorrowingRequest}/cancel', [DigitalBorrowingController::class, 'cancel'])
+        ->middleware('can:request-digital-borrowing')->name('borrower.digital-requests.cancel');
 
     // LIBRARIAN OPERATIONS
     Route::prefix('librarian')->name('librarian.')->middleware('can:manage-borrowing')->group(function () {

@@ -52,7 +52,7 @@ class HandleInertiaRequests extends Middleware
         $libraryHistoryUrl = $authorizedUrl('admin.history.index', 'view-library-borrowing-history');
         $borrowingReportUrl = $authorizedUrl('admin.reports.borrowing', 'view-library-reports');
         $inventoryReportUrl = $authorizedUrl('admin.reports.inventory', 'view-library-reports');
-        $digitalUsageAnalyticsUrl = $authorizedUrl('staff.digital-usage-analytics', 'view-digital-usage-analytics');
+        $digitalUsageAnalyticsUrl = $authorizedUrl('staff.digital-borrowing', 'view-digital-usage-analytics');
 
         return [
             ...parent::share($request),
@@ -78,6 +78,7 @@ class HandleInertiaRequests extends Middleware
                 'canViewLibraryBorrowingHistory' => $libraryHistoryUrl !== null,
                 'canViewLibraryReports' => $borrowingReportUrl !== null || $inventoryReportUrl !== null,
                 'canViewDigitalUsageAnalytics' => $digitalUsageAnalyticsUrl !== null,
+                'canReviewDigitalBorrowingRequests' => $user?->can('review-digital-borrowing-requests') ?? false,
             ],
             'inventoryUrl' => $canManageInventory
                 ? route('librarian.inventory.index', absolute: false)

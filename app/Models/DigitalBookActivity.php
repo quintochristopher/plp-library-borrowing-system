@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * A single recorded digital book view or PDF download event.
+ * A single recorded digital book PDF view event.
  *
  * @property int $id
  * @property int $user_id
@@ -81,15 +81,6 @@ class DigitalBookActivity extends Model
     public function scopeViews(Builder $query): Builder
     {
         return $query->where('activity_type', DigitalActivityType::View->value);
-    }
-
-    /**
-     * @param  Builder<DigitalBookActivity>  $query
-     * @return Builder<DigitalBookActivity>
-     */
-    public function scopeDownloads(Builder $query): Builder
-    {
-        return $query->where('activity_type', DigitalActivityType::Download->value);
     }
 
     /**

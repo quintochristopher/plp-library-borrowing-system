@@ -185,13 +185,23 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
-     * Recorded digital PDF view and download events performed by this user.
+     * Recorded digital PDF view events performed by this user.
      *
      * @return HasMany<DigitalBookActivity, $this>
      */
     public function digitalActivities(): HasMany
     {
         return $this->hasMany(DigitalBookActivity::class);
+    }
+
+    /**
+     * Digital borrowing requests submitted by this borrower.
+     *
+     * @return HasMany<DigitalBorrowingRequest, $this>
+     */
+    public function digitalBorrowingRequests(): HasMany
+    {
+        return $this->hasMany(DigitalBorrowingRequest::class);
     }
 
     // -------------------------------------------------------------------------

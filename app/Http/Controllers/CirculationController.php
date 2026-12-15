@@ -7,8 +7,10 @@ use App\Enums\BorrowingRequestStatus;
 use App\Models\Book;
 use App\Models\BorrowingRequest;
 use App\Models\BorrowingTransaction;
+use App\Models\DigitalBorrowingRequest;
 use App\Models\PhysicalBookCopy;
 use App\Services\BorrowingService;
+use App\Services\DigitalUsageAnalyticsService;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -23,14 +25,78 @@ class CirculationController extends Controller
 {
     public function borrowerRequests(Request $request): Response
     {
-        $filters = $request->validate(['status' => ['nullable', Rule::enum(BorrowingRequestStatus::class)]]);
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::enum(BorrowingRequestStatus::class)],
+            'tab' => ['nullable', Rule::in(['physical', 'digital'])],
+            'digital_status' => ['nullable', Rule::in(['all', 'pending', 'active', 'expired', 'rejected', 'cancelled'])],
+        ]);
+        $activeTab = $filters['tab'] ?? 'physical';
+        $digitalStatus = $filters['digital_status'] ?? 'all';
+
         $requests = $request->user()->borrowingRequests()
             ->with(['book.availablePhysicalCopies', 'borrower', 'reviewer', 'transaction.book', 'transaction.copy', 'transaction.borrower'])
             ->when($filters['status'] ?? null, fn (Builder $query, $status) => $query->where('status', $status))
             ->latest('requested_at')->orderByDesc('id')->paginate(20)->withQueryString()
             ->through(fn (BorrowingRequest $borrowingRequest) => $this->requestProps($borrowingRequest, borrowerView: true));
 
-        return Inertia::render('borrower/requests/index', ['requests' => $requests, 'filters' => $filters]);
+        $digitalQuery = $request->user()->digitalBorrowingRequests()
+            ->with(['book.digitalFile', 'reviewer']);
+
+        match ($digitalStatus) {
+            'pending' => $digitalQuery->pending(),
+            'active' => $digitalQuery->activeAccess(),
+            'expired' => $digitalQuery->expiredAccess(),
+            'rejected' => $digitalQuery->where('status', 'rejected'),
+            'cancelled' => $digitalQuery->where('status', 'cancelled'),
+            default => null,
+        };
+
+        $tz = DigitalUsageAnalyticsService::TIMEZONE;
+        $digitalRequests = $digitalQuery
+            ->latest('requested_at')
+            ->orderByDesc('id')
+            ->paginate(20, ['*'], 'digital_page')
+            ->withQueryString()
+            ->through(function (DigitalBorrowingRequest $item) use ($tz): array {
+                $requestedLocal = $item->requested_at->toImmutable()->setTimezone($tz);
+                $expiresLocal = $item->expires_at?->toImmutable()->setTimezone($tz);
+                $hasDigitalFile = $item->book !== null && $item->book->hasViewableDigitalFile();
+
+                return [
+                    'id' => $item->id,
+                    'status' => $item->effectiveStatus(),
+                    'is_active_access' => $item->isActiveAccess() && $hasDigitalFile,
+                    'requested_at_formatted' => $requestedLocal->format('M j, Y · g:i A'),
+                    'expires_at_formatted' => $expiresLocal ? $expiresLocal->format('M j, Y · g:i A').' PHT' : null,
+                    'access_duration_days' => $item->access_duration_days,
+                    'rejection_reason' => $item->rejection_reason,
+                    'cancel_url' => $item->status->value === 'pending'
+                        ? route('borrower.digital-requests.cancel', $item, absolute: false)
+                        : null,
+                    'book' => [
+                        'id' => $item->book->id,
+                        'title' => $item->book->title,
+                        'author' => $item->book->author,
+                        'cover_url' => $item->book->cover_url,
+                        'href' => route('books.show', $item->book, absolute: false),
+                        'digital_file' => $hasDigitalFile ? [
+                            'original_name' => $item->book->digitalFile->original_name,
+                            'file_size' => $item->book->digitalFile->file_size,
+                            'preview_url' => route('books.preview', $item->book, absolute: false),
+                        ] : null,
+                    ],
+                ];
+            });
+
+        return Inertia::render('borrower/requests/index', [
+            'requests' => $requests,
+            'digitalRequests' => $digitalRequests,
+            'activeTab' => $activeTab,
+            'filters' => [
+                'status' => $filters['status'] ?? null,
+                'digital_status' => $digitalStatus,
+            ],
+        ]);
     }
 
     public function staffRequests(Request $request): Response

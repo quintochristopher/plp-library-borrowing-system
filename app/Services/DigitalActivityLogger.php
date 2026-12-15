@@ -13,18 +13,16 @@ class DigitalActivityLogger
 {
     private const VIEW_DEDUP_SECONDS = 10;
 
-    private const DOWNLOAD_DEDUP_SECONDS = 3;
-
     /**
-     * Record a digital book PDF view or download for the authenticated user.
+     * Record a digital book PDF view for the authenticated user.
      *
-     * Never throws: logging failures must not block users from accessing digital resources.
+     * Never throws: logging failures must not block users from viewing digital resources.
      */
     public function record(
         Request $request,
         Book $book,
         DigitalBookFile $digitalFile,
-        DigitalActivityType $type,
+        DigitalActivityType $type = DigitalActivityType::View,
     ): void {
         $user = $request->user();
 
@@ -32,19 +30,15 @@ class DigitalActivityLogger
             return;
         }
 
-        // Skip partial byte-range continuation requests made by PDF viewers or download managers.
+        // Skip partial byte-range continuation requests made by PDF viewers.
         $rangeHeader = $request->headers->get('Range');
         if (is_string($rangeHeader) && $rangeHeader !== '' && ! preg_match('/^bytes=0-/i', trim($rangeHeader))) {
             return;
         }
 
-        $dedupSeconds = $type === DigitalActivityType::View
-            ? self::VIEW_DEDUP_SECONDS
-            : self::DOWNLOAD_DEDUP_SECONDS;
-
         try {
             $now = now();
-            $windowStart = $now->copy()->subSeconds($dedupSeconds);
+            $windowStart = $now->copy()->subSeconds(self::VIEW_DEDUP_SECONDS);
 
             $recentlyLogged = DigitalBookActivity::query()
                 ->where('user_id', $user->id)
