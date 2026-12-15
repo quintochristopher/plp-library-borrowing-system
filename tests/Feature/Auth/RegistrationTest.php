@@ -125,7 +125,7 @@ class RegistrationTest extends TestCase
             'name' => 'Updated Borrower',
             'email' => 'updated@example.com',
             'role' => 'borrower',
-        ])->assertRedirect($detail)->assertSessionHasNoErrors();
+        ])->assertRedirect(route('admin.accounts.index'))->assertSessionHasNoErrors();
 
         $this->from($detail)->patch(route('admin.accounts.status', $borrower), ['status' => 'inactive'])
             ->assertRedirect($detail)->assertSessionHasNoErrors();

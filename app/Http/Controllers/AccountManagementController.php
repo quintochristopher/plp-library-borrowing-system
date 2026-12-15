@@ -105,7 +105,7 @@ class AccountManagementController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Account updated.']);
 
-        return to_route('admin.accounts.show', $account);
+        return to_route('admin.accounts.index');
     }
 
     public function updateStatus(Request $request, User $account): RedirectResponse
