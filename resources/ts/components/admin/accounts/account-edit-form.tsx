@@ -9,6 +9,8 @@ import { accountRoleLabels, type AccountDetail } from '@/types/account';
 type AccountEditFormProps = {
     account: AccountDetail;
     actionUrl: string;
+    onSuccess?: () => void;
+    onCancel?: () => void;
 };
 
 // Status changes use a separate confirmation flow rather than this edit form.
@@ -21,6 +23,8 @@ const fieldLabels = {
 export default function AccountEditForm({
     account,
     actionUrl,
+    onSuccess,
+    onCancel,
 }: AccountEditFormProps) {
     const summaryRef = useRef<HTMLDivElement>(null);
 
@@ -29,6 +33,7 @@ export default function AccountEditForm({
             action={actionUrl}
             method="put"
             onError={() => summaryRef.current?.focus()}
+            onSuccess={onSuccess}
             className="space-y-6"
         >
             {({ processing, errors }) => (
@@ -87,9 +92,16 @@ export default function AccountEditForm({
                             </select>
                         )}
                     </FormField> : <input type="hidden" name="role" value={account.role} />}
-                    <Button type="submit" disabled={processing}>
-                        {processing ? 'Saving…' : 'Save changes'}
-                    </Button>
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        {onCancel && (
+                            <Button type="button" variant="outline" onClick={onCancel}>
+                                Cancel
+                            </Button>
+                        )}
+                        <Button type="submit" disabled={processing}>
+                            {processing ? 'Saving…' : 'Save changes'}
+                        </Button>
+                    </div>
                 </>
             )}
         </Form>

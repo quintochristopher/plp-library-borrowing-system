@@ -197,6 +197,7 @@ class AccountManagementController extends Controller
             'rejection_reason' => $account->rejection_reason,
             'showUrl' => route($prefix.'.show', $account, absolute: false),
             'editUrl' => $actor->isAdmin() ? route('admin.accounts.edit', $account, absolute: false) : null,
+            'updateUrl' => $actor->isAdmin() ? route('admin.accounts.update', $account, absolute: false) : null,
             'statusUrl' => $statuses === [] ? null : route($prefix.'.status', $account, absolute: false),
             'statusOptions' => $statuses,
             'canChangeRole' => $actor->isAdmin() && ! $actor->is($account) && $account->isActive(),
