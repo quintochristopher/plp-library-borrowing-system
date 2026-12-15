@@ -1,6 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import AccountStatusActionDialog from '@/components/accounts/account-status-action-dialog';
+import AccountEditDialog from '@/components/admin/accounts/account-edit-dialog';
+import AccountDetailsDialog from '@/components/admin/accounts/account-details-dialog';
 import AccountSectionTabs from '@/components/admin/accounts/account-section-tabs';
 import AccountTable from '@/components/admin/accounts/account-table';
 import FormField from '@/components/forms/form-field';
@@ -54,6 +56,10 @@ export default function AccountIndex({
     const [status, setStatus] = useState(filters.status ?? 'all');
     const [loading, setLoading] = useState(false);
     const [selectedAccount, setSelectedAccount] =
+        useState<AccountListItem | null>(null);
+    const [editingAccount, setEditingAccount] =
+        useState<AccountListItem | null>(null);
+    const [viewingAccount, setViewingAccount] =
         useState<AccountListItem | null>(null);
     const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
         undefined,
@@ -275,7 +281,9 @@ export default function AccountIndex({
                     ) : (
                         <AccountTable
                             accounts={accounts.data}
+                            onViewAction={setViewingAccount}
                             onStatusAction={openStatusDialog}
+                            onEditAction={setEditingAccount}
                         />
                     )}
                 </div>
@@ -331,6 +339,30 @@ export default function AccountIndex({
                     onOpenChange={(open) => {
                         if (!open) {
                             setSelectedAccount(null);
+                        }
+                    }}
+                />
+            )}
+
+            {editingAccount && (
+                <AccountEditDialog
+                    account={editingAccount}
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            setEditingAccount(null);
+                        }
+                    }}
+                />
+            )}
+
+            {viewingAccount && (
+                <AccountDetailsDialog
+                    account={viewingAccount}
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            setViewingAccount(null);
                         }
                     }}
                 />

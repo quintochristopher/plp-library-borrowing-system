@@ -19,20 +19,21 @@ export type AccountListItem = {
     id: number;
     name: string;
     email: string;
+    student_id: string | null;
+    rejection_reason: string | null;
     role: AccountRole;
     status: AccountStatus;
     created_at: string;
     showUrl: string;
     editUrl: string | null;
+    updateUrl: string | null;
     statusUrl: string | null;
     statusOptions: AccountStatus[];
+    canChangeRole: boolean;
 };
 
 export type AccountDetail = AccountListItem & {
     updated_at: string;
-    student_id: string | null;
-    rejection_reason: string | null;
-    canChangeRole: boolean;
 };
 
 export type AccountPaginationLink = {

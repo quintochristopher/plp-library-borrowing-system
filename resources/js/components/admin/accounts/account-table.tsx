@@ -1,4 +1,3 @@
-import { Link } from '@inertiajs/react';
 import AccountRoleBadge from '@/components/accounts/account-role-badge';
 import AccountStatusBadge from '@/components/accounts/account-status-badge';
 import {
@@ -14,31 +13,46 @@ import type { AccountListItem } from '@/types/account';
 
 type AccountTableProps = {
     accounts: AccountListItem[];
+    onViewAction: (account: AccountListItem) => void;
     onStatusAction: (account: AccountListItem) => void;
+    onEditAction: (account: AccountListItem) => void;
 };
 
 function AccountActions({
     account,
+    onViewAction,
     onStatusAction,
+    onEditAction,
 }: {
     account: AccountListItem;
+    onViewAction: (account: AccountListItem) => void;
     onStatusAction: (account: AccountListItem) => void;
+    onEditAction: (account: AccountListItem) => void;
 }) {
     return (
         <div className="flex flex-wrap gap-2">
-            <Button asChild size="sm" variant="outline">
-                <Link href={account.showUrl}>View</Link>
+            <Button
+                size="sm"
+                variant="outline"
+                className="w-24"
+                onClick={() => onViewAction(account)}
+            >
+                View
             </Button>
             {account.editUrl && (
-                <Button asChild size="sm" variant="outline">
-                    <Link href={account.editUrl}>
-                        Edit
-                    </Link>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-24"
+                    onClick={() => onEditAction(account)}
+                >
+                    Edit
                 </Button>
             )}
             {account.statusUrl && (
                 <Button
                     size="sm"
+                    className="w-24"
                     variant={
                         account.status === 'active' ? 'destructive' : 'default'
                     }
@@ -55,7 +69,9 @@ function AccountActions({
 
 export default function AccountTable({
     accounts,
+    onViewAction,
     onStatusAction,
+    onEditAction,
 }: AccountTableProps) {
     return (
         <>
@@ -91,7 +107,9 @@ export default function AccountTable({
                                 <TableCell className="text-right">
                                     <AccountActions
                                         account={account}
+                                        onViewAction={onViewAction}
                                         onStatusAction={onStatusAction}
+                                        onEditAction={onEditAction}
                                     />
                                 </TableCell>
                             </TableRow>
@@ -123,7 +141,9 @@ export default function AccountTable({
                         <div className="mt-4">
                             <AccountActions
                                 account={account}
+                                onViewAction={onViewAction}
                                 onStatusAction={onStatusAction}
+                                onEditAction={onEditAction}
                             />
                         </div>
                     </li>
