@@ -190,7 +190,7 @@ plp-library-borrowing-system/
 ├── config/             # Application and package configuration files
 ├── database/           # Migrations, factories, seeders, and SQLite database file
 ├── public/             # Publicly served entry point and compiled assets
-├── resources/          # React/TypeScript frontend (resources/js), CSS, and Blade views
+├── resources/          # React/TypeScript frontend (resources/ts), CSS, and Blade views
 ├── routes/             # Web, settings, and console route definitions
 └── tests/              # Pest feature and unit tests
 ```

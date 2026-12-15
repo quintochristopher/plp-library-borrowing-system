@@ -6,22 +6,22 @@ The account-management frontend adds reusable form and account components, share
 
 ## Files Added
 
-- `resources/js/components/forms/form-field.tsx` — labelled field wrapper that associates a control with helper text and inline validation errors.
-- `resources/js/components/forms/form-error-summary.tsx` — focusable validation summary with links to the affected fields.
-- `resources/js/types/account.ts` — account role, status, list, detail, and pagination types.
-- `resources/js/components/accounts/account-role-badge.tsx` — consistent Administrator and Student / Borrower labels.
-- `resources/js/components/accounts/account-status-badge.tsx` — readable Active and Inactive labels that do not rely on color alone.
-- `resources/js/components/accounts/account-status-action-dialog.tsx` — confirmation dialog for account activation and deactivation.
-- `resources/js/components/admin/accounts/account-table.tsx` — account table on wider screens and stacked cards on narrow screens.
-- `resources/js/components/admin/accounts/account-section-tabs.tsx` — navigation between Accounts and Data change requests.
-- `resources/js/components/admin/accounts/account-edit-form.tsx` — administrator form for updating a name, email address, or role.
-- `resources/js/components/ui/table.tsx` — semantic table primitives.
-- `resources/js/pages/admin/accounts/index.tsx` — account list with search, role and status filters, pagination, and loading and empty states.
-- `resources/js/pages/admin/accounts/requests.tsx` — pending profile change requests with approve and reject actions.
-- `resources/js/pages/admin/accounts/show.tsx` — account details and capability-gated actions.
-- `resources/js/pages/admin/accounts/edit.tsx` — account edit page.
+- `resources/ts/components/forms/form-field.tsx` — labelled field wrapper that associates a control with helper text and inline validation errors.
+- `resources/ts/components/forms/form-error-summary.tsx` — focusable validation summary with links to the affected fields.
+- `resources/ts/types/account.ts` — account role, status, list, detail, and pagination types.
+- `resources/ts/components/accounts/account-role-badge.tsx` — consistent Administrator and Student / Borrower labels.
+- `resources/ts/components/accounts/account-status-badge.tsx` — readable Active and Inactive labels that do not rely on color alone.
+- `resources/ts/components/accounts/account-status-action-dialog.tsx` — confirmation dialog for account activation and deactivation.
+- `resources/ts/components/admin/accounts/account-table.tsx` — account table on wider screens and stacked cards on narrow screens.
+- `resources/ts/components/admin/accounts/account-section-tabs.tsx` — navigation between Accounts and Data change requests.
+- `resources/ts/components/admin/accounts/account-edit-form.tsx` — administrator form for updating a name, email address, or role.
+- `resources/ts/components/ui/table.tsx` — semantic table primitives.
+- `resources/ts/pages/admin/accounts/index.tsx` — account list with search, role and status filters, pagination, and loading and empty states.
+- `resources/ts/pages/admin/accounts/requests.tsx` — pending profile change requests with approve and reject actions.
+- `resources/ts/pages/admin/accounts/show.tsx` — account details and capability-gated actions.
+- `resources/ts/pages/admin/accounts/edit.tsx` — account edit page.
 
-The shared account types are exported through `resources/js/types/index.ts`.
+The shared account types are exported through `resources/ts/types/index.ts`.
 
 ## Profile Change Request Workflow
 
