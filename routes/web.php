@@ -36,6 +36,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('student', StudentDashboardController::class)->name('student.dashboard');
         Route::get('borrower/notifications', [StudentDashboardController::class, 'notifications'])
             ->name('borrower.notifications.index');
+        Route::get('borrower/notifications/history', [StudentDashboardController::class, 'notificationHistory'])
+            ->name('borrower.notifications.history');
     });
 
     // LIBRARIAN & ADMINISTRATOR DASHBOARD

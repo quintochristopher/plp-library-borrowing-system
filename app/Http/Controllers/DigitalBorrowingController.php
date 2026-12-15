@@ -16,7 +16,7 @@ class DigitalBorrowingController extends Controller
     public function submit(Request $request, Book $book, DigitalBorrowingService $service): RedirectResponse
     {
         try {
-            $service->submitRequest($request->user(), $book);
+            $submitted = $service->submitRequest($request->user(), $book);
         } catch (DomainException $e) {
             throw ValidationException::withMessages(['digital_borrowing' => $e->getMessage()]);
         }
@@ -29,6 +29,7 @@ class DigitalBorrowingController extends Controller
                 'href' => route('borrower.requests.index', ['tab' => 'digital'], absolute: false),
             ],
         ]);
+        Inertia::flash('digitalRequestSubmittedId', $submitted->id);
 
         return back();
     }

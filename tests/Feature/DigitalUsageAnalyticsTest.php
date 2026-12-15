@@ -43,6 +43,49 @@ class DigitalUsageAnalyticsTest extends TestCase
         return $book->load('digitalFile');
     }
 
+    public function test_borrower_notifications_follow_digital_submission_approval_and_expiry(): void
+    {
+        $this->freezeSecond();
+        Storage::fake('local');
+        $borrower = User::factory()->create();
+        $admin = User::factory()->administrator()->create();
+        $book = $this->createDigitalBook('Digital notifications');
+        $feed = route('borrower.notifications.index');
+
+        $this->actingAs($borrower)->post(route('books.digital-requests.store', $book))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $request = $borrower->digitalBorrowingRequests()->sole();
+        $this->getJson($feed)->assertOk()
+            ->assertJsonCount(1, 'events')
+            ->assertJsonPath('events.0.key', 'digital_submitted:'.$request->id)
+            ->assertJsonPath('events.0.title', $book->title)
+            ->assertJsonPath('events.0.href', '/borrower/requests?tab=digital');
+
+        $this->actingAs($admin)
+            ->post(route('staff.digital-borrowing.requests.approve', $request), ['duration_days' => 3])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $expires = $request->refresh()->expires_at;
+        $reminder = ['key' => 'digital_expiring:'.$request->id];
+        $expired = ['key' => 'digital_expired:'.$request->id];
+
+        $this->actingAs($borrower)->getJson($feed)->assertOk()
+            ->assertJsonPath('events.0.key', 'digital_approved:'.$request->id)
+            ->assertJsonPath('events.0.deadline', $expires->toISOString())
+            ->assertJsonMissing($reminder)->assertJsonMissing($expired);
+
+        $this->travelTo($expires->copy()->subHours(24)->subSecond());
+        $this->getJson($feed)->assertJsonMissing($reminder);
+
+        $this->travelTo($expires->copy()->subHours(24));
+        $this->getJson($feed)->assertJsonFragment($reminder)->assertJsonMissing($expired);
+
+        $this->travelTo($expires);
+        $this->getJson($feed)->assertJsonFragment($expired)->assertJsonMissing($reminder);
+
+        $this->actingAs(User::factory()->create())->getJson($feed)->assertOk()
+            ->assertJsonPath('events', []);
+    }
+
     public function test_pdf_download_route_is_removed_and_borrower_requires_staff_approval_to_view(): void
     {
         $this->withoutVite();

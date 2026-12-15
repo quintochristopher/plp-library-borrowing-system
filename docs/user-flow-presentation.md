@@ -42,6 +42,10 @@ Say each line while the matching screen is visible. Pause briefly after approval
 4. **Record Returns.** “I’ve found the active loan. I’ll mark the copy as returned in good condition so it can be borrowed again.”
 5. **Physical copy inventory.** “Here’s the same copy in inventory. Its status is Available again.”
 
+### Switch to the Administrator account
+
+> “That completes the librarian’s workflow. We approved the request, released the copy, and recorded its return. Now I’ll switch to the administrator account to show how that same activity appears in the reports.”
+
 ### Administrator account
 
 1. **Dashboard.** “I’m switching to the administrator account. From here, I can open account management and library reports.”

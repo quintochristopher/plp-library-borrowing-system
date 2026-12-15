@@ -3,13 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Enums\BorrowingRequestStatus;
+use App\Enums\DigitalBorrowingRequestStatus;
 use App\Models\Book;
 use App\Models\BorrowingRequest;
 use App\Models\BorrowingTransaction;
+use App\Models\DigitalBorrowingRequest;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -25,6 +29,8 @@ class StudentDashboardController extends Controller
     public function notifications(Request $request): JsonResponse
     {
         $borrower = $request->user();
+        $now = now();
+        $eventsSince = $now->copy()->subDays(30);
         $borrowerLoans = $this->borrowerLoans($borrower);
         $loans = (clone $borrowerLoans)->with('book:books.id,books.title')
             ->orderBy('due_at')->orderBy('id')->limit(3);
@@ -60,12 +66,135 @@ class StudentDashboardController extends Controller
             ],
             'requests' => $requests,
             'requestsUrl' => route('borrower.requests.index', absolute: false),
+            'events' => $this->notificationEvents($borrower, clone $borrowerLoans, $now, $eventsSince),
+            'eventsSince' => $eventsSince->getTimestamp(),
             'activity' => [
                 'reviewed' => $this->latestActivity($borrower->borrowingRequests()->getQuery(), 'reviewed_at'),
                 'released' => $this->latestActivity(clone $borrowerLoans, 'released_at'),
                 'overdue' => $this->latestActivity((clone $borrowerLoans)->overdue(), 'due_at'),
             ],
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function notificationHistory(Request $request): JsonResponse
+    {
+        $borrower = $request->user();
+        $now = now();
+        $since = $now->copy()->subDays(30);
+        $loans = $this->borrowerLoans($borrower);
+        $events = $this->notificationEvents($borrower, clone $loans, $now, $since);
+        $requestsUrl = route('borrower.requests.index', absolute: false);
+        $historyUrl = route('borrower.history.index', absolute: false);
+        $overdueUrl = route('borrower.history.index', ['status' => 'overdue'], absolute: false);
+
+        $requests = $borrower->borrowingRequests()->with('book:id,title')
+            ->where(fn (Builder $query) => $query->whereBetween('requested_at', [$since, $now])
+                ->orWhereBetween('reviewed_at', [$since, $now]))
+            ->get();
+        foreach ($requests as $item) {
+            if ($item->requested_at >= $since && $item->requested_at <= $now) {
+                $events[] = $this->notificationEvent('physical_submitted', $item, $item->requested_at, $requestsUrl);
+            }
+            if ($item->reviewed_at !== null && $item->reviewed_at >= $since && $item->reviewed_at <= $now) {
+                $kind = $item->status === BorrowingRequestStatus::Rejected ? 'physical_rejected' : 'physical_approved';
+                $events[] = $this->notificationEvent($kind, $item, $item->reviewed_at, $requestsUrl);
+            }
+        }
+
+        $recentLoans = $loans->with('book:books.id,books.title')
+            ->where(fn (Builder $query) => $query->whereBetween('released_at', [$since, $now])
+                ->orWhere(fn (Builder $overdue) => $overdue->overdue()->where('due_at', '>=', $since)))
+            ->get();
+        foreach ($recentLoans as $loan) {
+            if ($loan->released_at >= $since && $loan->released_at <= $now) {
+                $events[] = $this->notificationEvent('physical_released', $loan, $loan->released_at, $historyUrl, $loan->due_at);
+            }
+            if ($loan->isOverdue() && $loan->due_at >= $since) {
+                $events[] = $this->notificationEvent('physical_overdue', $loan, $loan->due_at, $overdueUrl, $loan->due_at);
+            }
+        }
+
+        $timeline = collect($events)->sortBy([['timestamp', 'desc'], ['key', 'asc']])->values();
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $perPage = 20;
+
+        return response()->json([
+            'notifications' => new LengthAwarePaginator(
+                $timeline->forPage($page, $perPage)->values(),
+                $timeline->count(),
+                $perPage,
+                $page,
+                ['path' => $request->url()],
+            ),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    /**
+     * @param  Builder<BorrowingTransaction>  $loans
+     */
+    private function notificationEvents(User $borrower, Builder $loans, CarbonInterface $now, CarbonInterface $since): array
+    {
+        $reminderUntil = $now->copy()->addHours(24);
+        $digitalUrl = route('borrower.requests.index', ['tab' => 'digital'], absolute: false);
+        $digital = $borrower->digitalBorrowingRequests()->with('book:id,title')
+            ->where(fn (Builder $query) => $query->where('requested_at', '>=', $since)
+                ->orWhere('reviewed_at', '>=', $since)
+                ->orWhere('expires_at', '>=', $since))
+            ->get();
+
+        $events = [];
+        foreach ($digital as $request) {
+            if ($request->status === DigitalBorrowingRequestStatus::Approved && $request->expires_at !== null) {
+                $expires = $request->expires_at;
+                if ($expires <= $now && $expires >= $since) {
+                    $events[] = $this->notificationEvent('digital_expired', $request, $expires, $digitalUrl, $expires);
+                } elseif ($expires > $now && $expires <= $reminderUntil) {
+                    $reminderAt = $expires->copy()->subHours(24);
+                    $events[] = $this->notificationEvent('digital_expiring', $request, $reminderAt, $digitalUrl, $expires);
+                }
+
+                if ($request->reviewed_at !== null && $request->reviewed_at >= $since) {
+                    $events[] = $this->notificationEvent('digital_approved', $request, $request->reviewed_at, $digitalUrl, $expires);
+                }
+            }
+
+            if ($request->requested_at >= $since) {
+                $events[] = $this->notificationEvent('digital_submitted', $request, $request->requested_at, $digitalUrl);
+            }
+        }
+
+        $historyUrl = route('borrower.history.index', ['status' => 'borrowed'], absolute: false);
+        $dueSoon = (clone $loans)->active()->whereBetween('due_at', [$now, $reminderUntil])
+            ->with('book:books.id,books.title')->get();
+        foreach ($dueSoon as $loan) {
+            $events[] = $this->notificationEvent('physical_due_soon', $loan, $loan->due_at->copy()->subHours(24), $historyUrl, $loan->due_at);
+        }
+
+        $returnedHistoryUrl = route('borrower.history.index', ['status' => 'returned'], absolute: false);
+        $returned = $loans->returned()->whereBetween('returned_at', [$since, $now])
+            ->with('book:books.id,books.title')->get();
+        foreach ($returned as $loan) {
+            $events[] = $this->notificationEvent('physical_returned', $loan, $loan->returned_at, $returnedHistoryUrl);
+        }
+
+        return collect($events)->sortByDesc('timestamp')->values()->all();
+    }
+
+    private function notificationEvent(
+        string $kind,
+        DigitalBorrowingRequest|BorrowingRequest|BorrowingTransaction $record,
+        CarbonInterface $when,
+        string $href,
+        ?CarbonInterface $deadline = null,
+    ): array {
+        return [
+            'key' => $kind.':'.$record->id,
+            'kind' => $kind,
+            'title' => $record->book->title,
+            'timestamp' => $when->getTimestamp(),
+            'deadline' => $deadline?->toISOString(),
+            'href' => $href,
+        ];
     }
 
     /**
