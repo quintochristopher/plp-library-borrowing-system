@@ -280,8 +280,6 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
     const request = useRef<AbortController | null>(null);
     const paneOpen = useRef(false);
     const lastState = useRef<BorrowingNotificationState | null>(null);
-    const bellTrigger = useRef<HTMLButtonElement>(null);
-    const openHistoryAfterMenu = useRef(false);
     const [historyOpen, setHistoryOpen] = useState(false);
 
     const saveState = useCallback(
@@ -510,7 +508,10 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
             onOpenChange={(open) => {
                 paneOpen.current = open;
                 if (open) void loadUpdates(true);
-                else request.current?.abort();
+                else {
+                    setHistoryOpen(false);
+                    request.current?.abort();
+                }
             }}
         >
             <div className="relative ml-auto shrink-0">
@@ -535,7 +536,6 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                 </div>
                 <DropdownMenuTrigger asChild>
                     <Button
-                        ref={bellTrigger}
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -562,18 +562,17 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                 align="end"
                 sideOffset={6}
                 collisionPadding={8}
-                onCloseAutoFocus={(event) => {
-                    if (!openHistoryAfterMenu.current) return;
-                    event.preventDefault();
-                    openHistoryAfterMenu.current = false;
-                    setHistoryOpen(true);
-                }}
-                className="flex max-h-[min(26rem,var(--radix-dropdown-menu-content-available-height))] w-80 max-w-[calc(100vw-1rem)] flex-col rounded-xl p-0"
+                className={cn(
+                    'flex max-w-[calc(100vw-1rem)] flex-col rounded-xl p-0',
+                    historyOpen
+                        ? 'max-h-[min(32rem,var(--radix-dropdown-menu-content-available-height))] w-96'
+                        : 'max-h-[min(26rem,var(--radix-dropdown-menu-content-available-height))] w-80',
+                )}
             >
                 <div className="flex shrink-0 items-center gap-2 px-3 py-1">
                     <Bell aria-hidden="true" className="size-4 text-primary" />
                     <DropdownMenuLabel className="flex-1 px-0 font-semibold">
-                        Notifications
+                        {historyOpen ? 'Full notifications' : 'Notifications'}
                     </DropdownMenuLabel>
                     <DropdownMenuItem
                         asChild
@@ -584,162 +583,169 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                         </button>
                     </DropdownMenuItem>
                 </div>
-                <div className="min-h-0 overflow-y-auto overscroll-contain">
-                    {failed ? (
-                        <div className="border-t px-2 py-1">
-                            <p role="alert" className="px-2 py-1 text-sm">
-                                Unable to load notifications.
-                            </p>
-                            <DropdownMenuItem
-                                onSelect={(event) => {
-                                    event.preventDefault();
-                                    void loadUpdates(true);
-                                }}
+                {historyOpen ? (
+                    <BorrowerNotificationHistory />
+                ) : (
+                    <div className="min-h-0 overflow-y-auto overscroll-contain">
+                        {failed ? (
+                            <div className="border-t px-2 py-1">
+                                <p role="alert" className="px-2 py-1 text-sm">
+                                    Unable to load notifications.
+                                </p>
+                                <DropdownMenuItem
+                                    onSelect={(event) => {
+                                        event.preventDefault();
+                                        void loadUpdates(true);
+                                    }}
+                                >
+                                    Retry
+                                </DropdownMenuItem>
+                            </div>
+                        ) : !updates ? (
+                            <p
+                                role="status"
+                                className="border-t px-3 py-3 text-sm text-muted-foreground"
                             >
-                                Retry
-                            </DropdownMenuItem>
-                        </div>
-                    ) : !updates ? (
-                        <p
-                            role="status"
-                            className="border-t px-3 py-3 text-sm text-muted-foreground"
-                        >
-                            Loading notifications…
-                        </p>
-                    ) : (
-                        <>
-                            <LoanUpdates
-                                label="Overdue books"
-                                {...updates.overdueLoans}
-                                items={overdueLoans}
-                                overdue
-                            />
-                            {events.length > 0 && (
-                                <DropdownMenuGroup
-                                    aria-label="Borrowing alerts"
-                                    className="border-t border-border/70 px-1 py-1"
-                                >
-                                    <DropdownMenuLabel className="py-0.5 text-xs text-muted-foreground">
-                                        Borrowing alerts
-                                    </DropdownMenuLabel>
-                                    {events.map((event) => (
-                                        <NotificationRow
-                                            key={event.key}
-                                            href={event.href}
-                                            icon={eventDetails[event.kind].icon}
-                                            tone={
-                                                event.kind === 'digital_expired'
-                                                    ? 'text-destructive'
-                                                    : 'text-primary'
-                                            }
-                                            title={event.title}
-                                        >
-                                            {eventDetails[event.kind].label}
-                                            {(event.deadline ||
-                                                event.kind ===
-                                                    'physical_returned') && (
-                                                <>
-                                                    {' · '}
-                                                    {deadlineFormatter.format(
-                                                        new Date(
-                                                            event.deadline ??
-                                                                event.timestamp *
-                                                                    1000,
-                                                        ),
-                                                    )}{' '}
-                                                    PHT
-                                                </>
-                                            )}
-                                        </NotificationRow>
-                                    ))}
-                                </DropdownMenuGroup>
-                            )}
-                            <LoanUpdates
-                                label="Upcoming due dates"
-                                {...updates.upcomingLoans}
-                                items={upcomingLoans ?? []}
-                            />
-                            {requests.length > 0 && (
-                                <DropdownMenuGroup
-                                    aria-label="Request updates"
-                                    className="border-t border-border/70 px-1 py-1"
-                                >
-                                    <DropdownMenuLabel className="py-0.5 text-xs text-muted-foreground">
-                                        Request updates
-                                    </DropdownMenuLabel>
-                                    {requests.map((item) => {
-                                        const status =
-                                            requestStatuses[item.status];
-                                        return (
+                                Loading notifications…
+                            </p>
+                        ) : (
+                            <>
+                                <LoanUpdates
+                                    label="Overdue books"
+                                    {...updates.overdueLoans}
+                                    items={overdueLoans}
+                                    overdue
+                                />
+                                {events.length > 0 && (
+                                    <DropdownMenuGroup
+                                        aria-label="Borrowing alerts"
+                                        className="border-t border-border/70 px-1 py-1"
+                                    >
+                                        <DropdownMenuLabel className="py-0.5 text-xs text-muted-foreground">
+                                            Borrowing alerts
+                                        </DropdownMenuLabel>
+                                        {events.map((event) => (
                                             <NotificationRow
-                                                key={item.id}
-                                                href={item.href}
-                                                icon={status.icon}
-                                                tone={status.tone}
-                                                title={item.title}
+                                                key={event.key}
+                                                href={event.href}
+                                                icon={
+                                                    eventDetails[event.kind]
+                                                        .icon
+                                                }
+                                                tone={
+                                                    event.kind ===
+                                                    'digital_expired'
+                                                        ? 'text-destructive'
+                                                        : 'text-primary'
+                                                }
+                                                title={event.title}
                                             >
-                                                <span
-                                                    className={cn(
-                                                        'font-medium',
-                                                        status.tone,
-                                                    )}
-                                                >
-                                                    {item.pickupDeadline
-                                                        ? 'Ready for pickup'
-                                                        : status.label}
-                                                </span>
-                                                {item.pickupDeadline && (
+                                                {eventDetails[event.kind].label}
+                                                {(event.deadline ||
+                                                    event.kind ===
+                                                        'physical_returned') && (
                                                     <>
-                                                        {' '}
-                                                        by{' '}
-                                                        {notificationDate(
-                                                            item.pickupDeadline,
-                                                        )}
+                                                        {' · '}
+                                                        {deadlineFormatter.format(
+                                                            new Date(
+                                                                event.deadline ??
+                                                                    event.timestamp *
+                                                                        1000,
+                                                            ),
+                                                        )}{' '}
+                                                        PHT
                                                     </>
                                                 )}
                                             </NotificationRow>
-                                        );
-                                    })}
-                                </DropdownMenuGroup>
-                            )}
-                            {!overdueLoans.length &&
-                                !upcomingLoans?.length &&
-                                !events.length &&
-                                !requests.length && (
-                                    <p className="border-t px-3 py-3 text-sm text-muted-foreground">
-                                        No borrowing updates yet.
-                                    </p>
+                                        ))}
+                                    </DropdownMenuGroup>
                                 )}
-                        </>
-                    )}
-                </div>
+                                <LoanUpdates
+                                    label="Upcoming due dates"
+                                    {...updates.upcomingLoans}
+                                    items={upcomingLoans ?? []}
+                                />
+                                {requests.length > 0 && (
+                                    <DropdownMenuGroup
+                                        aria-label="Request updates"
+                                        className="border-t border-border/70 px-1 py-1"
+                                    >
+                                        <DropdownMenuLabel className="py-0.5 text-xs text-muted-foreground">
+                                            Request updates
+                                        </DropdownMenuLabel>
+                                        {requests.map((item) => {
+                                            const status =
+                                                requestStatuses[item.status];
+                                            return (
+                                                <NotificationRow
+                                                    key={item.id}
+                                                    href={item.href}
+                                                    icon={status.icon}
+                                                    tone={status.tone}
+                                                    title={item.title}
+                                                >
+                                                    <span
+                                                        className={cn(
+                                                            'font-medium',
+                                                            status.tone,
+                                                        )}
+                                                    >
+                                                        {item.pickupDeadline
+                                                            ? 'Ready for pickup'
+                                                            : status.label}
+                                                    </span>
+                                                    {item.pickupDeadline && (
+                                                        <>
+                                                            {' '}
+                                                            by{' '}
+                                                            {notificationDate(
+                                                                item.pickupDeadline,
+                                                            )}
+                                                        </>
+                                                    )}
+                                                </NotificationRow>
+                                            );
+                                        })}
+                                    </DropdownMenuGroup>
+                                )}
+                                {!overdueLoans.length &&
+                                    !upcomingLoans?.length &&
+                                    !events.length &&
+                                    !requests.length && (
+                                        <p className="border-t px-3 py-3 text-sm text-muted-foreground">
+                                            No borrowing updates yet.
+                                        </p>
+                                    )}
+                            </>
+                        )}
+                    </div>
+                )}
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-1 border-t px-2 py-0.5">
+                    {!historyOpen && (
+                        <DropdownMenuItem
+                            disabled={failed || clearableKeys.length === 0}
+                            onSelect={(event) => {
+                                event.preventDefault();
+                                clearNotifications();
+                            }}
+                            className="min-h-9 cursor-pointer text-xs font-medium text-primary"
+                        >
+                            Clear notifications
+                        </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem
-                        disabled={failed || clearableKeys.length === 0}
                         onSelect={(event) => {
                             event.preventDefault();
-                            clearNotifications();
+                            setHistoryOpen(!historyOpen);
                         }}
                         className="min-h-9 cursor-pointer text-xs font-medium text-primary"
                     >
-                        Clear notifications
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                        onSelect={() => {
-                            openHistoryAfterMenu.current = true;
-                        }}
-                        className="min-h-9 cursor-pointer text-xs font-medium text-primary"
-                    >
-                        Full notifications
+                        {historyOpen
+                            ? 'Back to notifications'
+                            : 'Full notifications'}
                     </DropdownMenuItem>
                 </div>
             </DropdownMenuContent>
-            {historyOpen && (
-                <BorrowerNotificationHistory
-                    onClose={() => setHistoryOpen(false)}
-                    returnFocus={bellTrigger}
-                />
-            )}
         </DropdownMenu>
     );
 }
