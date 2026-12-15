@@ -40,7 +40,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('view-library-borrowing-history', fn (User $user) => $user->isAdmin());
         Gate::define('view-library-reports', fn (User $user) => $user->isAdmin());
         Gate::define('view-digital-usage-analytics', fn (User $user) => $user->isStaff());
-        Gate::define('review-digital-borrowing-requests', fn (User $user) => $user->isAdmin());
+        Gate::define('review-digital-borrowing-requests', fn (User $user) => $user->isStaff());
     }
 
     /**

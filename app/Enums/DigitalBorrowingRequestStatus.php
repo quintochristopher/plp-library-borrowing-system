@@ -6,7 +6,7 @@ namespace App\Enums;
  * Lifecycle of `digital_borrowing_requests.status`.
  *
  * Pending -> Approved (temporary PDF viewing access granted until `expires_at`)
- * Pending -> Rejected (declined by an administrator)
+ * Pending -> Rejected (declined by library staff)
  * Pending -> Cancelled (withdrawn by the borrower)
  */
 enum DigitalBorrowingRequestStatus: string

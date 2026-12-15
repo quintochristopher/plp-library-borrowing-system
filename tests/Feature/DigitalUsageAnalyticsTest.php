@@ -43,7 +43,7 @@ class DigitalUsageAnalyticsTest extends TestCase
         return $book->load('digitalFile');
     }
 
-    public function test_pdf_download_route_is_removed_and_borrower_requires_admin_approval_to_view(): void
+    public function test_pdf_download_route_is_removed_and_borrower_requires_staff_approval_to_view(): void
     {
         $this->withoutVite();
         Storage::fake('local');
@@ -51,7 +51,6 @@ class DigitalUsageAnalyticsTest extends TestCase
         $this->assertFalse(Route::has('books.download'));
 
         $admin = User::factory()->administrator()->create();
-        $librarian = User::factory()->librarian()->create();
         $student = User::factory()->create();
         $book = $this->createDigitalBook('Clean Architecture');
 
@@ -82,11 +81,11 @@ class DigitalUsageAnalyticsTest extends TestCase
             ->post(route('books.digital-requests.store', $book))
             ->assertSessionHasErrors('digital_borrowing');
 
-        // Librarian CANNOT approve or reject digital borrowing requests.
-        $this->actingAs($librarian)
+        // Borrower CANNOT approve or reject digital borrowing requests.
+        $this->actingAs($student)
             ->post(route('staff.digital-borrowing.requests.approve', $digitalRequest), ['duration_days' => 5])
             ->assertForbidden();
-        $this->actingAs($librarian)
+        $this->actingAs($student)
             ->post(route('staff.digital-borrowing.requests.reject', $digitalRequest), ['reason' => 'No'])
             ->assertForbidden();
 
@@ -169,6 +168,54 @@ class DigitalUsageAnalyticsTest extends TestCase
         $this->actingAs($studentB)->get(route('books.preview', $book))->assertForbidden();
     }
 
+    public function test_librarian_can_approve_and_reject_digital_borrowing_requests(): void
+    {
+        Storage::fake('local');
+
+        $librarian = User::factory()->librarian()->create();
+        $studentA = User::factory()->create();
+        $studentB = User::factory()->create();
+        $book = $this->createDigitalBook('Software Engineering');
+
+        // Borrower A submits and Librarian approves.
+        $this->actingAs($studentA)->post(route('books.digital-requests.store', $book))->assertRedirect();
+        $reqA = DigitalBorrowingRequest::query()->where('user_id', $studentA->id)->sole();
+
+        $this->actingAs($librarian)
+            ->post(route('staff.digital-borrowing.requests.approve', $reqA), ['duration_days' => 4])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $reqA->refresh();
+        $this->assertSame(DigitalBorrowingRequestStatus::Approved, $reqA->status);
+        $this->assertSame($librarian->id, $reqA->reviewed_by);
+        $this->assertSame(4, $reqA->access_duration_days);
+        $this->assertTrue($reqA->isActiveAccess());
+
+        // Approved borrower can preview PDF.
+        $this->actingAs($studentA)
+            ->get(route('books.preview', $book))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+
+        // Borrower B submits and Librarian rejects with a reason.
+        $this->actingAs($studentB)->post(route('books.digital-requests.store', $book))->assertRedirect();
+        $reqB = DigitalBorrowingRequest::query()->where('user_id', $studentB->id)->sole();
+
+        $this->actingAs($librarian)
+            ->post(route('staff.digital-borrowing.requests.reject', $reqB), ['reason' => 'Not eligible'])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $reqB->refresh();
+        $this->assertSame(DigitalBorrowingRequestStatus::Rejected, $reqB->status);
+        $this->assertSame($librarian->id, $reqB->reviewed_by);
+        $this->assertSame('Not eligible', $reqB->rejection_reason);
+
+        // Rejected borrower cannot preview PDF.
+        $this->actingAs($studentB)->get(route('books.preview', $book))->assertForbidden();
+    }
+
     public function test_duplicate_preview_requests_and_range_continuations_are_deduplicated(): void
     {
         Storage::fake('local');
@@ -205,7 +252,7 @@ class DigitalUsageAnalyticsTest extends TestCase
         $this->assertDatabaseCount('digital_book_activities', 2);
     }
 
-    public function test_only_administrators_see_request_review_queue_while_both_staff_roles_view_analytics(): void
+    public function test_both_staff_roles_can_review_digital_borrowing_requests_and_view_analytics(): void
     {
         $this->withoutVite();
 
@@ -229,7 +276,7 @@ class DigitalUsageAnalyticsTest extends TestCase
                 ->where('digitalUsageAnalyticsUrl', '/staff/digital-borrowing')
                 ->where('activeTab', 'requests'));
 
-        // Librarian can view analytics only (cannot review digital requests).
+        // Librarian also gets request review queue + analytics.
         $librarian = User::factory()->librarian()->create();
         $this->actingAs($librarian)
             ->get($url)
@@ -237,10 +284,11 @@ class DigitalUsageAnalyticsTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('staff/digital-usage-analytics')
                 ->where('capabilities.canViewDigitalUsageAnalytics', true)
-                ->where('capabilities.canReviewDigitalBorrowingRequests', false)
-                ->where('canReviewDigitalRequests', false)
-                ->where('digitalRequests', null)
-                ->where('activeTab', 'analytics'));
+                ->where('capabilities.canReviewDigitalBorrowingRequests', true)
+                ->where('canReviewDigitalRequests', true)
+                ->where('digitalUsageAnalyticsUrl', '/staff/digital-borrowing')
+                ->where('activeTab', 'requests')
+                ->has('digitalRequests.data'));
     }
 
     public function test_analytics_dashboard_aggregates_kpis_charts_insights_and_deltas_accurately(): void

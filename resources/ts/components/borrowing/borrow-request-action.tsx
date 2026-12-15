@@ -31,7 +31,7 @@ type BorrowRequestActionProps = {
 };
 
 // Book-detail actions for requesting a physical copy and requesting/viewing
-// a digital PDF through administrator-approved digital borrowing.
+// a digital PDF through staff-approved digital borrowing.
 export function BorrowRequestAction({
     book,
     borrowingState,
@@ -263,11 +263,11 @@ export function BorrowRequestAction({
                             variant="secondary"
                             className="bg-amber-500/10 text-amber-700 dark:text-amber-300"
                         >
-                            Pending admin approval
+                            Pending staff approval
                         </Badge>
                         <span>
-                            Your digital borrowing request is awaiting
-                            administrator review.
+                            Your digital borrowing request is awaiting staff
+                            review.
                         </span>
                         {latestDigital?.cancel_url && (
                             <button
@@ -305,8 +305,8 @@ export function BorrowRequestAction({
                     </p>
                 ) : digitalBorrowingState?.canRequest ? (
                     <p className="text-xs text-muted-foreground">
-                        Digital PDFs are view-only and require administrator
-                        approval for timed viewing access.
+                        Digital PDFs are view-only and require staff approval
+                        for timed viewing access.
                     </p>
                 ) : null}
             </div>
@@ -500,7 +500,7 @@ export function BorrowRequestAction({
                                     Approval
                                 </dt>
                                 <dd className="font-medium text-foreground">
-                                    Administrator review required
+                                    Staff review required
                                 </dd>
                             </div>
                         </dl>
@@ -511,9 +511,9 @@ export function BorrowRequestAction({
                                 aria-hidden="true"
                             />
                             <p>
-                                Once approved by an administrator, you will be
-                                able to read the PDF inside the library viewer
-                                for the granted duration.
+                                Once approved by library staff, you will be able
+                                to read the PDF inside the library viewer for
+                                the granted duration.
                             </p>
                         </div>
 

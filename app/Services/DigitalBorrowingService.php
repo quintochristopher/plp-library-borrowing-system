@@ -71,12 +71,12 @@ class DigitalBorrowingService
     }
 
     public function approveRequest(
-        User $administrator,
+        User $reviewer,
         DigitalBorrowingRequest $request,
         int $durationDays = self::DEFAULT_DURATION_DAYS,
     ): DigitalBorrowingRequest {
-        if (! $administrator->isAdmin()) {
-            throw new DomainException('Only administrators can approve digital borrowing requests.');
+        if (! $reviewer->isStaff()) {
+            throw new DomainException('Only library staff can approve digital borrowing requests.');
         }
 
         if ($request->status !== DigitalBorrowingRequestStatus::Pending) {
@@ -94,7 +94,7 @@ class DigitalBorrowingService
 
         $request->forceFill([
             'status' => DigitalBorrowingRequestStatus::Approved,
-            'reviewed_by' => $administrator->id,
+            'reviewed_by' => $reviewer->id,
             'reviewed_at' => $now,
             'rejection_reason' => null,
             'access_duration_days' => $days,
@@ -105,12 +105,12 @@ class DigitalBorrowingService
     }
 
     public function rejectRequest(
-        User $administrator,
+        User $reviewer,
         DigitalBorrowingRequest $request,
         ?string $reason = null,
     ): DigitalBorrowingRequest {
-        if (! $administrator->isAdmin()) {
-            throw new DomainException('Only administrators can reject digital borrowing requests.');
+        if (! $reviewer->isStaff()) {
+            throw new DomainException('Only library staff can reject digital borrowing requests.');
         }
 
         if ($request->status !== DigitalBorrowingRequestStatus::Pending) {
@@ -121,7 +121,7 @@ class DigitalBorrowingService
 
         $request->forceFill([
             'status' => DigitalBorrowingRequestStatus::Rejected,
-            'reviewed_by' => $administrator->id,
+            'reviewed_by' => $reviewer->id,
             'reviewed_at' => now(),
             'rejection_reason' => $trimmedReason !== '' ? $trimmedReason : null,
             'access_duration_days' => null,

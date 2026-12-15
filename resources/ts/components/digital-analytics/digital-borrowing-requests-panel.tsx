@@ -191,8 +191,8 @@ export function DigitalBorrowingRequestsPanel({
                         </h2>
                         <p className="text-xs text-muted-foreground">
                             Review borrower requests and grant time-limited
-                            view-only PDF access. Only administrators can
-                            approve or reject digital requests.
+                            view-only PDF access. Administrators and librarians
+                            can approve or reject digital requests.
                         </p>
                     </div>
 
