@@ -14,12 +14,14 @@ export function ReportQueryForm({
     url,
     disabled,
     compact,
+    action,
     children,
 }: {
     label: string;
     url?: string;
     disabled?: boolean;
     compact?: boolean;
+    action?: ReactNode;
     children: ReactNode;
 }) {
     const errorId = useId();
@@ -115,7 +117,7 @@ export function ReportQueryForm({
                     event.target.type === 'search';
                 apply(event.currentTarget, isSearch ? SEARCH_DEBOUNCE_MS : 0);
             }}
-            className="space-y-3"
+            className={cn('space-y-3', action && '@container')}
         >
             <fieldset
                 disabled={!url || disabled}
@@ -123,12 +125,21 @@ export function ReportQueryForm({
                     'min-w-0 gap-3',
                     compact
                         ? 'flex flex-wrap items-end'
-                        : 'grid sm:grid-cols-2 lg:grid-cols-4',
+                        : 'grid sm:grid-cols-2',
+                    !compact &&
+                        (action
+                            ? 'items-end @3xl:grid-cols-[minmax(0,2fr)_minmax(7rem,1fr)_minmax(9rem,1fr)_auto_auto]'
+                            : 'lg:grid-cols-4'),
                 )}
             >
                 <legend className="sr-only">{label}</legend>
                 {children}
-                <div className={compact ? undefined : 'sm:col-span-full'}>
+                <div
+                    className={cn(
+                        !compact &&
+                            (action ? '@3xl:col-start-4' : 'sm:col-span-full'),
+                    )}
+                >
                     <Button
                         type="button"
                         variant="outline"
@@ -152,6 +163,15 @@ export function ReportQueryForm({
                         Clear filters
                     </Button>
                 </div>
+                {action && (
+                    <div
+                        className={
+                            compact ? '@3xl:ml-auto' : '@3xl:col-start-5'
+                        }
+                    >
+                        {action}
+                    </div>
+                )}
             </fieldset>
             <InputError id={errorId} message={error} />
             {visiting && (

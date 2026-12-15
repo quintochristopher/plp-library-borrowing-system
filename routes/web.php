@@ -51,7 +51,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('can:view-library-borrowing-history')->name('admin.history.index');
     Route::prefix('admin/reports')->name('admin.reports.')->middleware('can:view-library-reports')->group(function () {
         Route::get('borrowing', [LibraryReportingController::class, 'borrowingReport'])->name('borrowing');
+        Route::get('borrowing/pdf', [LibraryReportingController::class, 'borrowingReportPdf'])->name('borrowing.pdf');
         Route::get('inventory', [LibraryReportingController::class, 'inventoryReport'])->name('inventory');
+        Route::get('inventory/pdf', [LibraryReportingController::class, 'inventoryReportPdf'])->name('inventory.pdf');
     });
 
     Route::prefix('admin/accounts')->name('admin.accounts.')->middleware('role:administrator')->group(function () {

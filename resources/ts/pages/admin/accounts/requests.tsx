@@ -57,16 +57,6 @@ export default function ProfileChangeRequests({
         <>
             <Head title="Data change requests" />
             <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
-                <div>
-                    <h1 className="text-2xl font-semibold">
-                        Data change requests
-                    </h1>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        Review profile changes before they are applied to an
-                        account.
-                    </p>
-                </div>
-
                 <AccountSectionTabs
                     active="requests"
                     indexUrl={indexUrl}
@@ -316,3 +306,11 @@ export default function ProfileChangeRequests({
         </>
     );
 }
+
+ProfileChangeRequests.layout = () => ({
+    headerHeading: {
+        title: 'Data change requests',
+        description:
+            'Review profile changes before they are applied to an account.',
+    },
+});
