@@ -34,4 +34,5 @@ export type AuthLayoutProps = {
     name?: string;
     title?: string;
     description?: string;
+    mediaPosition?: 'left' | 'right';
 };
