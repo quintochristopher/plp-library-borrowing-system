@@ -334,6 +334,7 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertJsonPath('overdueLoans.items', [])
             ->assertJsonPath('upcomingLoans.items', [])
+            ->assertJsonPath('events', [])
             ->assertJsonPath('requests', [])
             ->assertJsonPath('activity', ['reviewed' => null, 'released' => null, 'overdue' => null]);
 
@@ -363,7 +364,7 @@ class DashboardTest extends TestCase
         $createLoan($borrower, 'Third upcoming loan', 4);
         $fourth = $createLoan($borrower, 'Fourth upcoming loan', 5);
         $overdue = $createLoan($borrower, 'Overdue book', -3);
-        $returned = $createLoan($borrower, 'Already returned', -2, returned: true);
+        $returned = $createLoan($borrower, 'Already returned', 1, returned: true);
         $createLoan($otherBorrower, 'Private loan', -4);
 
         $pickupBook = Book::query()->create(['title' => 'Pickup book', 'author' => 'Author']);
@@ -403,19 +404,56 @@ class DashboardTest extends TestCase
             ->assertJsonPath('activity.reviewed', ['timestamp' => $pickup->reviewed_at->getTimestamp(), 'id' => $pickup->id])
             ->assertJsonPath('activity.released', ['timestamp' => $returned->released_at->getTimestamp(), 'id' => $returned->id])
             ->assertJsonPath('activity.overdue', ['timestamp' => $overdue->due_at->getTimestamp(), 'id' => $overdue->id])
+            ->assertJsonCount(2, 'events')
+            ->assertJsonPath('events.0.key', 'physical_due_soon:'.$due->id)
+            ->assertJsonPath('events.0.deadline', $due->due_at->toISOString())
+            ->assertJsonPath('events.0.href', '/borrower/history?status=borrowed')
+            ->assertJsonPath('events.1.key', 'physical_returned:'.$returned->id)
             ->assertJsonMissing(['title' => 'Private loan'])
             ->assertJsonMissingPath('overdueLoans.items.0.borrower');
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
 
         $this->travel(2)->days();
-        $overdue->update(['status' => BorrowingTransactionStatus::Returned, 'returned_at' => now()]);
+        $returnUrl = route('librarian.transactions.return', $overdue);
+        $returnEvent = 'physical_returned:'.$overdue->id;
+        $this->actingAs(User::factory()->librarian()->create())
+            ->postJson($returnUrl, ['book_condition' => 'invalid'])->assertUnprocessable();
+        $this->actingAs($borrower)->getJson($url)
+            ->assertJsonMissing(['key' => $returnEvent]);
 
-        $this->getJson($url)
+        $this->actingAs(User::factory()->librarian()->create())
+            ->post($returnUrl, ['book_condition' => 'good'])->assertSessionHasNoErrors();
+        $this->actingAs($otherBorrower)->getJson($url)
+            ->assertJsonMissing(['key' => $returnEvent]);
+
+        $response = $this->actingAs($borrower)->getJson($url)
             ->assertOk()
             ->assertJsonCount(1, 'overdueLoans.items')
             ->assertJsonPath('overdueLoans.items.0.id', $due->id)
             ->assertJsonCount(3, 'upcomingLoans.items')
+            ->assertJsonMissing(['key' => 'physical_due_soon:'.$due->id])
             ->assertJsonPath('activity.overdue.id', $due->id);
+        $returnAlerts = collect($response->json('events'))->where('key', $returnEvent);
+        $this->assertSame([
+            'key' => $returnEvent,
+            'kind' => 'physical_returned',
+            'title' => 'Overdue book',
+            'timestamp' => $overdue->fresh()->returned_at->getTimestamp(),
+            'deadline' => null,
+            'href' => '/borrower/history?status=returned',
+        ], $returnAlerts->sole());
+
+        $timeline = route('borrower.notifications.history');
+        $this->getJson($timeline)->assertOk()
+            ->assertJsonFragment(['key' => $returnEvent])
+            ->assertJsonFragment(['kind' => 'physical_released'])
+            ->assertJsonFragment(['kind' => 'physical_approved'])
+            ->assertJsonFragment(['kind' => 'physical_submitted'])
+            ->assertJsonMissing(['title' => 'Private loan']);
+        $this->actingAs($otherBorrower)->getJson($timeline)->assertOk()
+            ->assertJsonMissing(['key' => $returnEvent]);
+        $this->actingAs(User::factory()->administrator()->create())->getJson($timeline)->assertForbidden();
+        $this->actingAs($borrower);
 
         $this->travel(4)->days();
         $this->getJson($url)
@@ -423,6 +461,30 @@ class DashboardTest extends TestCase
             ->assertJsonCount(3, 'overdueLoans.items')
             ->assertJsonMissing(['title' => 'Fourth upcoming loan'])
             ->assertJsonPath('activity.overdue.id', $fourth->id);
+    }
+
+    public function test_full_notifications_paginates_recent_borrower_activity(): void
+    {
+        $this->freezeSecond();
+        $borrower = User::factory()->create();
+        for ($number = 1; $number <= 22; $number++) {
+            $book = Book::query()->create(['title' => "Timeline book {$number}", 'author' => 'Author']);
+            $borrower->borrowingRequests()->create([
+                'book_id' => $book->id,
+                'status' => BorrowingRequestStatus::Pending,
+                'requested_at' => $number === 22 ? now()->subDays(31) : now()->subHours($number),
+            ]);
+        }
+
+        $this->actingAs($borrower)->getJson(route('borrower.notifications.history'))
+            ->assertOk()
+            ->assertJsonCount(20, 'notifications.data')
+            ->assertJsonPath('notifications.total', 21)
+            ->assertJsonPath('notifications.data.0.title', 'Timeline book 1');
+        $this->getJson(route('borrower.notifications.history', ['page' => 2]))
+            ->assertOk()
+            ->assertJsonCount(1, 'notifications.data')
+            ->assertJsonPath('notifications.data.0.title', 'Timeline book 21');
     }
 
     #[DataProvider('protectedPageCases')]

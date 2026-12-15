@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
     Bell,
@@ -15,6 +15,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { BorrowerNotificationHistory } from '@/components/borrower-notification-history';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -34,6 +35,7 @@ import type {
 } from '@/types';
 import type {
     BorrowerLoanUpdate,
+    BorrowerNotificationEvent,
     BorrowerNotifications,
     BorrowingActivity,
     BorrowingRequestStatus,
@@ -46,6 +48,8 @@ const activityKinds = ['reviewed', 'released', 'overdue'] as const;
 
 type BorrowingNotificationState = {
     activity: BorrowingActivity;
+    seenEvents: Record<string, number>;
+    cleared: string[];
     unseen: boolean;
 };
 
@@ -63,7 +67,18 @@ function readNotificationState(key: string): BorrowingNotificationState | null {
                 );
             })
         ) {
-            return stored;
+            return {
+                ...stored,
+                seenEvents:
+                    stored.seenEvents && typeof stored.seenEvents === 'object'
+                        ? stored.seenEvents
+                        : {},
+                cleared: Array.isArray(stored.cleared)
+                    ? stored.cleared.filter(
+                          (key: unknown) => typeof key === 'string',
+                      )
+                    : [],
+            };
         }
     } catch {
         // Private browsing or malformed stored data can leave no saved state.
@@ -94,6 +109,39 @@ const fullDateFormatter = new Intl.DateTimeFormat('en-US', {
     dateStyle: 'medium',
     timeZone: 'UTC',
 });
+const deadlineFormatter = new Intl.DateTimeFormat('en-PH', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Manila',
+});
+
+const eventDetails = {
+    digital_submitted: { label: 'Digital request submitted', icon: Clock },
+    digital_approved: { label: 'Digital access approved', icon: CheckCircle2 },
+    digital_expiring: { label: 'Digital access expiring soon', icon: Clock },
+    digital_expired: { label: 'Digital access expired', icon: TriangleAlert },
+    physical_due_soon: { label: 'Physical book due soon', icon: CalendarDays },
+    physical_returned: { label: 'Physical book returned', icon: CheckCircle2 },
+} satisfies Record<
+    BorrowerNotificationEvent['kind'],
+    { label: string; icon: LucideIcon }
+>;
+
+function isDeadlineReminder(event: BorrowerNotificationEvent): boolean {
+    return (
+        event.kind === 'physical_due_soon' || event.kind === 'digital_expiring'
+    );
+}
+
+function requestNotificationKey(
+    item: BorrowerNotifications['requests'][number],
+): string {
+    return `request:${item.id}:${item.status}`;
+}
+
+function overdueNotificationKey(loan: BorrowerLoanUpdate): string {
+    return `overdue:${loan.id}`;
+}
 
 const requestStatuses = {
     pending: { label: 'Pending', icon: Clock, tone: 'text-muted-foreground' },
@@ -222,6 +270,9 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
     const [unseen, setUnseen] = useState(
         () => readNotificationState(storageKey)?.unseen ?? false,
     );
+    const [cleared, setCleared] = useState(
+        () => readNotificationState(storageKey)?.cleared ?? [],
+    );
     const [updates, setUpdates] = useState<BorrowerNotifications | null>(null);
     const [failed, setFailed] = useState(false);
     const [popup, setPopup] = useState<number | null>(null);
@@ -229,10 +280,25 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
     const request = useRef<AbortController | null>(null);
     const paneOpen = useRef(false);
     const lastState = useRef<BorrowingNotificationState | null>(null);
+    const bellTrigger = useRef<HTMLButtonElement>(null);
+    const openHistoryAfterMenu = useRef(false);
+    const [historyOpen, setHistoryOpen] = useState(false);
+
+    const saveState = useCallback(
+        (state: BorrowingNotificationState) => {
+            lastState.current = state;
+            try {
+                localStorage.setItem(storageKey, JSON.stringify(state));
+            } catch {
+                // Keep working for this page when browser storage is unavailable.
+            }
+        },
+        [storageKey],
+    );
 
     const loadUpdates = useCallback(
-        async (opening = false) => {
-            if (request.current && !opening) return;
+        async (opening = false, force = false) => {
+            if (request.current && !opening && !force) return;
 
             request.current?.abort();
             const controller = new AbortController();
@@ -254,55 +320,86 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                 const data: BorrowerNotifications = await response.json();
                 if (controller.signal.aborted) return;
 
-                const previous =
-                    readNotificationState(storageKey) ?? lastState.current;
-                const activity = { ...data.activity };
-                let hasNewUpdate = false;
+                const applyUpdates = () => {
+                    if (controller.signal.aborted) return;
 
-                if (previous) {
-                    for (const kind of activityKinds) {
-                        if (
-                            isNewActivity(
-                                activity[kind],
-                                previous.activity[kind],
-                            )
-                        ) {
-                            hasNewUpdate = true;
-                        } else {
-                            activity[kind] = previous.activity[kind];
+                    const previous =
+                        readNotificationState(storageKey) ?? lastState.current;
+                    const activity = { ...data.activity };
+                    let hasPhysicalUpdate = false;
+
+                    if (previous) {
+                        for (const kind of activityKinds) {
+                            if (
+                                isNewActivity(
+                                    activity[kind],
+                                    previous.activity[kind],
+                                )
+                            ) {
+                                hasPhysicalUpdate = true;
+                            } else {
+                                activity[kind] = previous.activity[kind];
+                            }
                         }
                     }
-                }
 
-                const nextState = {
-                    activity,
-                    unseen:
-                        !paneOpen.current &&
-                        (hasNewUpdate || (previous?.unseen ?? false)),
+                    const seenEvents = Object.fromEntries(
+                        Object.entries(previous?.seenEvents ?? {}).filter(
+                            ([, timestamp]) => timestamp >= data.eventsSince,
+                        ),
+                    );
+                    const newEvents = data.events.filter(
+                        (event) => !Object.hasOwn(seenEvents, event.key),
+                    );
+                    for (const event of newEvents) {
+                        seenEvents[event.key] = event.timestamp;
+                    }
+
+                    // Successful submissions already show a confirmation toast.
+                    const showPopup =
+                        hasPhysicalUpdate ||
+                        newEvents.some(
+                            (event) => event.kind !== 'digital_submitted',
+                        );
+
+                    const nextState = {
+                        activity,
+                        seenEvents,
+                        cleared: previous?.cleared ?? [],
+                        unseen:
+                            !paneOpen.current &&
+                            (hasPhysicalUpdate ||
+                                newEvents.length > 0 ||
+                                (previous?.unseen ?? false)),
+                    };
+                    saveState(nextState);
+                    setCleared(nextState.cleared);
+                    setUnseen(nextState.unseen);
+
+                    if (paneOpen.current) {
+                        setUpdates(data);
+                        setFailed(false);
+                        setPopup(null);
+                    } else if (showPopup) {
+                        setPopupFading(false);
+                        setPopup((version) => (version ?? 0) + 1);
+                    }
                 };
-                lastState.current = nextState;
-                try {
-                    localStorage.setItem(storageKey, JSON.stringify(nextState));
-                } catch {
-                    // Keep working for this page when browser storage is unavailable.
-                }
-                setUnseen(nextState.unseen);
 
-                if (paneOpen.current) {
-                    setUpdates(data);
-                    setFailed(false);
-                    setPopup(null);
-                } else if (hasNewUpdate) {
-                    setPopupFading(false);
-                    setPopup((version) => (version ?? 0) + 1);
+                if (navigator.locks) {
+                    await navigator.locks.request(storageKey, applyUpdates);
+                } else {
+                    applyUpdates();
                 }
             } catch {
-                if (opening && !controller.signal.aborted) setFailed(true);
+                if (paneOpen.current && !controller.signal.aborted) {
+                    setFailed(true);
+                }
             } finally {
                 if (request.current === controller) request.current = null;
             }
         },
-        [storageKey],
+        [saveState, storageKey],
     );
 
     useEffect(() => {
@@ -326,17 +423,34 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
         const refreshWhenVisible = () => {
             if (!document.hidden) void loadUpdates();
         };
+        const syncUnseen = (event: StorageEvent) => {
+            if (event.key !== storageKey) return;
+            const state = readNotificationState(storageKey);
+            if (!state) return;
+            setCleared(state.cleared);
+            setUnseen(!paneOpen.current && state.unseen);
+            if (!state.unseen) setPopup(null);
+        };
+        const stopListeningForSubmission = router.on('flash', (event) => {
+            const id = event.detail.flash?.digitalRequestSubmittedId;
+            if (typeof id !== 'number') return;
+
+            void loadUpdates(false, true);
+        });
         refreshWhenVisible();
         const interval = window.setInterval(
             refreshWhenVisible,
             notificationRefreshMs,
         );
         window.addEventListener('focus', refreshWhenVisible);
+        window.addEventListener('storage', syncUnseen);
         document.addEventListener('visibilitychange', refreshWhenVisible);
 
         return () => {
             window.clearInterval(interval);
             window.removeEventListener('focus', refreshWhenVisible);
+            window.removeEventListener('storage', syncUnseen);
+            stopListeningForSubmission();
             document.removeEventListener(
                 'visibilitychange',
                 refreshWhenVisible,
@@ -344,7 +458,52 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
             request.current?.abort();
             request.current = null;
         };
-    }, [loadUpdates]);
+    }, [loadUpdates, storageKey]);
+
+    const upcomingLoans = updates?.upcomingLoans.items.filter(
+        (loan) =>
+            !updates.events.some(
+                (event) => event.key === `physical_due_soon:${loan.id}`,
+            ),
+    );
+    const clearedKeys = new Set(cleared);
+    const overdueLoans =
+        updates?.overdueLoans.items.filter(
+            (loan) => !clearedKeys.has(overdueNotificationKey(loan)),
+        ) ?? [];
+    const requests =
+        updates?.requests.filter(
+            (item) => !clearedKeys.has(requestNotificationKey(item)),
+        ) ?? [];
+    const events =
+        updates?.events.filter(
+            (event) => isDeadlineReminder(event) || !clearedKeys.has(event.key),
+        ) ?? [];
+    const clearableKeys = [
+        ...overdueLoans.map(overdueNotificationKey),
+        ...requests.map(requestNotificationKey),
+        ...events
+            .filter((event) => !isDeadlineReminder(event))
+            .map((event) => event.key),
+    ];
+
+    function clearNotifications() {
+        const clearVisibleUpdates = () => {
+            const previous =
+                readNotificationState(storageKey) ?? lastState.current;
+            if (!previous) return;
+
+            const next = [...new Set([...previous.cleared, ...clearableKeys])];
+            saveState({ ...previous, cleared: next });
+            setCleared(next);
+        };
+
+        if (navigator.locks) {
+            void navigator.locks.request(storageKey, clearVisibleUpdates);
+        } else {
+            clearVisibleUpdates();
+        }
+    }
 
     return (
         <DropdownMenu
@@ -376,6 +535,7 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                 </div>
                 <DropdownMenuTrigger asChild>
                     <Button
+                        ref={bellTrigger}
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -402,6 +562,12 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                 align="end"
                 sideOffset={6}
                 collisionPadding={8}
+                onCloseAutoFocus={(event) => {
+                    if (!openHistoryAfterMenu.current) return;
+                    event.preventDefault();
+                    openHistoryAfterMenu.current = false;
+                    setHistoryOpen(true);
+                }}
                 className="flex max-h-[min(26rem,var(--radix-dropdown-menu-content-available-height))] w-80 max-w-[calc(100vw-1rem)] flex-col rounded-xl p-0"
             >
                 <div className="flex shrink-0 items-center gap-2 px-3 py-1">
@@ -445,13 +611,55 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                             <LoanUpdates
                                 label="Overdue books"
                                 {...updates.overdueLoans}
+                                items={overdueLoans}
                                 overdue
                             />
+                            {events.length > 0 && (
+                                <DropdownMenuGroup
+                                    aria-label="Borrowing alerts"
+                                    className="border-t border-border/70 px-1 py-1"
+                                >
+                                    <DropdownMenuLabel className="py-0.5 text-xs text-muted-foreground">
+                                        Borrowing alerts
+                                    </DropdownMenuLabel>
+                                    {events.map((event) => (
+                                        <NotificationRow
+                                            key={event.key}
+                                            href={event.href}
+                                            icon={eventDetails[event.kind].icon}
+                                            tone={
+                                                event.kind === 'digital_expired'
+                                                    ? 'text-destructive'
+                                                    : 'text-primary'
+                                            }
+                                            title={event.title}
+                                        >
+                                            {eventDetails[event.kind].label}
+                                            {(event.deadline ||
+                                                event.kind ===
+                                                    'physical_returned') && (
+                                                <>
+                                                    {' · '}
+                                                    {deadlineFormatter.format(
+                                                        new Date(
+                                                            event.deadline ??
+                                                                event.timestamp *
+                                                                    1000,
+                                                        ),
+                                                    )}{' '}
+                                                    PHT
+                                                </>
+                                            )}
+                                        </NotificationRow>
+                                    ))}
+                                </DropdownMenuGroup>
+                            )}
                             <LoanUpdates
                                 label="Upcoming due dates"
                                 {...updates.upcomingLoans}
+                                items={upcomingLoans ?? []}
                             />
-                            {updates.requests.length > 0 && (
+                            {requests.length > 0 && (
                                 <DropdownMenuGroup
                                     aria-label="Request updates"
                                     className="border-t border-border/70 px-1 py-1"
@@ -459,7 +667,7 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                                     <DropdownMenuLabel className="py-0.5 text-xs text-muted-foreground">
                                         Request updates
                                     </DropdownMenuLabel>
-                                    {updates.requests.map((item) => {
+                                    {requests.map((item) => {
                                         const status =
                                             requestStatuses[item.status];
                                         return (
@@ -494,9 +702,10 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                                     })}
                                 </DropdownMenuGroup>
                             )}
-                            {!updates.overdueLoans.items.length &&
-                                !updates.upcomingLoans.items.length &&
-                                !updates.requests.length && (
+                            {!overdueLoans.length &&
+                                !upcomingLoans?.length &&
+                                !events.length &&
+                                !requests.length && (
                                     <p className="border-t px-3 py-3 text-sm text-muted-foreground">
                                         No borrowing updates yet.
                                     </p>
@@ -506,23 +715,31 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-1 border-t px-2 py-0.5">
                     <DropdownMenuItem
-                        asChild
+                        disabled={failed || clearableKeys.length === 0}
+                        onSelect={(event) => {
+                            event.preventDefault();
+                            clearNotifications();
+                        }}
                         className="min-h-9 cursor-pointer text-xs font-medium text-primary"
                     >
-                        <Link href="/borrower/history">Borrowing history</Link>
+                        Clear notifications
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                        asChild
+                        onSelect={() => {
+                            openHistoryAfterMenu.current = true;
+                        }}
                         className="min-h-9 cursor-pointer text-xs font-medium text-primary"
                     >
-                        <Link
-                            href={updates?.requestsUrl ?? '/borrower/requests'}
-                        >
-                            My requests
-                        </Link>
+                        Full notifications
                     </DropdownMenuItem>
                 </div>
             </DropdownMenuContent>
+            {historyOpen && (
+                <BorrowerNotificationHistory
+                    onClose={() => setHistoryOpen(false)}
+                    returnFocus={bellTrigger}
+                />
+            )}
         </DropdownMenu>
     );
 }

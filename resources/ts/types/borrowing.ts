@@ -191,8 +191,25 @@ export type BorrowingActivity = Record<
     { timestamp: number; id: number } | null
 >;
 
+export type BorrowerNotificationEvent = {
+    key: string;
+    kind:
+        | 'digital_submitted'
+        | 'digital_approved'
+        | 'digital_expiring'
+        | 'digital_expired'
+        | 'physical_due_soon'
+        | 'physical_returned';
+    title: string;
+    timestamp: number;
+    deadline: string | null;
+    href: string;
+};
+
 export type BorrowerNotifications = {
     activity: BorrowingActivity;
+    events: BorrowerNotificationEvent[];
+    eventsSince: number;
     overdueLoans: { items: BorrowerLoanUpdate[]; href: string };
     upcomingLoans: { items: BorrowerLoanUpdate[]; href: string };
     requests: {
