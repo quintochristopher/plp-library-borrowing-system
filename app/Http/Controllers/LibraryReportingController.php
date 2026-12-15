@@ -8,9 +8,11 @@ use App\Models\BookCategory;
 use App\Models\BorrowingTransaction;
 use App\Models\PhysicalBookCopy;
 use App\Services\InventoryService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -30,22 +32,68 @@ class LibraryReportingController extends Controller
     public function borrowingReport(Request $request): Response
     {
         $period = $request->validate($this->periodRules($request));
+
+        return Inertia::render('admin/reports/borrowing', [
+            ...$this->borrowingReportData($period, paginate: true),
+            'reportUrl' => route('admin.reports.borrowing', absolute: false),
+            'pdfUrl' => route('admin.reports.borrowing.pdf', $period, absolute: false),
+        ]);
+    }
+
+    public function borrowingReportPdf(Request $request): HttpResponse
+    {
+        $period = $request->validate($this->periodRules($request));
+        $inline = $this->previewPdf($request);
+
+        return $this->reportPdf('borrowing', $this->borrowingReportData($period, paginate: false), $inline);
+    }
+
+    public function inventoryReport(Request $request, InventoryService $inventory): Response
+    {
+        $filters = $request->validate($this->inventoryFilterRules());
+
+        return Inertia::render('admin/reports/inventory', [
+            ...$this->inventoryReportData($filters, $inventory, paginate: true),
+            'reportUrl' => route('admin.reports.inventory', absolute: false),
+            'pdfUrl' => route('admin.reports.inventory.pdf', $filters, absolute: false),
+            'categories' => BookCategory::query()->orderBy('name')->get(['id', 'name'])->map(fn (BookCategory $category) => [
+                'value' => (string) $category->id,
+                'label' => $category->name,
+            ]),
+        ]);
+    }
+
+    public function inventoryReportPdf(Request $request, InventoryService $inventory): HttpResponse
+    {
+        $filters = $request->validate($this->inventoryFilterRules());
+        $inline = $this->previewPdf($request);
+        $categoryId = $filters['category'] ?? null;
+
+        return $this->reportPdf('inventory', [
+            ...$this->inventoryReportData($filters, $inventory, paginate: false),
+            'categoryName' => $categoryId === null
+                ? 'All categories'
+                : (BookCategory::query()->find($categoryId)?->name ?? 'Unknown category'),
+        ], $inline);
+    }
+
+    private function borrowingReportData(array $period, bool $paginate): array
+    {
         $released = fn (Builder $query) => $this->withinPeriod($query, 'released_at', $period);
         $returned = fn (Builder $query) => $this->withinPeriod($query->returned(), 'returned_at', $period);
 
-        $rows = Book::query()
+        $query = Book::query()
             ->where(fn (Builder $book) => $book->whereHas('borrowingTransactions', $released)
                 ->orWhereHas('borrowingTransactions', $returned))
             ->withCount(['borrowingTransactions as release_count' => $released, 'borrowingTransactions as return_count' => $returned])
-            ->orderByDesc('release_count')->orderByDesc('return_count')->orderBy('title')->orderBy('id')
-            ->paginate(20)->withQueryString()->through(fn (Book $book) => [
-                'book' => $book->only('id', 'title'),
-                'released' => (int) $book->release_count,
-                'returned' => (int) $book->return_count,
-            ]);
+            ->orderByDesc('release_count')->orderByDesc('return_count')->orderBy('title')->orderBy('id');
+        $formatRow = fn (Book $book) => [
+            'book' => $book->only('id', 'title'),
+            'released' => (int) $book->release_count,
+            'returned' => (int) $book->return_count,
+        ];
 
-        return Inertia::render('admin/reports/borrowing', [
-            'reportUrl' => route('admin.reports.borrowing', absolute: false),
+        return [
             'period' => $period,
             'scope' => 'Physical loans across all catalog titles.',
             'asOf' => now()->toDayDateTimeString(),
@@ -55,17 +103,21 @@ class LibraryReportingController extends Controller
                 'current_outstanding' => BorrowingTransaction::query()->active()->count(),
                 'current_overdue' => BorrowingTransaction::query()->overdue()->count(),
             ],
-            'rows' => $rows,
-        ]);
+            'rows' => $paginate ? $query->paginate(20)->withQueryString()->through($formatRow) : $query->get()->map($formatRow),
+        ];
     }
 
-    public function inventoryReport(Request $request, InventoryService $inventory): Response
+    private function inventoryFilterRules(): array
     {
-        $filters = $request->validate([
+        return [
             'search' => ['nullable', 'string', 'max:255'],
             'category' => ['nullable', 'integer', 'min:1'],
             'status' => ['nullable', Rule::enum(CopyStatus::class)],
-        ]);
+        ];
+    }
+
+    private function inventoryReportData(array $filters, InventoryService $inventory, bool $paginate): array
+    {
         $search = trim($filters['search'] ?? '');
         $books = Book::query()->hasPhysicalFormat()
             ->when($search !== '', fn (Builder $query) => $query->whereLike('title', "%{$search}%"))
@@ -79,32 +131,59 @@ class LibraryReportingController extends Controller
             $counts['physicalCopies as '.$status->value.'_count'] = fn (Builder $query) => $query->where('status', $status);
         }
 
-        $rows = $books->with('category')->withCount($counts)->orderBy('title')->orderBy('id')
-            ->paginate(20)->withQueryString()->through(function (Book $book): array {
-                $counts = ['total' => (int) $book->total_count];
-                foreach (CopyStatus::cases() as $status) {
-                    $counts[$status->value] = (int) $book->getAttribute($status->value.'_count');
-                }
+        $query = $books->with('category')->withCount($counts)->orderBy('title')->orderBy('id');
+        $formatRow = function (Book $book): array {
+            $counts = ['total' => (int) $book->total_count];
+            foreach (CopyStatus::cases() as $status) {
+                $counts[$status->value] = (int) $book->getAttribute($status->value.'_count');
+            }
 
-                return [
-                    'book' => $book->only('id', 'title', 'is_archived'),
-                    'category' => $book->category?->name,
-                    'counts' => $counts,
-                    'borrowable_copies' => $book->is_archived ? 0 : $counts['available'],
-                ];
-            });
+            return [
+                'book' => $book->only('id', 'title', 'is_archived'),
+                'category' => $book->category?->name,
+                'counts' => $counts,
+                'borrowable_copies' => $book->is_archived ? 0 : $counts['available'],
+            ];
+        };
 
-        return Inertia::render('admin/reports/inventory', [
-            'reportUrl' => route('admin.reports.inventory', absolute: false),
+        return [
             'filters' => $filters,
-            'categories' => BookCategory::query()->orderBy('name')->get(['id', 'name'])->map(fn (BookCategory $category) => [
-                'value' => (string) $category->id,
-                'label' => $category->name,
-            ]),
             'scope' => 'Current physical copies for matching titles, including archived titles.',
             'asOf' => now()->toDayDateTimeString(),
             'summary' => $inventory->statusSummary($matchingCopies),
-            'rows' => $rows,
+            'rows' => $paginate ? $query->paginate(20)->withQueryString()->through($formatRow) : $query->get()->map($formatRow),
+        ];
+    }
+
+    private function previewPdf(Request $request): bool
+    {
+        $options = $request->validate(['disposition' => ['nullable', Rule::in(['inline', 'download'])]]);
+
+        return ($options['disposition'] ?? null) === 'inline';
+    }
+
+    private function reportPdf(string $report, array $data, bool $inline): HttpResponse
+    {
+        $generatedAt = now('Asia/Manila');
+        $logo = public_path('assets/plp-lrc-logo.png');
+        $logoContents = is_file($logo) ? file_get_contents($logo) : false;
+        $pdf = Pdf::loadView('reports.library-report-pdf', [
+            ...$data,
+            'isInventory' => $report === 'inventory',
+            'title' => ucfirst($report).' Report',
+            'generatedAt' => $generatedAt->format('F j, Y, g:i A').' PHT',
+            'logo' => $logoContents === false ? null : 'data:image/png;base64,'.base64_encode($logoContents),
+        ])->setPaper('a4')->setOption(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
+        $pdf->render();
+
+        $engine = $pdf->getDomPDF();
+        $engine->getCanvas()->page_text(42, 810, 'Page {PAGE_NUM} of {PAGE_COUNT}', $engine->getFontMetrics()->getFont('DejaVu Sans'), 8, [0.28, 0.34, 0.31]);
+        $filename = $report.'-report-'.$generatedAt->toDateString().'.pdf';
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => ($inline ? 'inline' : 'attachment').'; filename="'.$filename.'"',
+            'Cache-Control' => 'no-store, private',
         ]);
     }
 

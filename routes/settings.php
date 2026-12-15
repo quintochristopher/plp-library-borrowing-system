@@ -5,26 +5,32 @@ use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
+// SETTINGS
 Route::middleware(['auth', 'active'])->group(function () {
     Route::redirect('settings', '/settings/profile');
 
+    // PROFILE
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('settings/profile/avatar', [ProfileController::class, 'updateAvatar'])
         ->name('profile.avatar.update');
     Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
+    // SECURITY
     Route::get('settings/security', [SecurityController::class, 'edit'])
         ->middleware(RequirePassword::class)
         ->name('security.edit');
 
+    // PASSWORD
     Route::put('settings/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')
         ->name('user-password.update');
 
+    // APPEARANCE
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
 });
 
+// PASSKEY ENDPOINTS
 Route::get('.well-known/passkey-endpoints', function () {
     return response()->json([
         'enroll' => route('security.edit'),

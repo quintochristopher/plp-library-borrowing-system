@@ -16,12 +16,12 @@ A modern web application for managing library borrowing operations at Pamantasan
 
 ## Tech Stack
 
-| Layer | Technologies |
-| --- | --- |
-| **Backend** | PHP `^8.3`, Laravel `^13.17`, Laravel Fortify (Auth, 2FA, Passkeys), Laravel Wayfinder |
-| **Frontend** | React 19, Inertia.js v3, TypeScript, Tailwind CSS v4, Radix UI, Lucide Icons, Vite+ (`vp`) |
-| **Database** | SQLite (quick local setup) or PostgreSQL |
-| **Quality & Testing** | Pest v5, Laravel Pint, PHPStan / Larastan, TypeScript (`tsc`), Vite+ Check |
+| Layer                 | Technologies                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------ |
+| **Backend**           | PHP `^8.3`, Laravel `^13.17`, Laravel Fortify (Auth, 2FA, Passkeys), Laravel Wayfinder     |
+| **Frontend**          | React 19, Inertia.js v3, TypeScript, Tailwind CSS v4, Radix UI, Lucide Icons, Vite+ (`vp`) |
+| **Database**          | SQLite (quick local setup) or PostgreSQL                                                   |
+| **Quality & Testing** | Pest v5, Laravel Pint, PHPStan / Larastan, TypeScript (`tsc`), Vite+ Check                 |
 
 ---
 
@@ -63,13 +63,13 @@ npm install
 Copy `.env.example` to `.env`:
 
 - **Windows (PowerShell):**
-  ```powershell
-  Copy-Item .env.example .env
-  ```
+    ```powershell
+    Copy-Item .env.example .env
+    ```
 - **macOS / Linux / Git Bash:**
-  ```bash
-  cp .env.example .env
-  ```
+    ```bash
+    cp .env.example .env
+    ```
 
 Generate the application encryption key:
 
@@ -84,37 +84,37 @@ Open `.env` and choose one of the two options below.
 #### Option A: SQLite (Recommended for Local Development)
 
 1. Update `DB_CONNECTION` in `.env` from `pgsql` to `sqlite` and leave the remaining `DB_*` variables commented out:
-   ```env
-   DB_CONNECTION=sqlite
-   # DB_HOST=127.0.0.1
-   # DB_PORT=5432
-   # DB_DATABASE=my_app
-   # DB_USERNAME=root
-   # DB_PASSWORD=
-   ```
+    ```env
+    DB_CONNECTION=sqlite
+    # DB_HOST=127.0.0.1
+    # DB_PORT=5432
+    # DB_DATABASE=my_app
+    # DB_USERNAME=root
+    # DB_PASSWORD=
+    ```
 2. Create the SQLite database file:
-   - **Windows (PowerShell):**
-     ```powershell
-     New-Item -ItemType File -Path database/database.sqlite -Force
-     ```
-   - **macOS / Linux / Git Bash:**
-     ```bash
-     touch database/database.sqlite
-     ```
+    - **Windows (PowerShell):**
+        ```powershell
+        New-Item -ItemType File -Path database/database.sqlite -Force
+        ```
+    - **macOS / Linux / Git Bash:**
+        ```bash
+        touch database/database.sqlite
+        ```
 
 #### Option B: PostgreSQL
 
 1. Make sure PostgreSQL is installed and its service is running.
 2. Create a local database (for example, `plp_library`).
 3. Uncomment and update the database variables in `.env` to match your PostgreSQL credentials:
-   ```env
-   DB_CONNECTION=pgsql
-   DB_HOST=127.0.0.1
-   DB_PORT=5432
-   DB_DATABASE=plp_library
-   DB_USERNAME=postgres
-   DB_PASSWORD=your_password
-   ```
+    ```env
+    DB_CONNECTION=pgsql
+    DB_HOST=127.0.0.1
+    DB_PORT=5432
+    DB_DATABASE=plp_library
+    DB_USERNAME=postgres
+    DB_PASSWORD=your_password
+    ```
 
 ### 4. Run Database Migrations & Optional Seeding
 
@@ -160,25 +160,25 @@ Once running, open **[http://localhost:8000](http://localhost:8000)** in your br
 
 ### Backend (Composer)
 
-| Command | Description |
-| --- | --- |
-| `composer dev` | Start the Laravel server, queue worker, and Vite+ dev server (`php artisan dev`) |
-| `composer test` | Clear config cache, run Pint lint check, PHPStan analysis, and Pest tests |
-| `composer lint` | Auto-format PHP code with Laravel Pint |
-| `composer lint:check` | Check PHP formatting without modifying files |
-| `composer types:check` | Run static analysis with PHPStan / Larastan |
-| `composer ci:check` | Run all frontend checks (`npm run check`, `npm run types:check`) and the full backend test suite |
+| Command                | Description                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `composer dev`         | Start the Laravel server, queue worker, and Vite+ dev server (`php artisan dev`)                 |
+| `composer test`        | Clear config cache, run Pint lint check, PHPStan analysis, and Pest tests                        |
+| `composer lint`        | Auto-format PHP code with Laravel Pint                                                           |
+| `composer lint:check`  | Check PHP formatting without modifying files                                                     |
+| `composer types:check` | Run static analysis with PHPStan / Larastan                                                      |
+| `composer ci:check`    | Run all frontend checks (`npm run check`, `npm run types:check`) and the full backend test suite |
 
 ### Frontend (npm)
 
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Start the Vite+ (`vp`) development server |
-| `npm run build` | Build production frontend assets |
-| `npm run build:ssr` | Build production frontend and SSR bundles |
-| `npm run check` | Run frontend linting and formatting checks (`vp check`) |
-| `npm run check:fix` | Auto-fix frontend lint and formatting issues |
-| `npm run types:check` | Run TypeScript type checking (`tsc --noEmit`) |
+| Command               | Description                                             |
+| --------------------- | ------------------------------------------------------- |
+| `npm run dev`         | Start the Vite+ (`vp`) development server               |
+| `npm run build`       | Build production frontend assets                        |
+| `npm run build:ssr`   | Build production frontend and SSR bundles               |
+| `npm run check`       | Run frontend linting and formatting checks (`vp check`) |
+| `npm run check:fix`   | Auto-fix frontend lint and formatting issues            |
+| `npm run types:check` | Run TypeScript type checking (`tsc --noEmit`)           |
 
 ---
 
@@ -190,7 +190,7 @@ plp-library-borrowing-system/
 ├── config/             # Application and package configuration files
 ├── database/           # Migrations, factories, seeders, and SQLite database file
 ├── public/             # Publicly served entry point and compiled assets
-├── resources/          # React/TypeScript frontend (resources/js), CSS, and Blade views
+├── resources/          # React/TypeScript frontend (resources/ts), CSS, and Blade views
 ├── routes/             # Web, settings, and console route definitions
 └── tests/              # Pest feature and unit tests
 ```

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import inertia from '@inertiajs/vite';
 import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import tailwindcss from '@tailwindcss/vite';
@@ -9,7 +10,7 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
+            input: ['resources/css/app.css', 'resources/ts/app.tsx'],
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {
@@ -17,13 +18,19 @@ export default defineConfig({
                 }),
             ],
         }),
-        inertia(),
+        inertia({ ssr: 'resources/ts/app.tsx' }),
         react({ compiler: true }),
         tailwindcss(),
         wayfinder({
+            path: 'resources/ts',
             formVariants: true,
         }),
     ]),
+    resolve: {
+        alias: {
+            '@': fileURLToPath(new URL('./resources/ts', import.meta.url)),
+        },
+    },
     server: {
         watch: {
             ignored: [
@@ -42,10 +49,10 @@ export default defineConfig({
             'public/**',
             'bootstrap/ssr/**',
             'tailwind.config.js',
-            'resources/js/actions/**',
-            'resources/js/components/ui/*',
-            'resources/js/routes/**',
-            'resources/js/wayfinder/**',
+            'resources/ts/actions/**',
+            'resources/ts/components/ui/*',
+            'resources/ts/routes/**',
+            'resources/ts/wayfinder/**',
         ],
         options: {
             denyWarnings: true,
@@ -62,7 +69,7 @@ export default defineConfig({
         ignorePatterns: [
             '.github/**',
             'composer.json',
-            'resources/js/components/ui/*',
+            'resources/ts/components/ui/*',
             'resources/views/mail/*',
         ],
         sortTailwindcss: {

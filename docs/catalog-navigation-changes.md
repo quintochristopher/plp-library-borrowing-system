@@ -8,16 +8,16 @@ This change prepares the shared frontend types and sidebar navigation for the bo
 
 ### Shared catalog types
 
-`resources/js/types/catalog.ts` defines the shared catalog contracts:
+`resources/ts/types/catalog.ts` defines the shared catalog contracts:
 
 - `BookFormat`, `Book`, and `CatalogFilters` for catalog data and filtering.
 - `CatalogCapabilities` for the server-provided flags that control which navigation links are shown.
 
-`resources/js/types/index.ts` re-exports these types for use through the shared `@/types` entry point. `resources/js/types/auth.ts` also re-exports `CatalogCapabilities` for existing auth-type imports, and `resources/js/types/global.d.ts` adds the capability flags to the shared Inertia page props.
+`resources/ts/types/index.ts` re-exports these types for use through the shared `@/types` entry point. `resources/ts/types/auth.ts` also re-exports `CatalogCapabilities` for existing auth-type imports, and `resources/ts/types/global.d.ts` adds the capability flags to the shared Inertia page props.
 
 ### Sidebar navigation
 
-`resources/js/components/app-sidebar.tsx` always shows Dashboard. It shows Catalog when `canViewCatalog` is true, Manage Books when `canManageBooks` is true, and Categories when `canManageCategories` is true. The existing `nav-main.tsx` already supports links with icons, so it did not require a change.
+`resources/ts/components/app-sidebar.tsx` always shows Dashboard. It shows Catalog when `canViewCatalog` is true, Manage Books when `canManageBooks` is true, and Categories when `canManageCategories` is true. The existing `nav-main.tsx` already supports links with icons, so it did not require a change.
 
 ### Server-provided capabilities
 
