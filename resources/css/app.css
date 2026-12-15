@@ -138,32 +138,32 @@
     --sidebar-ring: oklch(0.68 0.14 148);
 }
 
-:root[data-accent-color="forest"] {
+:root[data-accent-color='forest'] {
     --primary: #174b32;
     --accent: #e8f2eb;
     --accent-foreground: #174b32;
 }
 
-:root[data-accent-color="emerald"] {
+:root[data-accent-color='emerald'] {
     --primary: #087551;
     --accent: #e5f5ee;
     --accent-foreground: #09513c;
 }
 
-:root.dark[data-accent-color="forest"] {
+:root.dark[data-accent-color='forest'] {
     --primary: #8cc5a0;
     --accent: #293d30;
     --accent-foreground: #e0f3e4;
 }
 
-:root.dark[data-accent-color="emerald"] {
+:root.dark[data-accent-color='emerald'] {
     --primary: #52d4a5;
     --accent: #1c4035;
     --accent-foreground: #ddf8eb;
 }
 
-:root[data-accent-color="forest"],
-:root[data-accent-color="emerald"] {
+:root[data-accent-color='forest'],
+:root[data-accent-color='emerald'] {
     --ring: var(--primary);
     --sidebar-primary: var(--primary);
     --sidebar-ring: var(--primary);
@@ -171,15 +171,15 @@
     --sidebar-accent-foreground: var(--accent-foreground);
 }
 
-:root[data-text-size="large"] {
+:root[data-text-size='large'] {
     font-size: 112.5%;
 }
 
-:root[data-table-spacing="compact"] .staff-table > thead > tr > th {
+:root[data-table-spacing='compact'] .staff-table > thead > tr > th {
     height: 2.5rem;
 }
 
-:root[data-table-spacing="compact"] .staff-table > tbody > tr > td {
+:root[data-table-spacing='compact'] .staff-table > tbody > tr > td {
     padding-block: 0.5rem;
 }
 

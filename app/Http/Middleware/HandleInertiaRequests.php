@@ -45,8 +45,7 @@ class HandleInertiaRequests extends Middleware
 
         // F30–F32: Report and history destinations each need a registered
         // route and their own access decision. Controllers scope all records.
-        $authorizedUrl = fn (string $name, string $ability): ?string =>
-            Route::has($name) && ($user?->can($ability) ?? false)
+        $authorizedUrl = fn (string $name, string $ability): ?string => Route::has($name) && ($user?->can($ability) ?? false)
                 ? route($name, absolute: false)
                 : null;
         $borrowerHistoryUrl = $authorizedUrl('borrower.history.index', 'view-own-borrowing-history');

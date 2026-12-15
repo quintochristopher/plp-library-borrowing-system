@@ -96,8 +96,8 @@ return new class extends Migration
             DB::statement("ALTER TABLE borrowing_requests ADD CONSTRAINT borrowing_requests_cancelled_check
                 CHECK ((status = 'cancelled') = (cancelled_at IS NOT NULL))");
 
-            DB::statement("ALTER TABLE borrowing_requests ADD CONSTRAINT borrowing_requests_reviewed_after_request_check
-                CHECK (reviewed_at IS NULL OR reviewed_at >= requested_at)");
+            DB::statement('ALTER TABLE borrowing_requests ADD CONSTRAINT borrowing_requests_reviewed_after_request_check
+                CHECK (reviewed_at IS NULL OR reviewed_at >= requested_at)');
         }
     }
 
