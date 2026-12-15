@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import { useId } from 'react';
 import AlertError from '@/components/alert-error';
 import { InventorySummaryCards } from '@/components/inventory/inventory-summary-cards';
+import { GenerateLibraryReportDialog } from '@/components/reports/generate-library-report-dialog';
 import { InventoryReportTable } from '@/components/reports/inventory-report-table';
 import { ReportQueryForm } from '@/components/reports/report-query-form';
 import { ResultsPagination } from '@/components/reports/results-pagination';
@@ -19,6 +20,7 @@ const selectClass =
 // on those titles. The current schema does not support historical snapshots.
 export default function AdminInventoryReport({
     reportUrl,
+    pdfUrl,
     filters = {},
     categories,
     scope,
@@ -29,6 +31,10 @@ export default function AdminInventoryReport({
     error,
 }: InventoryReportProps) {
     const id = useId();
+    const categoryLabel = filters.category
+        ? (categories?.find(({ value }) => value === String(filters.category))
+              ?.label ?? 'Unknown category')
+        : 'All categories';
     return (
         <>
             <Head title="Inventory reports" />
@@ -37,8 +43,36 @@ export default function AdminInventoryReport({
                     label="Inventory report filters"
                     url={reportUrl}
                     disabled={loading}
+                    action={
+                        pdfUrl && (
+                            <GenerateLibraryReportDialog
+                                title="Inventory Report"
+                                url={pdfUrl}
+                                disabled={Boolean(error)}
+                                filters={[
+                                    {
+                                        label: 'Book title',
+                                        value:
+                                            filters.search?.trim() ||
+                                            'Any title',
+                                    },
+                                    {
+                                        label: 'Category',
+                                        value: categoryLabel,
+                                    },
+                                    {
+                                        label: 'Copy status',
+                                        value: filters.status
+                                            ? filters.status[0].toUpperCase() +
+                                              filters.status.slice(1)
+                                            : 'All statuses',
+                                    },
+                                ]}
+                            />
+                        )
+                    }
                 >
-                    <div className="space-y-2">
+                    <div className="min-w-0 space-y-2">
                         <Label htmlFor={`${id}-title`}>Book title</Label>
                         <Input
                             id={`${id}-title`}
@@ -50,7 +84,7 @@ export default function AdminInventoryReport({
                         />
                     </div>
                     {categories && (
-                        <div className="space-y-2">
+                        <div className="min-w-0 space-y-2">
                             <Label htmlFor={`${id}-category`}>Category</Label>
                             <select
                                 id={`${id}-category`}
@@ -67,7 +101,7 @@ export default function AdminInventoryReport({
                             </select>
                         </div>
                     )}
-                    <div className="space-y-2">
+                    <div className="min-w-0 space-y-2">
                         <Label htmlFor={`${id}-status`}>
                             Titles with copy status
                         </Label>

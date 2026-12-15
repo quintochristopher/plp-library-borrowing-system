@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import AlertError from '@/components/alert-error';
 import { BorrowingReportSummary } from '@/components/reports/borrowing-report-summary';
 import { BorrowingReportTable } from '@/components/reports/borrowing-report-table';
+import { GenerateLibraryReportDialog } from '@/components/reports/generate-library-report-dialog';
 import { ReportPeriodFilter } from '@/components/reports/report-period-filter';
 import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -11,6 +12,7 @@ import type { BorrowingReportProps } from '@/types/reporting';
 // paginated title aggregates, and the time at which current metrics were read.
 export default function AdminBorrowingReport({
     reportUrl,
+    pdfUrl,
     period = {},
     scope,
     asOf,
@@ -27,6 +29,28 @@ export default function AdminBorrowingReport({
                     period={period}
                     url={reportUrl}
                     loading={loading}
+                    action={
+                        pdfUrl && (
+                            <GenerateLibraryReportDialog
+                                title="Borrowing Report"
+                                url={pdfUrl}
+                                disabled={Boolean(error)}
+                                filters={[
+                                    {
+                                        label: 'Start date',
+                                        value:
+                                            period.start_date ??
+                                            'Any start date',
+                                    },
+                                    {
+                                        label: 'End date (inclusive)',
+                                        value:
+                                            period.end_date ?? 'Any end date',
+                                    },
+                                ]}
+                            />
+                        )
+                    }
                 />
                 {(period.start_date || period.end_date || scope || asOf) && (
                     <div className="space-y-1 text-sm text-muted-foreground">

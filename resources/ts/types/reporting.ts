@@ -58,6 +58,7 @@ export type BorrowingReportRow = {
 
 export type BorrowingReportProps = {
     reportUrl?: string;
+    pdfUrl?: string;
     period?: ReportPeriod;
     scope?: string;
     asOf?: string;
@@ -84,6 +85,7 @@ export type InventoryReportRow = {
 
 export type InventoryReportProps = {
     reportUrl?: string;
+    pdfUrl?: string;
     filters?: InventoryReportFilters;
     categories?: { value: string; label: string }[];
     scope?: string;

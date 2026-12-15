@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import type { ReactNode } from 'react';
 import { ReportQueryForm } from '@/components/reports/report-query-form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,10 +11,12 @@ export function ReportPeriodFilter({
     period,
     url,
     loading,
+    action,
 }: {
     period: ReportPeriod;
     url?: string;
     loading?: boolean;
+    action?: ReactNode;
 }) {
     const id = useId();
     return (
@@ -21,6 +24,7 @@ export function ReportPeriodFilter({
             label="Borrowing report period"
             url={url}
             disabled={loading}
+            action={action}
             compact
         >
             <div className="w-full space-y-2 sm:w-44">
