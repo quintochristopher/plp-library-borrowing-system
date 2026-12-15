@@ -1,26 +1,24 @@
-
 # PostgreSQL Setup Guide (Docker Desktop)
 
 This guide walks developers through setting up and running the local PostgreSQL database for the **PLP Library Borrowing System (PLBS)** using **Docker Desktop**.
 
 ---
 
-
 ## Default Configuration
 
 The repository's `compose.yaml` and `.env.example` are pre-configured with these local development defaults:
 
-| Setting            | Value                   |
-| ------------------ | ----------------------- |
-| **Image**          | `postgres:16-alpine`    |
-| **Container Name** | `plbs-postgres`         |
-| **Volume**         | `plbs_pgdata`           |
-| **Driver**         | `pgsql`                 |
-| **Host**           | `127.0.0.1`             |
-| **Port**           | `5432`                  |
-| **Database**       | `plp_library`           |
-| **Username**       | `postgres`              |
-| **Password**       | `password`              |
+| Setting            | Value                |
+| ------------------ | -------------------- |
+| **Image**          | `postgres:16-alpine` |
+| **Container Name** | `plbs-postgres`      |
+| **Volume**         | `plbs_pgdata`        |
+| **Driver**         | `pgsql`              |
+| **Host**           | `127.0.0.1`          |
+| **Port**           | `5432`               |
+| **Database**       | `plp_library`        |
+| **Username**       | `postgres`           |
+| **Password**       | `password`           |
 
 ---
 
@@ -51,7 +49,6 @@ The repository's `compose.yaml` and `.env.example` are pre-configured with these
 
 ---
 
-
 ## Step 1: Start PostgreSQL in Docker Desktop
 
 3. Open **Docker Desktop** and confirm the Docker engine is running.
@@ -59,8 +56,8 @@ The repository's `compose.yaml` and `.env.example` are pre-configured with these
     ```bash
     docker compose up -d
     ```
-   Docker will pull `postgres:16-alpine` (first run only), start the `plbs-postgres` container in the background, create the `plp_library` database, and attach the `plbs_pgdata` volume so your data persists across restarts.
-6. Confirm the container is running:
+    Docker will pull `postgres:16-alpine` (first run only), start the `plbs-postgres` container in the background, create the `plp_library` database, and attach the `plbs_pgdata` volume so your data persists across restarts.
+5. Confirm the container is running:
     ```bash
     docker compose ps
     ```
@@ -139,18 +136,17 @@ Docker Desktop only hosts the PostgreSQL server in the background. **All schema 
 | `php artisan db:wipe`              | Drops all tables, leaving `plp_library` completely empty.             |
 | `php artisan db:show`              | Shows the current database connection details and table list.         |
 
-
 ### Docker Desktop / Compose Commands
 
 You can start or stop `plbs-postgres` directly from the **Containers** tab in Docker Desktop, or from the terminal:
 
-| Command                           | What it does                                                         |
-| --------------------------------- | -------------------------------------------------------------------- |
-| `docker compose up -d`            | Starts PostgreSQL in the background.                                 |
-| `docker compose stop`             | Stops PostgreSQL (keeps your data).                                  |
-| `docker compose down`             | Stops and removes the container (keeps your data in `plbs_pgdata`).  |
-| `docker compose down -v`          | Stops the container **and permanently deletes all database data**.   |
-| `docker compose logs -f postgres` | Streams live PostgreSQL logs.                                        |
+| Command                           | What it does                                                        |
+| --------------------------------- | ------------------------------------------------------------------- |
+| `docker compose up -d`            | Starts PostgreSQL in the background.                                |
+| `docker compose stop`             | Stops PostgreSQL (keeps your data).                                 |
+| `docker compose down`             | Stops and removes the container (keeps your data in `plbs_pgdata`). |
+| `docker compose down -v`          | Stops the container **and permanently deletes all database data**.  |
+| `docker compose logs -f postgres` | Streams live PostgreSQL logs.                                       |
 
 ---
 

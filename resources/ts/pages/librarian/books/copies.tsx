@@ -128,7 +128,9 @@ export default function LibrarianBookCopies({
 }
 
 LibrarianBookCopies.layout = ({ book, booksUrl }: Props) => ({
-    backLink: booksUrl ? { label: 'Back to manage books', href: booksUrl } : undefined,
+    backLink: booksUrl
+        ? { label: 'Back to manage books', href: booksUrl }
+        : undefined,
     headerHeading: {
         title: 'Physical copies',
         description: book.title,

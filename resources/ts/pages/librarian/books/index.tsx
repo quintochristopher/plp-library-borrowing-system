@@ -46,15 +46,21 @@ export default function LibrarianBooksIndex({
     const items = books?.data ?? [];
 
     const toggleArchivedView = (nextArchived: boolean) => {
-        router.get('/librarian/books', {
-            ...(nextArchived ? { archived: '1' } : {}),
-            ...(canSearch && search.trim() ? { search: search.trim() } : {}),
-        }, {
-            preserveState: true,
-            replace: true,
-            onStart: () => setLoading(true),
-            onFinish: () => setLoading(false),
-        });
+        router.get(
+            '/librarian/books',
+            {
+                ...(nextArchived ? { archived: '1' } : {}),
+                ...(canSearch && search.trim()
+                    ? { search: search.trim() }
+                    : {}),
+            },
+            {
+                preserveState: true,
+                replace: true,
+                onStart: () => setLoading(true),
+                onFinish: () => setLoading(false),
+            },
+        );
     };
 
     const handleConfirmArchiveState = () => {
@@ -84,7 +90,9 @@ export default function LibrarianBooksIndex({
                             className="h-11 w-full sm:w-72"
                             maxLength={255}
                             value={search}
-                            onChange={(event) => changeSearch(event.target.value)}
+                            onChange={(event) =>
+                                changeSearch(event.target.value)
+                            }
                         />
                     )}
                     <div className="ml-auto flex flex-wrap items-center gap-2">

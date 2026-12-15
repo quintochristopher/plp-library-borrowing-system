@@ -43,8 +43,8 @@ export function BookReturnForm({
     onSubmit,
 }: BookReturnFormProps) {
     const errorSummaryRef = useRef<HTMLDivElement>(null);
-    const errorMessages = Object.values(errors).filter(
-        (msg): msg is string => Boolean(msg),
+    const errorMessages = Object.values(errors).filter((msg): msg is string =>
+        Boolean(msg),
     );
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -133,7 +133,10 @@ export function BookReturnForm({
                     }
                     className="flex min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40"
                 />
-                <InputError id="return-remarks-error" message={errors.remarks} />
+                <InputError
+                    id="return-remarks-error"
+                    message={errors.remarks}
+                />
             </div>
 
             <div className="flex flex-wrap justify-end gap-2 pt-2">

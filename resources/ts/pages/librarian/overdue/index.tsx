@@ -90,7 +90,8 @@ export default function LibrarianOverdueIndex({
                                 No overdue loans
                             </h2>
                             <p className="text-sm text-muted-foreground">
-                                All active physical book loans are currently within their due dates.
+                                All active physical book loans are currently
+                                within their due dates.
                             </p>
                         </CardContent>
                     </Card>
@@ -112,7 +113,8 @@ export default function LibrarianOverdueIndex({
                         <DialogHeader>
                             <DialogTitle>Record overdue return</DialogTitle>
                             <DialogDescription>
-                                Inspect the returned physical copy and record its condition.
+                                Inspect the returned physical copy and record
+                                its condition.
                             </DialogDescription>
                         </DialogHeader>
                         {transactionToReturn && (

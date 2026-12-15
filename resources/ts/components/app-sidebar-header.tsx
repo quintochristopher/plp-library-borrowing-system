@@ -56,9 +56,10 @@ function readNotificationState(key: string): BorrowingNotificationState | null {
             typeof stored?.unseen === 'boolean' &&
             activityKinds.every((kind) => {
                 const marker = stored.activity?.[kind];
-                return marker === null || (
-                    Number.isSafeInteger(marker?.timestamp) &&
-                    Number.isSafeInteger(marker?.id)
+                return (
+                    marker === null ||
+                    (Number.isSafeInteger(marker?.timestamp) &&
+                        Number.isSafeInteger(marker?.id))
                 );
             })
         ) {
@@ -75,10 +76,12 @@ function isNewActivity(
     current: BorrowingActivity[keyof BorrowingActivity],
     previous: BorrowingActivity[keyof BorrowingActivity],
 ): boolean {
-    return current !== null && (
-        previous === null ||
-        current.timestamp > previous.timestamp ||
-        (current.timestamp === previous.timestamp && current.id > previous.id)
+    return (
+        current !== null &&
+        (previous === null ||
+            current.timestamp > previous.timestamp ||
+            (current.timestamp === previous.timestamp &&
+                current.id > previous.id))
     );
 }
 
@@ -94,17 +97,29 @@ const fullDateFormatter = new Intl.DateTimeFormat('en-US', {
 
 const requestStatuses = {
     pending: { label: 'Pending', icon: Clock, tone: 'text-muted-foreground' },
-    approved: { label: 'Approved', icon: CheckCircle2, tone: 'text-emerald-700 dark:text-emerald-400' },
+    approved: {
+        label: 'Approved',
+        icon: CheckCircle2,
+        tone: 'text-emerald-700 dark:text-emerald-400',
+    },
     rejected: { label: 'Rejected', icon: XCircle, tone: 'text-destructive' },
-    cancelled: { label: 'Cancelled', icon: XCircle, tone: 'text-muted-foreground' },
+    cancelled: {
+        label: 'Cancelled',
+        icon: XCircle,
+        tone: 'text-muted-foreground',
+    },
     released: { label: 'Released', icon: PackageCheck, tone: 'text-primary' },
-} satisfies Record<BorrowingRequestStatus, { label: string; icon: LucideIcon; tone: string }>;
+} satisfies Record<
+    BorrowingRequestStatus,
+    { label: string; icon: LucideIcon; tone: string }
+>;
 
 function notificationDate(date: string): string {
     const value = new Date(date);
-    const formatter = value.getUTCFullYear() === new Date().getUTCFullYear()
-        ? shortDateFormatter
-        : fullDateFormatter;
+    const formatter =
+        value.getUTCFullYear() === new Date().getUTCFullYear()
+            ? shortDateFormatter
+            : fullDateFormatter;
 
     return formatter.format(value);
 }
@@ -124,15 +139,24 @@ function NotificationRow({
 }) {
     return (
         <DropdownMenuItem asChild>
-            <Link href={href} className="min-h-11 cursor-pointer items-start gap-2.5 px-2 py-1.5">
-                <Icon aria-hidden="true" className={cn('mt-0.5 size-4', tone)} />
+            <Link
+                href={href}
+                className="min-h-11 cursor-pointer items-start gap-2.5 px-2 py-1.5"
+            >
+                <Icon
+                    aria-hidden="true"
+                    className={cn('mt-0.5 size-4', tone)}
+                />
                 <div className="min-w-0 flex-1">
                     <p className="font-semibold wrap-anywhere">{title}</p>
                     <p className="text-xs leading-relaxed text-muted-foreground">
                         {children}
                     </p>
                 </div>
-                <ChevronRight aria-hidden="true" className="size-3.5 self-center text-muted-foreground" />
+                <ChevronRight
+                    aria-hidden="true"
+                    className="size-3.5 self-center text-muted-foreground"
+                />
             </Link>
         </DropdownMenuItem>
     );
@@ -152,7 +176,10 @@ function LoanUpdates({
     if (!items.length) return null;
 
     return (
-        <DropdownMenuGroup aria-label={label} className="border-t border-border/70 px-1 py-1">
+        <DropdownMenuGroup
+            aria-label={label}
+            className="border-t border-border/70 px-1 py-1"
+        >
             <DropdownMenuLabel className="py-0.5 text-xs text-muted-foreground">
                 {label}
             </DropdownMenuLabel>
@@ -161,15 +188,23 @@ function LoanUpdates({
                     key={loan.id}
                     href={href}
                     icon={overdue ? TriangleAlert : CalendarDays}
-                    tone={overdue ? 'text-destructive' : 'text-amber-700 dark:text-amber-400'}
+                    tone={
+                        overdue
+                            ? 'text-destructive'
+                            : 'text-amber-700 dark:text-amber-400'
+                    }
                     title={loan.title}
                 >
                     {overdue && (
                         <>
                             <span className="font-semibold text-destructive">
                                 {loan.overdueDays > 0
-                                    ? loan.overdueDays + ' ' +
-                                        (loan.overdueDays === 1 ? 'day' : 'days') + ' overdue'
+                                    ? loan.overdueDays +
+                                      ' ' +
+                                      (loan.overdueDays === 1
+                                          ? 'day'
+                                          : 'days') +
+                                      ' overdue'
                                     : 'Overdue'}
                             </span>
                             <span aria-hidden="true"> · </span>
@@ -184,7 +219,9 @@ function LoanUpdates({
 
 function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
     const storageKey = 'plbs:borrowing-notifications:' + borrowerId;
-    const [unseen, setUnseen] = useState(() => readNotificationState(storageKey)?.unseen ?? false);
+    const [unseen, setUnseen] = useState(
+        () => readNotificationState(storageKey)?.unseen ?? false,
+    );
     const [updates, setUpdates] = useState<BorrowerNotifications | null>(null);
     const [failed, setFailed] = useState(false);
     const [popup, setPopup] = useState<number | null>(null);
@@ -193,74 +230,92 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
     const paneOpen = useRef(false);
     const lastState = useRef<BorrowingNotificationState | null>(null);
 
-    const loadUpdates = useCallback(async (opening = false) => {
-        if (request.current && !opening) return;
+    const loadUpdates = useCallback(
+        async (opening = false) => {
+            if (request.current && !opening) return;
 
-        request.current?.abort();
-        const controller = new AbortController();
-        request.current = controller;
-        if (opening) {
-            setUpdates(null);
-            setFailed(false);
-        }
+            request.current?.abort();
+            const controller = new AbortController();
+            request.current = controller;
+            if (opening) {
+                setUpdates(null);
+                setFailed(false);
+            }
 
-        try {
-            const response = await fetch('/borrower/notifications', {
-                headers: { Accept: 'application/json' },
-                signal: controller.signal,
-            });
+            try {
+                const response = await fetch('/borrower/notifications', {
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal,
+                });
 
-            if (!response.ok) throw new Error('Unable to load notifications.');
+                if (!response.ok)
+                    throw new Error('Unable to load notifications.');
 
-            const data: BorrowerNotifications = await response.json();
-            if (controller.signal.aborted) return;
+                const data: BorrowerNotifications = await response.json();
+                if (controller.signal.aborted) return;
 
-            const previous = readNotificationState(storageKey) ?? lastState.current;
-            const activity = { ...data.activity };
-            let hasNewUpdate = false;
+                const previous =
+                    readNotificationState(storageKey) ?? lastState.current;
+                const activity = { ...data.activity };
+                let hasNewUpdate = false;
 
-            if (previous) {
-                for (const kind of activityKinds) {
-                    if (isNewActivity(activity[kind], previous.activity[kind])) {
-                        hasNewUpdate = true;
-                    } else {
-                        activity[kind] = previous.activity[kind];
+                if (previous) {
+                    for (const kind of activityKinds) {
+                        if (
+                            isNewActivity(
+                                activity[kind],
+                                previous.activity[kind],
+                            )
+                        ) {
+                            hasNewUpdate = true;
+                        } else {
+                            activity[kind] = previous.activity[kind];
+                        }
                     }
                 }
-            }
 
-            const nextState = {
-                activity,
-                unseen: !paneOpen.current && (hasNewUpdate || (previous?.unseen ?? false)),
-            };
-            lastState.current = nextState;
-            try {
-                localStorage.setItem(storageKey, JSON.stringify(nextState));
+                const nextState = {
+                    activity,
+                    unseen:
+                        !paneOpen.current &&
+                        (hasNewUpdate || (previous?.unseen ?? false)),
+                };
+                lastState.current = nextState;
+                try {
+                    localStorage.setItem(storageKey, JSON.stringify(nextState));
+                } catch {
+                    // Keep working for this page when browser storage is unavailable.
+                }
+                setUnseen(nextState.unseen);
+
+                if (paneOpen.current) {
+                    setUpdates(data);
+                    setFailed(false);
+                    setPopup(null);
+                } else if (hasNewUpdate) {
+                    setPopupFading(false);
+                    setPopup((version) => (version ?? 0) + 1);
+                }
             } catch {
-                // Keep working for this page when browser storage is unavailable.
+                if (opening && !controller.signal.aborted) setFailed(true);
+            } finally {
+                if (request.current === controller) request.current = null;
             }
-            setUnseen(nextState.unseen);
-
-            if (paneOpen.current) {
-                setUpdates(data);
-                setFailed(false);
-                setPopup(null);
-            } else if (hasNewUpdate) {
-                setPopupFading(false);
-                setPopup((version) => (version ?? 0) + 1);
-            }
-        } catch {
-            if (opening && !controller.signal.aborted) setFailed(true);
-        } finally {
-            if (request.current === controller) request.current = null;
-        }
-    }, [storageKey]);
+        },
+        [storageKey],
+    );
 
     useEffect(() => {
         if (popup === null) return;
 
-        const fade = window.setTimeout(() => setPopupFading(true), notificationPopupMs);
-        const hide = window.setTimeout(() => setPopup(null), notificationPopupMs + notificationFadeMs);
+        const fade = window.setTimeout(
+            () => setPopupFading(true),
+            notificationPopupMs,
+        );
+        const hide = window.setTimeout(
+            () => setPopup(null),
+            notificationPopupMs + notificationFadeMs,
+        );
         return () => {
             window.clearTimeout(fade);
             window.clearTimeout(hide);
@@ -272,14 +327,20 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
             if (!document.hidden) void loadUpdates();
         };
         refreshWhenVisible();
-        const interval = window.setInterval(refreshWhenVisible, notificationRefreshMs);
+        const interval = window.setInterval(
+            refreshWhenVisible,
+            notificationRefreshMs,
+        );
         window.addEventListener('focus', refreshWhenVisible);
         document.addEventListener('visibilitychange', refreshWhenVisible);
 
         return () => {
             window.clearInterval(interval);
             window.removeEventListener('focus', refreshWhenVisible);
-            document.removeEventListener('visibilitychange', refreshWhenVisible);
+            document.removeEventListener(
+                'visibilitychange',
+                refreshWhenVisible,
+            );
             request.current?.abort();
             request.current = null;
         };
@@ -319,7 +380,11 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                         variant="ghost"
                         size="icon"
                         className="size-11 shrink-0 data-[state=open]:bg-accent data-[state=open]:text-accent-foreground"
-                        aria-label={unseen ? 'Notifications, new updates' : 'Notifications'}
+                        aria-label={
+                            unseen
+                                ? 'Notifications, new updates'
+                                : 'Notifications'
+                        }
                     >
                         <span className="relative inline-flex">
                             <Bell aria-hidden="true" />
@@ -344,7 +409,10 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                     <DropdownMenuLabel className="flex-1 px-0 font-semibold">
                         Notifications
                     </DropdownMenuLabel>
-                    <DropdownMenuItem asChild className="size-8 cursor-pointer justify-center p-0">
+                    <DropdownMenuItem
+                        asChild
+                        className="size-8 cursor-pointer justify-center p-0"
+                    >
                         <button type="button" aria-label="Close notifications">
                             <X aria-hidden="true" className="size-4" />
                         </button>
@@ -366,20 +434,34 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                             </DropdownMenuItem>
                         </div>
                     ) : !updates ? (
-                        <p role="status" className="border-t px-3 py-3 text-sm text-muted-foreground">
+                        <p
+                            role="status"
+                            className="border-t px-3 py-3 text-sm text-muted-foreground"
+                        >
                             Loading notifications…
                         </p>
                     ) : (
                         <>
-                            <LoanUpdates label="Overdue books" {...updates.overdueLoans} overdue />
-                            <LoanUpdates label="Upcoming due dates" {...updates.upcomingLoans} />
+                            <LoanUpdates
+                                label="Overdue books"
+                                {...updates.overdueLoans}
+                                overdue
+                            />
+                            <LoanUpdates
+                                label="Upcoming due dates"
+                                {...updates.upcomingLoans}
+                            />
                             {updates.requests.length > 0 && (
-                                <DropdownMenuGroup aria-label="Request updates" className="border-t border-border/70 px-1 py-1">
+                                <DropdownMenuGroup
+                                    aria-label="Request updates"
+                                    className="border-t border-border/70 px-1 py-1"
+                                >
                                     <DropdownMenuLabel className="py-0.5 text-xs text-muted-foreground">
                                         Request updates
                                     </DropdownMenuLabel>
                                     {updates.requests.map((item) => {
-                                        const status = requestStatuses[item.status];
+                                        const status =
+                                            requestStatuses[item.status];
                                         return (
                                             <NotificationRow
                                                 key={item.id}
@@ -388,11 +470,24 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                                                 tone={status.tone}
                                                 title={item.title}
                                             >
-                                                <span className={cn('font-medium', status.tone)}>
-                                                    {item.pickupDeadline ? 'Ready for pickup' : status.label}
+                                                <span
+                                                    className={cn(
+                                                        'font-medium',
+                                                        status.tone,
+                                                    )}
+                                                >
+                                                    {item.pickupDeadline
+                                                        ? 'Ready for pickup'
+                                                        : status.label}
                                                 </span>
                                                 {item.pickupDeadline && (
-                                                    <> by {notificationDate(item.pickupDeadline)}</>
+                                                    <>
+                                                        {' '}
+                                                        by{' '}
+                                                        {notificationDate(
+                                                            item.pickupDeadline,
+                                                        )}
+                                                    </>
                                                 )}
                                             </NotificationRow>
                                         );
@@ -410,11 +505,21 @@ function BorrowerNotificationBell({ borrowerId }: { borrowerId: number }) {
                     )}
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-1 border-t px-2 py-0.5">
-                    <DropdownMenuItem asChild className="min-h-9 cursor-pointer text-xs font-medium text-primary">
+                    <DropdownMenuItem
+                        asChild
+                        className="min-h-9 cursor-pointer text-xs font-medium text-primary"
+                    >
                         <Link href="/borrower/history">Borrowing history</Link>
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild className="min-h-9 cursor-pointer text-xs font-medium text-primary">
-                        <Link href={updates?.requestsUrl ?? '/borrower/requests'}>My requests</Link>
+                    <DropdownMenuItem
+                        asChild
+                        className="min-h-9 cursor-pointer text-xs font-medium text-primary"
+                    >
+                        <Link
+                            href={updates?.requestsUrl ?? '/borrower/requests'}
+                        >
+                            My requests
+                        </Link>
                     </DropdownMenuItem>
                 </div>
             </DropdownMenuContent>
@@ -452,12 +557,21 @@ export function AppSidebarHeader({
                             size="sm"
                             className="h-8 shrink-0 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
                         >
-                            <Link href={backLink.href} aria-label={backLink.label}>
+                            <Link
+                                href={backLink.href}
+                                aria-label={backLink.label}
+                            >
                                 <ArrowLeft
                                     className="size-4"
                                     aria-hidden="true"
                                 />
-                                <span className={headerHeading ? 'hidden sm:inline' : undefined}>
+                                <span
+                                    className={
+                                        headerHeading
+                                            ? 'hidden sm:inline'
+                                            : undefined
+                                    }
+                                >
                                     {backLink.label}
                                 </span>
                             </Link>
@@ -482,7 +596,10 @@ export function AppSidebarHeader({
                 {!headerHeading && <Breadcrumbs breadcrumbs={breadcrumbs} />}
             </div>
             {capabilities.canViewBorrowingRequests && (
-                <BorrowerNotificationBell key={auth.user.id} borrowerId={auth.user.id} />
+                <BorrowerNotificationBell
+                    key={auth.user.id}
+                    borrowerId={auth.user.id}
+                />
             )}
         </header>
     );

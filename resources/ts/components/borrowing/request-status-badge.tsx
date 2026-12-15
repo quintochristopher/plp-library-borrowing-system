@@ -44,7 +44,10 @@ export function RequestStatusBadge({
     const { label, variant, Icon } = STATUS_META[status];
 
     return (
-        <Badge variant={variant} className={cn('gap-1.5 font-medium', className)}>
+        <Badge
+            variant={variant}
+            className={cn('gap-1.5 font-medium', className)}
+        >
             <Icon className="size-3.5" aria-hidden="true" />
             <span>{label}</span>
         </Badge>

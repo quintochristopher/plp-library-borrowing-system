@@ -39,35 +39,58 @@ export default function AccountDetailsDialog({
                 </DialogHeader>
                 <dl className="grid gap-4 rounded-lg border bg-muted/30 p-4 text-sm sm:grid-cols-2">
                     <div className="min-w-0 sm:col-span-2">
-                        <dt className="font-medium text-muted-foreground">Email</dt>
-                        <dd className="mt-1 break-all font-medium leading-5">{account.email}</dd>
+                        <dt className="font-medium text-muted-foreground">
+                            Email
+                        </dt>
+                        <dd className="mt-1 leading-5 font-medium break-all">
+                            {account.email}
+                        </dd>
                     </div>
                     <div>
-                        <dt className="font-medium text-muted-foreground">Role</dt>
-                        <dd className="mt-1 font-medium leading-5">
+                        <dt className="font-medium text-muted-foreground">
+                            Role
+                        </dt>
+                        <dd className="mt-1 leading-5 font-medium">
                             {accountRoleLabels[account.role]}
                         </dd>
                     </div>
                     <div>
-                        <dt className="font-medium text-muted-foreground">Status</dt>
+                        <dt className="font-medium text-muted-foreground">
+                            Status
+                        </dt>
                         <dd className="mt-1 flex h-6 items-center">
-                            <AccountStatusBadge status={account.status} className="text-sm" />
+                            <AccountStatusBadge
+                                status={account.status}
+                                className="text-sm"
+                            />
                         </dd>
                     </div>
                     {account.student_id && (
                         <div>
-                            <dt className="font-medium text-muted-foreground">Student ID</dt>
-                            <dd className="mt-1 font-medium leading-5">{account.student_id}</dd>
+                            <dt className="font-medium text-muted-foreground">
+                                Student ID
+                            </dt>
+                            <dd className="mt-1 leading-5 font-medium">
+                                {account.student_id}
+                            </dd>
                         </div>
                     )}
                     <div>
-                        <dt className="font-medium text-muted-foreground">Created</dt>
-                        <dd className="mt-1 font-medium leading-5">{formatCreatedDate(account.created_at)}</dd>
+                        <dt className="font-medium text-muted-foreground">
+                            Created
+                        </dt>
+                        <dd className="mt-1 leading-5 font-medium">
+                            {formatCreatedDate(account.created_at)}
+                        </dd>
                     </div>
                     {account.rejection_reason && (
                         <div className="sm:col-span-2">
-                            <dt className="font-medium text-muted-foreground">Rejection reason</dt>
-                            <dd className="mt-1 font-medium leading-5">{account.rejection_reason}</dd>
+                            <dt className="font-medium text-muted-foreground">
+                                Rejection reason
+                            </dt>
+                            <dd className="mt-1 leading-5 font-medium">
+                                {account.rejection_reason}
+                            </dd>
                         </div>
                     )}
                 </dl>

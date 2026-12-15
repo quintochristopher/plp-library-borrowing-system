@@ -8,19 +8,20 @@ This document consolidates the UI/UX base-file plans and implemented changes acr
 
 ## 1. Feature Scope & Current Status
 
-| Phase | Features | Role(s) | UI Base Status | Live Backend Status |
-| --- | --- | --- | --- | --- |
-| **3.1** | **F1** Login/Logout, **F2** Registration, **F3** RBAC, **F4** Admin Account Management, **F5** Profile Management | All, Student/Borrower, Administrator | F1, F2 (UI), F5, branding & accessibility updated in existing files. F3/F4 admin pages pending. | Fortify auth & profile routes exist; `CreateNewUser.php` needs alignment to `full_name`/`password_hash`. Role/status routes pending. |
-| **3.2** | **F6** Catalog, **F7** Search, **F8** Filtering, **F9** Book Details, **F10** Book Management, **F11** Category Management | All, Librarian, Administrator | All 17 UI base files created (`types/book.ts`, book/category components, catalog/librarian/admin pages). | Domain models/migrations exist; catalog/librarian/admin routes & controllers pending. |
-| **3.4** | **F17** Borrow Request, **F18** Request Monitoring, **F19** Approve/Reject, **F20** Release, **F21** Due Date, **F22** Return, **F23** Overdue | Student/Borrower, Librarian | All 14 UI base files created + sidebar, capabilities, and `books/show.tsx` updated. | `BorrowingService` & models/migrations exist; routes, controllers, requests, and policies pending. |
-| **3.5** | **F24** Copy Management, **F25** Auto Availability, **F26** Condition Recording, **F27** Inventory Monitoring | All, Librarian | All 9 UI base files created + `BookTable`, sidebar, and capabilities updated. | `InventoryService` & `PhysicalBookCopy` exist; copy/inventory routes & controllers pending. |
-| **3.6** | **F28** Borrower Dashboard, **F29** Staff Dashboard, **F30** Borrowing History, **F31** Borrowing Reports, **F32** Inventory Reports | Student/Borrower, Librarian, Administrator | All 17 UI base files created + `dashboard.tsx`, `BorrowingTransactionTable`, sidebar, and capabilities updated. | Dashboard controller, history/report routes, and aggregate queries pending. |
+| Phase   | Features                                                                                                                                       | Role(s)                                    | UI Base Status                                                                                                  | Live Backend Status                                                                                                                  |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **3.1** | **F1** Login/Logout, **F2** Registration, **F3** RBAC, **F4** Admin Account Management, **F5** Profile Management                              | All, Student/Borrower, Administrator       | F1, F2 (UI), F5, branding & accessibility updated in existing files. F3/F4 admin pages pending.                 | Fortify auth & profile routes exist; `CreateNewUser.php` needs alignment to `full_name`/`password_hash`. Role/status routes pending. |
+| **3.2** | **F6** Catalog, **F7** Search, **F8** Filtering, **F9** Book Details, **F10** Book Management, **F11** Category Management                     | All, Librarian, Administrator              | All 17 UI base files created (`types/book.ts`, book/category components, catalog/librarian/admin pages).        | Domain models/migrations exist; catalog/librarian/admin routes & controllers pending.                                                |
+| **3.4** | **F17** Borrow Request, **F18** Request Monitoring, **F19** Approve/Reject, **F20** Release, **F21** Due Date, **F22** Return, **F23** Overdue | Student/Borrower, Librarian                | All 14 UI base files created + sidebar, capabilities, and `books/show.tsx` updated.                             | `BorrowingService` & models/migrations exist; routes, controllers, requests, and policies pending.                                   |
+| **3.5** | **F24** Copy Management, **F25** Auto Availability, **F26** Condition Recording, **F27** Inventory Monitoring                                  | All, Librarian                             | All 9 UI base files created + `BookTable`, sidebar, and capabilities updated.                                   | `InventoryService` & `PhysicalBookCopy` exist; copy/inventory routes & controllers pending.                                          |
+| **3.6** | **F28** Borrower Dashboard, **F29** Staff Dashboard, **F30** Borrowing History, **F31** Borrowing Reports, **F32** Inventory Reports           | Student/Borrower, Librarian, Administrator | All 17 UI base files created + `dashboard.tsx`, `BorrowingTransactionTable`, sidebar, and capabilities updated. | Dashboard controller, history/report routes, and aggregate queries pending.                                                          |
 
 ---
 
 ## 2. All New UI Base Files Created (By Phase)
 
 ### Phase 3.2 — Book Catalog & Categories (F6–F11)
+
 - `resources/ts/types/book.ts` — `Book`, `BookCategory`, `BookAvailabilityStatus`, `BookFilters`, `PaginatedBooks`, `BookFormData`, `BookCategoryFormData`, `BookPermissions`.
 - `resources/ts/components/books/book-cover.tsx` — Cover image with `alt` text or decorative `aria-hidden` placeholder.
 - `resources/ts/components/books/book-availability-badge.tsx` — Icon + text availability badge with optional copy counts.
@@ -40,6 +41,7 @@ This document consolidates the UI/UX base-file plans and implemented changes acr
 - `resources/ts/pages/admin/categories/index.tsx` — Administrator category management page.
 
 ### Phase 3.4 — Physical Book Borrowing (F17–F23)
+
 - `resources/ts/types/borrowing.ts` — `BorrowingRequest`, `BorrowingTransaction`, `BookReturnRecord`, `PhysicalBookCopySummary`, canonical status/condition unions (`pending/approved/rejected`, `borrowed/returned/overdue`, `good/damaged/lost`), filters, pagination, and form data.
 - `resources/ts/components/borrowing/request-status-badge.tsx` — Icon + text badge for `pending`, `approved`, `rejected`.
 - `resources/ts/components/borrowing/transaction-status-badge.tsx` — Icon + text badge for `borrowed`, `returned`, `overdue`.
@@ -56,6 +58,7 @@ This document consolidates the UI/UX base-file plans and implemented changes acr
 - `resources/ts/pages/librarian/overdue/index.tsx` — Librarian overdue monitoring page (Should priority).
 
 ### Phase 3.5 — Inventory Management (F24–F27)
+
 - `resources/ts/types/inventory.ts` — Copy rows, `CopyStatus`, inventory filters, `InventorySummary`, pagination, and accession form payload.
 - `resources/ts/components/inventory/copy-status-badge.tsx` — Non-color-only badge for `available`, `borrowed`, `damaged`, `lost`.
 - `resources/ts/components/inventory/copy-condition-badge.tsx` — Badge for `good`, `damaged`, `lost` condition.
@@ -67,6 +70,7 @@ This document consolidates the UI/UX base-file plans and implemented changes acr
 - `resources/ts/pages/librarian/inventory/index.tsx` — Librarian inventory monitoring page.
 
 ### Phase 3.6 — Dashboard & Reporting (F28–F32)
+
 - `resources/ts/types/dashboard.ts` — Role-discriminated borrower and staff dashboard props, metrics, and authorized action URLs.
 - `resources/ts/types/reporting.ts` — History filters, report period contracts, borrowing report rows, and inventory report rows.
 - `resources/ts/components/dashboard/dashboard-summary-card.tsx` — Labelled metric card distinguishing missing data from `0`.
@@ -89,25 +93,25 @@ This document consolidates the UI/UX base-file plans and implemented changes acr
 
 ## 3. All Existing Files Updated
 
-| File | Summary of Changes Across Phases |
-| --- | --- |
-| `resources/css/app.css` | Set PLBS library-green semantic `--primary`, `--ring`, and `--sidebar-primary*` tokens for light/dark themes. |
-| `resources/ts/app.tsx` | Changed default app title fallback from `'Laravel'` to `'PLBS'`. |
-| `resources/ts/components/app-logo-icon.tsx` & `app-logo.tsx` | Replaced starter-kit logo mark with PLBS open-book icon and `'PLBS'` fallback name. |
-| `resources/ts/layouts/auth-layout.tsx` & `auth/auth-split-layout.tsx` | Switched to PLBS-branded split auth layout with responsive mobile header. |
-| `resources/ts/components/password-input.tsx` | Made password toggle keyboard-reachable (removed `tabIndex={-1}`), added `aria-pressed`, and enforced `min-w-11` touch target. |
-| `resources/ts/components/input-error.tsx` | Added `role="alert"` for accessible error announcement via `aria-describedby`. |
-| `resources/ts/pages/auth/login.tsx` & `register.tsx` | Added focusable `AlertError` summaries, `aria-invalid`/`aria-describedby` wiring, 44px touch targets, and PLBS copy. |
-| `resources/ts/pages/settings/profile.tsx` | Added focusable `AlertError` summary, ARIA error wiring, 44px touch targets, and removed `<DeleteUser />` per F5 scope. |
-| `resources/ts/pages/welcome.tsx` | Replaced demo-only login/register form on `/` with live links to `/login` and `/register` (kept remaining wireframe as visual reference only). |
-| `resources/ts/pages/dashboard.tsx` | Replaced starter placeholders with authorized `BorrowerDashboard` / `StaffDashboard` rendering and unavailable fallback. |
-| `resources/ts/pages/books/show.tsx` | Composed `BorrowRequestAction` below `BookDetails` for F17. |
-| `resources/ts/pages/librarian/books/index.tsx` & `components/books/book-table.tsx` | Added permission-gated **Manage copies** links/URLs for F24. |
-| `resources/ts/pages/borrower/requests/index.tsx` | Added authorized link to personal borrowing history (F30). |
-| `resources/ts/components/borrowing/borrowing-transaction-table.tsx` | Added read-only history mode, optional borrower visibility, and return date/condition columns. |
-| `resources/ts/components/app-sidebar.tsx` | Removed starter-kit repo/docs links; added capability-gated links for Catalog, Manage Books, Categories, My Requests, My History, Requests, Circulation, Overdue, Inventory, Borrowing History, and Reports. |
-| `resources/ts/types/index.ts`, `catalog.ts`, `global.d.ts` | Re-exported new type modules and extended `CatalogCapabilities` + shared Inertia prop types with borrowing, inventory, history, and reporting flags/URLs. |
-| `app/Http/Middleware/HandleInertiaRequests.php` | Shared server-derived capability flags and authorized route URLs using `Route::has()` + `$user?->can(...)` Gates (UI affordance only; not authorization). |
+| File                                                                               | Summary of Changes Across Phases                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `resources/css/app.css`                                                            | Set PLBS library-green semantic `--primary`, `--ring`, and `--sidebar-primary*` tokens for light/dark themes.                                                                                                |
+| `resources/ts/app.tsx`                                                             | Changed default app title fallback from `'Laravel'` to `'PLBS'`.                                                                                                                                             |
+| `resources/ts/components/app-logo-icon.tsx` & `app-logo.tsx`                       | Replaced starter-kit logo mark with PLBS open-book icon and `'PLBS'` fallback name.                                                                                                                          |
+| `resources/ts/layouts/auth-layout.tsx` & `auth/auth-split-layout.tsx`              | Switched to PLBS-branded split auth layout with responsive mobile header.                                                                                                                                    |
+| `resources/ts/components/password-input.tsx`                                       | Made password toggle keyboard-reachable (removed `tabIndex={-1}`), added `aria-pressed`, and enforced `min-w-11` touch target.                                                                               |
+| `resources/ts/components/input-error.tsx`                                          | Added `role="alert"` for accessible error announcement via `aria-describedby`.                                                                                                                               |
+| `resources/ts/pages/auth/login.tsx` & `register.tsx`                               | Added focusable `AlertError` summaries, `aria-invalid`/`aria-describedby` wiring, 44px touch targets, and PLBS copy.                                                                                         |
+| `resources/ts/pages/settings/profile.tsx`                                          | Added focusable `AlertError` summary, ARIA error wiring, 44px touch targets, and removed `<DeleteUser />` per F5 scope.                                                                                      |
+| `resources/ts/pages/welcome.tsx`                                                   | Replaced demo-only login/register form on `/` with live links to `/login` and `/register` (kept remaining wireframe as visual reference only).                                                               |
+| `resources/ts/pages/dashboard.tsx`                                                 | Replaced starter placeholders with authorized `BorrowerDashboard` / `StaffDashboard` rendering and unavailable fallback.                                                                                     |
+| `resources/ts/pages/books/show.tsx`                                                | Composed `BorrowRequestAction` below `BookDetails` for F17.                                                                                                                                                  |
+| `resources/ts/pages/librarian/books/index.tsx` & `components/books/book-table.tsx` | Added permission-gated **Manage copies** links/URLs for F24.                                                                                                                                                 |
+| `resources/ts/pages/borrower/requests/index.tsx`                                   | Added authorized link to personal borrowing history (F30).                                                                                                                                                   |
+| `resources/ts/components/borrowing/borrowing-transaction-table.tsx`                | Added read-only history mode, optional borrower visibility, and return date/condition columns.                                                                                                               |
+| `resources/ts/components/app-sidebar.tsx`                                          | Removed starter-kit repo/docs links; added capability-gated links for Catalog, Manage Books, Categories, My Requests, My History, Requests, Circulation, Overdue, Inventory, Borrowing History, and Reports. |
+| `resources/ts/types/index.ts`, `catalog.ts`, `global.d.ts`                         | Re-exported new type modules and extended `CatalogCapabilities` + shared Inertia prop types with borrowing, inventory, history, and reporting flags/URLs.                                                    |
+| `app/Http/Middleware/HandleInertiaRequests.php`                                    | Shared server-derived capability flags and authorized route URLs using `Route::has()` + `$user?->can(...)` Gates (UI affordance only; not authorization).                                                    |
 
 ---
 

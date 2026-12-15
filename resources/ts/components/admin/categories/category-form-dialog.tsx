@@ -42,8 +42,8 @@ export function CategoryFormDialog({
     onSubmit,
 }: CategoryFormDialogProps) {
     const errorSummaryRef = useRef<HTMLDivElement>(null);
-    const errorMessages = Object.values(errors).filter(
-        (msg): msg is string => Boolean(msg),
+    const errorMessages = Object.values(errors).filter((msg): msg is string =>
+        Boolean(msg),
     );
     const isEditing = Boolean(category);
 

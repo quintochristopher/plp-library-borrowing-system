@@ -37,7 +37,11 @@ export default function Register({ passwordRules }: Props) {
                     return (
                         <>
                             {errorMessages.length > 0 && (
-                                <div ref={errorSummaryRef} tabIndex={-1} className="outline-none">
+                                <div
+                                    ref={errorSummaryRef}
+                                    tabIndex={-1}
+                                    className="outline-none"
+                                >
                                     <AlertError
                                         title="Unable to create account. Please check the errors below."
                                         errors={errorMessages}
@@ -58,7 +62,11 @@ export default function Register({ passwordRules }: Props) {
                                         placeholder="Full name"
                                         className="h-11"
                                         aria-invalid={Boolean(errors.name)}
-                                        aria-describedby={errors.name ? 'name-error' : undefined}
+                                        aria-describedby={
+                                            errors.name
+                                                ? 'name-error'
+                                                : undefined
+                                        }
                                     />
                                     <InputError
                                         id="name-error"
@@ -78,13 +86,22 @@ export default function Register({ passwordRules }: Props) {
                                         placeholder="email@example.com"
                                         className="h-11"
                                         aria-invalid={Boolean(errors.email)}
-                                        aria-describedby={errors.email ? 'email-error' : undefined}
+                                        aria-describedby={
+                                            errors.email
+                                                ? 'email-error'
+                                                : undefined
+                                        }
                                     />
-                                    <InputError id="email-error" message={errors.email} />
+                                    <InputError
+                                        id="email-error"
+                                        message={errors.email}
+                                    />
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <Label htmlFor="student_id">Student ID</Label>
+                                    <Label htmlFor="student_id">
+                                        Student ID
+                                    </Label>
                                     <Input
                                         id="student_id"
                                         type="text"
@@ -97,25 +114,36 @@ export default function Register({ passwordRules }: Props) {
                                         onChange={(event) => {
                                             const input = event.currentTarget;
                                             const raw = input.value;
-                                            const digits = raw.replace(/[^0-9]/g, '').slice(0, 7);
-                                            const formatted = digits.length > 2
-                                                ? `${digits.slice(0, 2)}-${digits.slice(2)}`
-                                                : digits.length === 2 && raw.includes('-')
-                                                  ? `${digits}-`
-                                                  : digits;
+                                            const digits = raw
+                                                .replace(/[^0-9]/g, '')
+                                                .slice(0, 7);
+                                            const formatted =
+                                                digits.length > 2
+                                                    ? `${digits.slice(0, 2)}-${digits.slice(2)}`
+                                                    : digits.length === 2 &&
+                                                        raw.includes('-')
+                                                      ? `${digits}-`
+                                                      : digits;
 
                                             input.value = formatted;
                                         }}
                                         className="h-11"
-                                        aria-invalid={Boolean(errors.student_id)}
+                                        aria-invalid={Boolean(
+                                            errors.student_id,
+                                        )}
                                         aria-describedby={
-                                            errors.student_id ? 'student-id-error' : undefined
+                                            errors.student_id
+                                                ? 'student-id-error'
+                                                : undefined
                                         }
                                     />
                                     <p className="text-sm text-muted-foreground">
                                         Enter your Student ID (e.g., 23-00789).
                                     </p>
-                                    <InputError id="student-id-error" message={errors.student_id} />
+                                    <InputError
+                                        id="student-id-error"
+                                        message={errors.student_id}
+                                    />
                                 </div>
 
                                 <div className="grid gap-2">
@@ -129,9 +157,16 @@ export default function Register({ passwordRules }: Props) {
                                         passwordrules={passwordRules}
                                         className="h-11"
                                         aria-invalid={Boolean(errors.password)}
-                                        aria-describedby={errors.password ? 'password-error' : undefined}
+                                        aria-describedby={
+                                            errors.password
+                                                ? 'password-error'
+                                                : undefined
+                                        }
                                     />
-                                    <InputError id="password-error" message={errors.password} />
+                                    <InputError
+                                        id="password-error"
+                                        message={errors.password}
+                                    />
                                 </div>
 
                                 <div className="grid gap-2">
@@ -146,7 +181,9 @@ export default function Register({ passwordRules }: Props) {
                                         placeholder="Confirm password"
                                         passwordrules={passwordRules}
                                         className="h-11"
-                                        aria-invalid={Boolean(errors.password_confirmation)}
+                                        aria-invalid={Boolean(
+                                            errors.password_confirmation,
+                                        )}
                                         aria-describedby={
                                             errors.password_confirmation
                                                 ? 'password-confirmation-error'
@@ -171,7 +208,10 @@ export default function Register({ passwordRules }: Props) {
 
                             <div className="text-center text-sm text-muted-foreground">
                                 Already have an account?{' '}
-                                <TextLink href={login()} className="inline-flex min-h-11 items-center">
+                                <TextLink
+                                    href={login()}
+                                    className="inline-flex min-h-11 items-center"
+                                >
                                     Log in
                                 </TextLink>
                             </div>

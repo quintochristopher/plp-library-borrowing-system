@@ -31,13 +31,20 @@ export function DashboardInventoryChart({
     loading?: boolean;
 }) {
     const data = summary
-        ? statuses.map(([key, label, color]) => ({ key, label, color, count: summary[key] }))
+        ? statuses.map(([key, label, color]) => ({
+              key,
+              label,
+              color,
+              count: summary[key],
+          }))
         : [];
 
     return (
         <Card className="gap-3 py-4 shadow-none" aria-busy={loading}>
             <CardHeader className="px-4">
-                <h3 className="text-sm font-semibold">Physical copies by status</h3>
+                <h3 className="text-sm font-semibold">
+                    Physical copies by status
+                </h3>
             </CardHeader>
             <CardContent className="space-y-3 px-4">
                 {loading ? (
@@ -49,7 +56,9 @@ export function DashboardInventoryChart({
                 ) : (
                     <>
                         <dl>
-                            <dt className="text-sm text-muted-foreground">Total copies</dt>
+                            <dt className="text-sm text-muted-foreground">
+                                Total copies
+                            </dt>
                             <dd className="text-xl font-semibold tabular-nums">
                                 {formatCount(summary.total)}
                             </dd>
@@ -63,17 +72,27 @@ export function DashboardInventoryChart({
                             ))}
                         </dl>
                         <div aria-hidden="true">
-                            <ResponsiveContainer width="100%" height={224} minWidth={0}>
+                            <ResponsiveContainer
+                                width="100%"
+                                height={224}
+                                minWidth={0}
+                            >
                                 <BarChart
                                     data={data}
                                     layout="vertical"
                                     margin={{ right: 48 }}
                                     accessibilityLayer={false}
                                 >
-                                    <CartesianGrid horizontal={false} stroke="var(--border)" />
+                                    <CartesianGrid
+                                        horizontal={false}
+                                        stroke="var(--border)"
+                                    />
                                     <XAxis
                                         type="number"
-                                        domain={[0, (max: number) => Math.max(1, max)]}
+                                        domain={[
+                                            0,
+                                            (max: number) => Math.max(1, max),
+                                        ]}
                                         tick={axisTick}
                                         tickFormatter={formatCount}
                                         allowDecimals={false}
@@ -89,7 +108,12 @@ export function DashboardInventoryChart({
                                         tickLine={false}
                                         axisLine={false}
                                     />
-                                    <Bar dataKey="count" barSize={16} isAnimationActive={false} radius={[0, 3, 3, 0]}>
+                                    <Bar
+                                        dataKey="count"
+                                        barSize={16}
+                                        isAnimationActive={false}
+                                        radius={[0, 3, 3, 0]}
+                                    >
                                         {data.map(({ key, color }) => (
                                             <Cell key={key} fill={color} />
                                         ))}
@@ -97,7 +121,11 @@ export function DashboardInventoryChart({
                                             dataKey="count"
                                             position="right"
                                             className="fill-foreground text-xs tabular-nums"
-                                            formatter={(value) => typeof value === 'number' ? formatCount(value) : ''}
+                                            formatter={(value) =>
+                                                typeof value === 'number'
+                                                    ? formatCount(value)
+                                                    : ''
+                                            }
                                         />
                                     </Bar>
                                 </BarChart>

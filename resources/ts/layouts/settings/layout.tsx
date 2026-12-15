@@ -68,8 +68,18 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
 
                 <Separator className="my-6 lg:hidden" />
 
-                <div className={cn('min-w-0 flex-1', isAppearance ? 'md:max-w-4xl' : 'md:max-w-2xl')}>
-                    <section className={cn('space-y-12', !isAppearance && 'max-w-xl')}>
+                <div
+                    className={cn(
+                        'min-w-0 flex-1',
+                        isAppearance ? 'md:max-w-4xl' : 'md:max-w-2xl',
+                    )}
+                >
+                    <section
+                        className={cn(
+                            'space-y-12',
+                            !isAppearance && 'max-w-xl',
+                        )}
+                    >
                         {children}
                     </section>
                 </div>

@@ -348,7 +348,9 @@ export function AnalyticsActivityTable({
                                 <p className="text-xs text-muted-foreground tabular-nums">
                                     Showing{' '}
                                     <span className="font-medium text-foreground">
-                                        {(activities.from ?? 1).toLocaleString()}
+                                        {(
+                                            activities.from ?? 1
+                                        ).toLocaleString()}
                                     </span>
                                     &ndash;
                                     <span className="font-medium text-foreground">

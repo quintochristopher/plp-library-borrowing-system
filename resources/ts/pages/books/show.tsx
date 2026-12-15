@@ -112,7 +112,8 @@ BooksShow.layout = ({
         label: 'Back to catalog',
         href: '/books',
     },
-    headerHeading: capabilities.canManageBooks && book
-        ? { title: book.title, description: 'Book details' }
-        : undefined,
+    headerHeading:
+        capabilities.canManageBooks && book
+            ? { title: book.title, description: 'Book details' }
+            : undefined,
 });

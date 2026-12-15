@@ -6,7 +6,9 @@ type StudentDashboardProps = {
     dashboardData: BorrowerDashboardData;
 };
 
-export default function StudentDashboard({ dashboardData }: StudentDashboardProps) {
+export default function StudentDashboard({
+    dashboardData,
+}: StudentDashboardProps) {
     return (
         <>
             <Head title="Student Dashboard" />

@@ -19,7 +19,9 @@ export default function StaffDashboardPage({
 
 StaffDashboardPage.layout = ({ dashboardData }: StaffDashboardPageProps) => ({
     headerHeading: {
-        title: dashboardData.admin ? 'Administrator Dashboard' : 'Library Operations Dashboard',
+        title: dashboardData.admin
+            ? 'Administrator Dashboard'
+            : 'Library Operations Dashboard',
         description: dashboardData.admin
             ? 'Review borrowing activity, trends, and inventory health.'
             : 'Review borrowing activity and current physical inventory.',

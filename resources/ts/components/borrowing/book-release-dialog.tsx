@@ -73,8 +73,8 @@ export function BookReleaseDialog({
     onSubmit,
 }: BookReleaseDialogProps) {
     const errorSummaryRef = useRef<HTMLDivElement>(null);
-    const errorMessages = Object.values(errors).filter(
-        (msg): msg is string => Boolean(msg),
+    const errorMessages = Object.values(errors).filter((msg): msg is string =>
+        Boolean(msg),
     );
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -151,7 +151,8 @@ export function BookReleaseDialog({
                                         key={copy.id}
                                         value={String(copy.id)}
                                     >
-                                        {copy.accession_number} ({copy.condition})
+                                        {copy.accession_number} (
+                                        {copy.condition})
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -163,9 +164,7 @@ export function BookReleaseDialog({
                     </div>
 
                     <div className="space-y-2">
-                        <Label htmlFor="release-days">
-                            Loan period (days)
-                        </Label>
+                        <Label htmlFor="release-days">Loan period (days)</Label>
                         {allowCustomDays ? (
                             <Input
                                 id="release-days"
@@ -199,7 +198,9 @@ export function BookReleaseDialog({
                             message={errors.borrowing_days}
                         />
                         <p className="text-xs text-muted-foreground">
-                            Estimated due date: {previewDueDate(data.borrowing_days)} (finalized by server on release).
+                            Estimated due date:{' '}
+                            {previewDueDate(data.borrowing_days)} (finalized by
+                            server on release).
                         </p>
                     </div>
 

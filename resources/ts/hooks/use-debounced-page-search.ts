@@ -9,10 +9,14 @@ export function useDebouncedPageSearch(
     filters: Record<string, string>,
 ) {
     const [draft, setDraft] = useState({ value: appliedSearch, appliedSearch });
-    const search = draft.appliedSearch === appliedSearch ? draft.value : appliedSearch;
+    const search =
+        draft.appliedSearch === appliedSearch ? draft.value : appliedSearch;
     if (draft.appliedSearch !== appliedSearch) {
         setDraft({
-            value: draft.value.trim() === appliedSearch ? draft.value : appliedSearch,
+            value:
+                draft.value.trim() === appliedSearch
+                    ? draft.value
+                    : appliedSearch,
             appliedSearch,
         });
     }
@@ -40,15 +44,26 @@ export function useDebouncedPageSearch(
         cancelVisit.current?.();
 
         const term = value.trim();
-        timer.current = setTimeout(() => {
-            router.get(url, { ...filters, ...(term ? { search: term } : {}) }, {
-                preserveScroll: true,
-                preserveState: true,
-                replace: true,
-                onCancelToken: (token) => { cancelVisit.current = token.cancel; },
-                onFinish: () => { cancelVisit.current = undefined; },
-            });
-        }, term ? searchDebounceMs : 0);
+        timer.current = setTimeout(
+            () => {
+                router.get(
+                    url,
+                    { ...filters, ...(term ? { search: term } : {}) },
+                    {
+                        preserveScroll: true,
+                        preserveState: true,
+                        replace: true,
+                        onCancelToken: (token) => {
+                            cancelVisit.current = token.cancel;
+                        },
+                        onFinish: () => {
+                            cancelVisit.current = undefined;
+                        },
+                    },
+                );
+            },
+            term ? searchDebounceMs : 0,
+        );
     }
 
     return { search, changeSearch };

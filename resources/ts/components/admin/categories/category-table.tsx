@@ -34,7 +34,9 @@ export function CategoryTable({
                             <TableHead>Category name</TableHead>
                             <TableHead>Description</TableHead>
                             <TableHead>Assigned books</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
+                            <TableHead className="text-right">
+                                Actions
+                            </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -47,7 +49,8 @@ export function CategoryTable({
                                     {category.description || '—'}
                                 </TableCell>
                                 <TableCell>
-                                    {typeof category.books_count === 'number' ? (
+                                    {typeof category.books_count ===
+                                    'number' ? (
                                         <Badge variant="secondary">
                                             {category.books_count}{' '}
                                             {category.books_count === 1
@@ -65,7 +68,9 @@ export function CategoryTable({
                                             variant="ghost"
                                             size="sm"
                                             className="min-h-11"
-                                            onClick={() => onEditClick(category)}
+                                            onClick={() =>
+                                                onEditClick(category)
+                                            }
                                         >
                                             <Pencil
                                                 className="size-4"

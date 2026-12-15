@@ -52,7 +52,9 @@ export function AppSidebar() {
             href: dashboard(),
             icon: LayoutGrid,
         },
-        ...(accountsUrl ? [{ title: accountsLabel, href: accountsUrl, icon: Users }] : []),
+        ...(accountsUrl
+            ? [{ title: accountsLabel, href: accountsUrl, icon: Users }]
+            : []),
         ...(capabilities.canViewCatalog
             ? [
                   {
@@ -136,7 +138,8 @@ export function AppSidebar() {
                   },
               ]
             : []),
-        ...(capabilities.canViewDigitalUsageAnalytics && digitalUsageAnalyticsUrl
+        ...(capabilities.canViewDigitalUsageAnalytics &&
+        digitalUsageAnalyticsUrl
             ? [
                   {
                       title: 'Digital Analytics',

@@ -238,6 +238,7 @@ export default function LibrarianInventoryIndex({
 LibrarianInventoryIndex.layout = {
     headerHeading: {
         title: 'Inventory',
-        description: 'Monitor the status and condition of physical book copies.',
+        description:
+            'Monitor the status and condition of physical book copies.',
     },
 };

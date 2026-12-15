@@ -77,24 +77,36 @@ export default function AccountEditForm({
                             />
                         )}
                     </FormField>
-                    {account.canChangeRole ? <FormField id="role" label="Role" error={errors.role}>
-                        {(attributes) => (
-                            <select
-                                {...attributes}
-                                name="role"
-                                defaultValue={account.role}
-                                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                required
-                            >
-                                {Object.entries(accountRoleLabels).map(([role, label]) => (
-                                    <option key={role} value={role}>{label}</option>
-                                ))}
-                            </select>
-                        )}
-                    </FormField> : <input type="hidden" name="role" value={account.role} />}
+                    {account.canChangeRole ? (
+                        <FormField id="role" label="Role" error={errors.role}>
+                            {(attributes) => (
+                                <select
+                                    {...attributes}
+                                    name="role"
+                                    defaultValue={account.role}
+                                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                    required
+                                >
+                                    {Object.entries(accountRoleLabels).map(
+                                        ([role, label]) => (
+                                            <option key={role} value={role}>
+                                                {label}
+                                            </option>
+                                        ),
+                                    )}
+                                </select>
+                            )}
+                        </FormField>
+                    ) : (
+                        <input type="hidden" name="role" value={account.role} />
+                    )}
                     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                         {onCancel && (
-                            <Button type="button" variant="outline" onClick={onCancel}>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={onCancel}
+                            >
                                 Cancel
                             </Button>
                         )}

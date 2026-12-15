@@ -65,7 +65,10 @@ export default function LibrarianCirculationIndex({
         activeTab === 'return' ? { tab: activeTab, timing } : {},
     );
 
-    const circulationHref = (tab: 'release' | 'return', loanTiming?: string) => {
+    const circulationHref = (
+        tab: 'release' | 'return',
+        loanTiming?: string,
+    ) => {
         const query = new URLSearchParams();
         if (tab === 'return') query.set('tab', tab);
         if (loanTiming) query.set('timing', loanTiming);
@@ -135,15 +138,19 @@ export default function LibrarianCirculationIndex({
             <Head title="Circulation Desk" />
 
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-
                 <div className="flex flex-wrap gap-2 border-b border-border pb-3">
                     <Button
                         asChild
-                        variant={activeTab === 'release' ? 'default' : 'outline'}
+                        variant={
+                            activeTab === 'release' ? 'default' : 'outline'
+                        }
                         className="h-11"
                     >
                         <Link href={circulationHref('release')}>
-                            <BookOpenCheck className="size-4" aria-hidden="true" />
+                            <BookOpenCheck
+                                className="size-4"
+                                aria-hidden="true"
+                            />
                             Ready for Release
                         </Link>
                     </Button>
@@ -165,18 +172,38 @@ export default function LibrarianCirculationIndex({
                             className="h-11 w-full sm:ml-auto sm:w-72"
                             maxLength={255}
                             value={search}
-                            onChange={(event) => changeSearch(event.target.value)}
+                            onChange={(event) =>
+                                changeSearch(event.target.value)
+                            }
                         />
                     )}
                 </div>
 
                 {activeTab === 'return' && (
-                    <nav className="flex flex-wrap gap-2" aria-label="Loan timing">
-                        {([['all', 'All active'], ['overdue', 'Overdue'], ['on-time', 'On time']] as const).map(([value, label]) => (
-                            <Button asChild key={value} size="sm" variant={timing === value ? 'secondary' : 'outline'}>
+                    <nav
+                        className="flex flex-wrap gap-2"
+                        aria-label="Loan timing"
+                    >
+                        {(
+                            [
+                                ['all', 'All active'],
+                                ['overdue', 'Overdue'],
+                                ['on-time', 'On time'],
+                            ] as const
+                        ).map(([value, label]) => (
+                            <Button
+                                asChild
+                                key={value}
+                                size="sm"
+                                variant={
+                                    timing === value ? 'secondary' : 'outline'
+                                }
+                            >
                                 <Link
                                     href={circulationHref('return', value)}
-                                    aria-current={timing === value ? 'page' : undefined}
+                                    aria-current={
+                                        timing === value ? 'page' : undefined
+                                    }
                                 >
                                     {label}
                                 </Link>
@@ -201,7 +228,9 @@ export default function LibrarianCirculationIndex({
                                     aria-hidden="true"
                                 />
                                 <h2 className="text-lg font-semibold">
-                                    {appliedSearch ? 'No requests match your search' : 'No approved requests awaiting release'}
+                                    {appliedSearch
+                                        ? 'No requests match your search'
+                                        : 'No approved requests awaiting release'}
                                 </h2>
                                 <p className="text-sm text-muted-foreground">
                                     {appliedSearch
@@ -224,10 +253,11 @@ export default function LibrarianCirculationIndex({
                                 aria-hidden="true"
                             />
                             <h2 className="text-lg font-semibold">
-                                    No matching active loans
+                                No matching active loans
                             </h2>
                             <p className="text-sm text-muted-foreground">
-                                Released physical books awaiting return will appear here.
+                                Released physical books awaiting return will
+                                appear here.
                             </p>
                         </CardContent>
                     </Card>
@@ -238,7 +268,12 @@ export default function LibrarianCirculationIndex({
                     />
                 )}
 
-                {pagination && <ResultsPagination page={pagination} label="Circulation pages" />}
+                {pagination && (
+                    <ResultsPagination
+                        page={pagination}
+                        label="Circulation pages"
+                    />
+                )}
 
                 <BookReleaseDialog
                     request={requestToRelease}
@@ -270,7 +305,8 @@ export default function LibrarianCirculationIndex({
                         <DialogHeader>
                             <DialogTitle>Record book return</DialogTitle>
                             <DialogDescription>
-                                Inspect the returned physical copy and record its condition.
+                                Inspect the returned physical copy and record
+                                its condition.
                             </DialogDescription>
                         </DialogHeader>
                         {transactionToReturn && (
@@ -306,7 +342,10 @@ function ReleaseQueue({
     return (
         <>
             <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
-                <Table className="staff-table" aria-label="Requests ready for release">
+                <Table
+                    className="staff-table"
+                    aria-label="Requests ready for release"
+                >
                     <TableHeader>
                         <TableRow>
                             <TableHead>Borrower</TableHead>
@@ -314,14 +353,18 @@ function ReleaseQueue({
                             <TableHead>Approved</TableHead>
                             <TableHead>Pickup deadline</TableHead>
                             <TableHead>Status</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
+                            <TableHead className="text-right">
+                                Actions
+                            </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {requests.map((request) => (
                             <TableRow key={request.id}>
                                 <TableCell>
-                                    <div className="font-medium wrap-anywhere">{request.borrower.name}</div>
+                                    <div className="font-medium wrap-anywhere">
+                                        {request.borrower.name}
+                                    </div>
                                     {request.borrower.student_id && (
                                         <div className="text-xs text-muted-foreground">
                                             {request.borrower.student_id}
@@ -329,20 +372,33 @@ function ReleaseQueue({
                                     )}
                                 </TableCell>
                                 <TableCell>
-                                    <div className="font-medium wrap-anywhere">{request.book.title}</div>
+                                    <div className="font-medium wrap-anywhere">
+                                        {request.book.title}
+                                    </div>
                                     {request.reserved_accession_number && (
                                         <div className="text-xs text-muted-foreground">
-                                            Copy: {request.reserved_accession_number}
+                                            Copy:{' '}
+                                            {request.reserved_accession_number}
                                         </div>
                                     )}
                                 </TableCell>
-                                <TableCell>{request.reviewed_at ?? request.request_date}</TableCell>
-                                <TableCell>{request.pickup_deadline ?? '—'}</TableCell>
                                 <TableCell>
-                                    <RequestStatusBadge status={request.request_status} />
+                                    {request.reviewed_at ??
+                                        request.request_date}
+                                </TableCell>
+                                <TableCell>
+                                    {request.pickup_deadline ?? '—'}
+                                </TableCell>
+                                <TableCell>
+                                    <RequestStatusBadge
+                                        status={request.request_status}
+                                    />
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    <ReleaseCopyButton request={request} onRelease={onRelease} />
+                                    <ReleaseCopyButton
+                                        request={request}
+                                        onRelease={onRelease}
+                                    />
                                 </TableCell>
                             </TableRow>
                         ))}
@@ -356,32 +412,51 @@ function ReleaseQueue({
                         <CardContent className="space-y-3 px-4">
                             <div className="flex flex-wrap items-start justify-between gap-2">
                                 <div className="min-w-0">
-                                    <h2 className="font-semibold wrap-anywhere">{request.book.title}</h2>
+                                    <h2 className="font-semibold wrap-anywhere">
+                                        {request.book.title}
+                                    </h2>
                                     <p className="text-sm text-muted-foreground">
                                         {request.borrower.name}
                                         {request.borrower.student_id &&
                                             ' · ' + request.borrower.student_id}
                                     </p>
                                 </div>
-                                <RequestStatusBadge status={request.request_status} />
+                                <RequestStatusBadge
+                                    status={request.request_status}
+                                />
                             </div>
                             <dl className="grid grid-cols-2 gap-2 text-xs">
                                 {request.reserved_accession_number && (
                                     <div>
-                                        <dt className="text-muted-foreground">Reserved copy</dt>
-                                        <dd>{request.reserved_accession_number}</dd>
+                                        <dt className="text-muted-foreground">
+                                            Reserved copy
+                                        </dt>
+                                        <dd>
+                                            {request.reserved_accession_number}
+                                        </dd>
                                     </div>
                                 )}
                                 <div>
-                                    <dt className="text-muted-foreground">Approved</dt>
-                                    <dd>{request.reviewed_at ?? request.request_date}</dd>
+                                    <dt className="text-muted-foreground">
+                                        Approved
+                                    </dt>
+                                    <dd>
+                                        {request.reviewed_at ??
+                                            request.request_date}
+                                    </dd>
                                 </div>
                                 <div>
-                                    <dt className="text-muted-foreground">Pickup deadline</dt>
+                                    <dt className="text-muted-foreground">
+                                        Pickup deadline
+                                    </dt>
                                     <dd>{request.pickup_deadline ?? '—'}</dd>
                                 </div>
                             </dl>
-                            <ReleaseCopyButton request={request} onRelease={onRelease} mobile />
+                            <ReleaseCopyButton
+                                request={request}
+                                onRelease={onRelease}
+                                mobile
+                            />
                         </CardContent>
                     </Card>
                 ))}
@@ -416,6 +491,7 @@ function ReleaseCopyButton({
 LibrarianCirculationIndex.layout = {
     headerHeading: {
         title: 'Circulation Desk',
-        description: 'Release approved physical book requests and record returned copies.',
+        description:
+            'Release approved physical book requests and record returned copies.',
     },
 };

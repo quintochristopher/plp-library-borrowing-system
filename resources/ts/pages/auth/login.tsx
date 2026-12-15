@@ -40,7 +40,11 @@ export default function Login({ status, canResetPassword }: Props) {
                     return (
                         <>
                             {errorMessages.length > 0 && (
-                                <div ref={errorSummaryRef} tabIndex={-1} className="outline-none">
+                                <div
+                                    ref={errorSummaryRef}
+                                    tabIndex={-1}
+                                    className="outline-none"
+                                >
                                     <AlertError
                                         title="Unable to log in. Please check the errors below."
                                         errors={errorMessages}
@@ -61,9 +65,16 @@ export default function Login({ status, canResetPassword }: Props) {
                                         placeholder="email@example.com"
                                         className="h-11"
                                         aria-invalid={Boolean(errors.email)}
-                                        aria-describedby={errors.email ? 'email-error' : undefined}
+                                        aria-describedby={
+                                            errors.email
+                                                ? 'email-error'
+                                                : undefined
+                                        }
                                     />
-                                    <InputError id="email-error" message={errors.email} />
+                                    <InputError
+                                        id="email-error"
+                                        message={errors.email}
+                                    />
                                 </div>
 
                                 <div className="grid gap-2">
@@ -76,9 +87,16 @@ export default function Login({ status, canResetPassword }: Props) {
                                         placeholder="Password"
                                         className="h-11"
                                         aria-invalid={Boolean(errors.password)}
-                                        aria-describedby={errors.password ? 'password-error' : undefined}
+                                        aria-describedby={
+                                            errors.password
+                                                ? 'password-error'
+                                                : undefined
+                                        }
                                     />
-                                    <InputError id="password-error" message={errors.password} />
+                                    <InputError
+                                        id="password-error"
+                                        message={errors.password}
+                                    />
                                     {canResetPassword && (
                                         <TextLink
                                             href={request()}
@@ -90,11 +108,10 @@ export default function Login({ status, canResetPassword }: Props) {
                                 </div>
 
                                 <div className="flex min-h-11 items-center space-x-3">
-                                    <Checkbox
-                                        id="remember"
-                                        name="remember"
-                                    />
-                                    <Label htmlFor="remember">Remember me</Label>
+                                    <Checkbox id="remember" name="remember" />
+                                    <Label htmlFor="remember">
+                                        Remember me
+                                    </Label>
                                 </div>
 
                                 <Button
@@ -110,7 +127,10 @@ export default function Login({ status, canResetPassword }: Props) {
 
                             <div className="text-center text-sm text-muted-foreground">
                                 Don't have an account?{' '}
-                                <TextLink href={register()} className="inline-flex min-h-11 items-center">
+                                <TextLink
+                                    href={register()}
+                                    className="inline-flex min-h-11 items-center"
+                                >
                                     Sign up
                                 </TextLink>
                             </div>
@@ -120,7 +140,10 @@ export default function Login({ status, canResetPassword }: Props) {
             </Form>
 
             {status && (
-                <div role="status" className="mb-4 text-center text-sm font-medium text-green-600 dark:text-green-400">
+                <div
+                    role="status"
+                    className="mb-4 text-center text-sm font-medium text-green-600 dark:text-green-400"
+                >
                     {status}
                 </div>
             )}

@@ -33,7 +33,10 @@ export default function BooksIndex({
     const [filters, setFilters] = useState<BookFilters>(initialFilters);
     const [loading, setLoading] = useState(false);
     const [view, setView] = useState<'grid' | 'list'>(() =>
-        typeof window !== 'undefined' && window.localStorage.getItem('catalog-view') === 'list' ? 'list' : 'grid',
+        typeof window !== 'undefined' &&
+        window.localStorage.getItem('catalog-view') === 'list'
+            ? 'list'
+            : 'grid',
     );
     const changeView = (next: 'grid' | 'list') => {
         setView(next);
@@ -51,9 +54,9 @@ export default function BooksIndex({
 
     const hasActiveFilters = Boolean(
         filters.search ||
-            filters.category ||
-            filters.year ||
-            filters.availability,
+        filters.category ||
+        filters.year ||
+        filters.availability,
     );
 
     const requestCatalog = (next: BookFilters) => {
@@ -125,16 +128,27 @@ export default function BooksIndex({
 
                 {!error && (
                     <div className="flex items-center justify-between gap-3">
-                        <p role="status" className="text-sm text-muted-foreground">
+                        <p
+                            role="status"
+                            className="text-sm text-muted-foreground"
+                        >
                             {books ? (
                                 <>
-                                    <span className="font-semibold text-foreground">{books.total.toLocaleString()}</span>{' '}
+                                    <span className="font-semibold text-foreground">
+                                        {books.total.toLocaleString()}
+                                    </span>{' '}
                                     {books.total === 1 ? 'title' : 'titles'}
-                                    {hasActiveFilters ? ' match your filters' : ' in the catalog'}
+                                    {hasActiveFilters
+                                        ? ' match your filters'
+                                        : ' in the catalog'}
                                 </>
                             ) : null}
                         </p>
-                        <div role="group" aria-label="Layout" className="inline-flex rounded-lg border bg-card p-0.5 shadow-xs">
+                        <div
+                            role="group"
+                            aria-label="Layout"
+                            className="inline-flex rounded-lg border bg-card p-0.5 shadow-xs"
+                        >
                             {(
                                 [
                                     ['grid', LayoutGrid, 'Grid view'],
@@ -149,10 +163,15 @@ export default function BooksIndex({
                                     onClick={() => changeView(value)}
                                     className={cn(
                                         'rounded-md p-1.5 transition-colors',
-                                        view === value ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+                                        view === value
+                                            ? 'bg-muted text-foreground'
+                                            : 'text-muted-foreground hover:text-foreground',
                                     )}
                                 >
-                                    <Icon className="size-4" aria-hidden="true" />
+                                    <Icon
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
                                 </button>
                             ))}
                         </div>
@@ -162,7 +181,10 @@ export default function BooksIndex({
                 {loading && items.length === 0 ? (
                     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                         {Array.from({ length: 10 }).map((_, index) => (
-                            <Skeleton key={index} className="aspect-[3/5] w-full rounded-xl" />
+                            <Skeleton
+                                key={index}
+                                className="aspect-[3/5] w-full rounded-xl"
+                            />
                         ))}
                     </div>
                 ) : items.length === 0 ? (

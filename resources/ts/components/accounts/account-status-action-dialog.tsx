@@ -34,13 +34,17 @@ export default function AccountStatusActionDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{reviewing ? 'Review borrower registration' : `${action} account?`}</DialogTitle>
+                    <DialogTitle>
+                        {reviewing
+                            ? 'Review borrower registration'
+                            : `${action} account?`}
+                    </DialogTitle>
                     <DialogDescription>
                         {reviewing
                             ? `Review the registration for ${account.name}.`
                             : nextStatus === 'active'
-                            ? `This will allow ${account.name} to use their account again.`
-                            : `${account.name} will no longer be able to use their account.`}
+                              ? `This will allow ${account.name} to use their account again.`
+                              : `${account.name} will no longer be able to use their account.`}
                     </DialogDescription>
                 </DialogHeader>
                 <Form
@@ -66,18 +70,39 @@ export default function AccountStatusActionDialog({
                                 <>
                                     <label className="grid gap-1">
                                         Decision
-                                        <select name="status" defaultValue="" required className="rounded-md border bg-background p-2">
-                                            <option value="" disabled>Select a decision</option>
-                                            <option value="active">Approve</option>
-                                            <option value="rejected">Reject</option>
+                                        <select
+                                            name="status"
+                                            defaultValue=""
+                                            required
+                                            className="rounded-md border bg-background p-2"
+                                        >
+                                            <option value="" disabled>
+                                                Select a decision
+                                            </option>
+                                            <option value="active">
+                                                Approve
+                                            </option>
+                                            <option value="rejected">
+                                                Reject
+                                            </option>
                                         </select>
                                     </label>
                                     <label className="grid gap-1">
                                         Rejection reason (optional)
-                                        <textarea name="rejection_reason" maxLength={255} className="rounded-md border bg-background p-2" />
+                                        <textarea
+                                            name="rejection_reason"
+                                            maxLength={255}
+                                            className="rounded-md border bg-background p-2"
+                                        />
                                     </label>
                                 </>
-                            ) : <input type="hidden" name="status" value={nextStatus} />}
+                            ) : (
+                                <input
+                                    type="hidden"
+                                    name="status"
+                                    value={nextStatus}
+                                />
+                            )}
                             <DialogFooter>
                                 <Button
                                     type="button"
@@ -95,7 +120,11 @@ export default function AccountStatusActionDialog({
                                     }
                                     disabled={processing}
                                 >
-                                    {processing ? 'Saving…' : reviewing ? 'Save decision' : action}
+                                    {processing
+                                        ? 'Saving…'
+                                        : reviewing
+                                          ? 'Save decision'
+                                          : action}
                                 </Button>
                             </DialogFooter>
                         </>

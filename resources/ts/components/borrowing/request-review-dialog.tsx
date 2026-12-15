@@ -57,7 +57,8 @@ export function RequestReviewDialog({
                                 <span className="font-semibold text-foreground">
                                     {request?.book.title ?? 'this book'}
                                 </span>
-                                ? Approving reserves an available copy for pickup.
+                                ? Approving reserves an available copy for
+                                pickup.
                             </>
                         ) : (
                             <>
@@ -74,14 +75,20 @@ export function RequestReviewDialog({
                         )}
                     </DialogDescription>
                 </DialogHeader>
-                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                {error && (
+                    <p role="alert" className="text-sm text-destructive">
+                        {error}
+                    </p>
+                )}
                 {!isApprove && (
                     <label className="grid gap-1 text-sm font-medium">
                         Rejection reason (optional)
                         <textarea
                             value={reason}
                             maxLength={255}
-                            onChange={(event) => onReasonChange(event.target.value)}
+                            onChange={(event) =>
+                                onReasonChange(event.target.value)
+                            }
                             className="rounded-md border bg-background p-2"
                             disabled={processing}
                         />

@@ -30,8 +30,7 @@ export function BookAvailabilityBadge({
             variant={isAvailable ? 'default' : 'secondary'}
             className={cn(
                 'gap-1.5 font-medium',
-                !isAvailable &&
-                    'border-border bg-muted text-muted-foreground',
+                !isAvailable && 'border-border bg-muted text-muted-foreground',
                 className,
             )}
         >

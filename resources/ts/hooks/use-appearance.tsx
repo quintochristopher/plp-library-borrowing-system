@@ -92,13 +92,18 @@ const handleSystemThemeChange = (): void => applyTheme(currentAppearance);
 
 function readPreferences(): AppearancePreferences {
     try {
-        const stored = JSON.parse(localStorage.getItem(preferencesKey) ?? 'null');
-        const accent = accentColors.find(({ value }) => value === stored?.accentColor);
+        const stored = JSON.parse(
+            localStorage.getItem(preferencesKey) ?? 'null',
+        );
+        const accent = accentColors.find(
+            ({ value }) => value === stored?.accentColor,
+        );
 
         return {
             accentColor: accent?.value ?? defaultPreferences.accentColor,
             textSize: stored?.textSize === 'large' ? 'large' : 'standard',
-            tableSpacing: stored?.tableSpacing === 'compact' ? 'compact' : 'comfortable',
+            tableSpacing:
+                stored?.tableSpacing === 'compact' ? 'compact' : 'comfortable',
         };
     } catch {
         return defaultPreferences;

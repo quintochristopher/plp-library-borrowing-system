@@ -35,7 +35,9 @@ export function BorrowRequestTable({
                             <TableHead>Book</TableHead>
                             <TableHead>Requested</TableHead>
                             <TableHead>Status</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
+                            <TableHead className="text-right">
+                                Actions
+                            </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>

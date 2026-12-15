@@ -14,10 +14,7 @@ type AccountEditProps = {
     updateUrl: string;
 };
 
-export default function AccountEdit({
-    account,
-    updateUrl,
-}: AccountEditProps) {
+export default function AccountEdit({ account, updateUrl }: AccountEditProps) {
     return (
         <>
             <Head title={`Edit account: ${account.name}`} />
@@ -30,7 +27,10 @@ export default function AccountEdit({
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <AccountEditForm account={account} actionUrl={updateUrl} />
+                        <AccountEditForm
+                            account={account}
+                            actionUrl={updateUrl}
+                        />
                     </CardContent>
                 </Card>
             </div>

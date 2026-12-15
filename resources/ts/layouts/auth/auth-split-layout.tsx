@@ -33,7 +33,8 @@ export default function AuthSplitLayout({
                         Library Borrowing &amp; Account Portal
                     </h2>
                     <p className="text-sm leading-relaxed opacity-90">
-                        Sign in to manage your library account, browse available titles, and track borrowing activity.
+                        Sign in to manage your library account, browse available
+                        titles, and track borrowing activity.
                     </p>
                 </div>
             </div>

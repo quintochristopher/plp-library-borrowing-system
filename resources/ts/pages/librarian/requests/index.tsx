@@ -41,7 +41,9 @@ export default function LibrarianRequestsIndex({
     );
     const [search, setSearch] = useState(initialFilters.search ?? '');
     const [loading, setLoading] = useState(false);
-    const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+        undefined,
+    );
     const cancelFilterVisit = useRef<(() => void) | undefined>(undefined);
     const filterVersion = useRef(0);
 
@@ -73,7 +75,11 @@ export default function LibrarianRequestsIndex({
 
     const items = requests?.data ?? [];
 
-    const filterRequests = (nextStatus: string, nextSearch: string, delay = 0) => {
+    const filterRequests = (
+        nextStatus: string,
+        nextSearch: string,
+        delay = 0,
+    ) => {
         clearTimeout(searchTimer.current);
         searchTimer.current = undefined;
         const version = ++filterVersion.current;
@@ -119,25 +125,19 @@ export default function LibrarianRequestsIndex({
                 ? `/librarian/requests/${selectedRequest.id}/approve`
                 : `/librarian/requests/${selectedRequest.id}/reject`;
 
-        router.post(
-            endpoint,
-            reviewAction === 'reject' ? { reason } : {},
-            {
-                preserveScroll: true,
-                onStart: () => setReviewing(true),
-                onFinish: () => setReviewing(false),
-                onSuccess: () => {
-                    setSelectedRequest(null);
-                    setReviewAction(null);
-                },
-                onError: (errors) => {
-                    const first = Object.values(errors).find(Boolean);
-                    setActionError(
-                        first || 'Unable to update borrowing request.',
-                    );
-                },
+        router.post(endpoint, reviewAction === 'reject' ? { reason } : {}, {
+            preserveScroll: true,
+            onStart: () => setReviewing(true),
+            onFinish: () => setReviewing(false),
+            onSuccess: () => {
+                setSelectedRequest(null);
+                setReviewAction(null);
             },
-        );
+            onError: (errors) => {
+                const first = Object.values(errors).find(Boolean);
+                setActionError(first || 'Unable to update borrowing request.');
+            },
+        });
     };
 
     return (
@@ -145,7 +145,6 @@ export default function LibrarianRequestsIndex({
             <Head title="Borrowing Requests" />
 
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-
                 <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4">
                     <div className="relative min-w-[220px] flex-1">
                         <Search
@@ -159,7 +158,11 @@ export default function LibrarianRequestsIndex({
                             onChange={(event) => {
                                 const value = event.target.value;
                                 setSearch(value);
-                                filterRequests(statusFilter, value, SEARCH_DEBOUNCE_MS);
+                                filterRequests(
+                                    statusFilter,
+                                    value,
+                                    SEARCH_DEBOUNCE_MS,
+                                );
                             }}
                             maxLength={255}
                             placeholder="Search by borrower, student ID, or book title"
@@ -193,8 +196,12 @@ export default function LibrarianRequestsIndex({
                                 <SelectItem value="rejected">
                                     Rejected
                                 </SelectItem>
-                                <SelectItem value="released">Released</SelectItem>
-                                <SelectItem value="cancelled">Cancelled</SelectItem>
+                                <SelectItem value="released">
+                                    Released
+                                </SelectItem>
+                                <SelectItem value="cancelled">
+                                    Cancelled
+                                </SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
@@ -227,7 +234,8 @@ export default function LibrarianRequestsIndex({
                                     No borrowing requests found
                                 </h2>
                                 <p className="text-sm text-muted-foreground">
-                                    Requests matching your filter will appear here.
+                                    Requests matching your filter will appear
+                                    here.
                                 </p>
                             </div>
                         </CardContent>
@@ -249,7 +257,12 @@ export default function LibrarianRequestsIndex({
                     />
                 )}
 
-                {requests && !loading && <ResultsPagination page={requests} label="Borrowing request pages" />}
+                {requests && !loading && (
+                    <ResultsPagination
+                        page={requests}
+                        label="Borrowing request pages"
+                    />
+                )}
 
                 <RequestReviewDialog
                     request={selectedRequest}
@@ -275,6 +288,7 @@ export default function LibrarianRequestsIndex({
 LibrarianRequestsIndex.layout = {
     headerHeading: {
         title: 'Borrowing Requests',
-        description: 'Review requests before physical books are released at the counter.',
+        description:
+            'Review requests before physical books are released at the counter.',
     },
 };

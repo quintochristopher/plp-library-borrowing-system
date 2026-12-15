@@ -26,7 +26,9 @@ export function ReportQueryForm({
     const [visiting, setVisiting] = useState(false);
     const [error, setError] = useState('');
 
-    const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+        undefined,
+    );
     const activeVisit = useRef<(() => void) | undefined>(undefined);
     const visitVersion = useRef(0);
 
@@ -108,8 +110,9 @@ export function ReportQueryForm({
             aria-describedby={error ? errorId : undefined}
             onSubmit={(event) => event.preventDefault()}
             onChange={(event) => {
-                const isSearch = event.target instanceof HTMLInputElement
-                    && event.target.type === 'search';
+                const isSearch =
+                    event.target instanceof HTMLInputElement &&
+                    event.target.type === 'search';
                 apply(event.currentTarget, isSearch ? SEARCH_DEBOUNCE_MS : 0);
             }}
             className="space-y-3"
@@ -133,8 +136,13 @@ export function ReportQueryForm({
                         onClick={(event) => {
                             const form = event.currentTarget.form;
                             if (!form) return;
-                            for (const field of form.querySelectorAll('input, select')) {
-                                if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) {
+                            for (const field of form.querySelectorAll(
+                                'input, select',
+                            )) {
+                                if (
+                                    field instanceof HTMLInputElement ||
+                                    field instanceof HTMLSelectElement
+                                ) {
                                     field.value = '';
                                 }
                             }

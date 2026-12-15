@@ -100,6 +100,7 @@ export default function AdminBorrowingReport({
 AdminBorrowingReport.layout = {
     headerHeading: {
         title: 'Borrowing Reports',
-        description: 'Review physical loans by release date and returns by return date.',
+        description:
+            'Review physical loans by release date and returns by return date.',
     },
 };

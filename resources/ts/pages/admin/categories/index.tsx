@@ -25,9 +25,10 @@ export default function AdminCategoriesIndex({
 }: AdminCategoriesIndexProps) {
     const [search, setSearch] = useState('');
     const term = search.trim().toLowerCase();
-    const matchingCategories = categories.filter((category) =>
-        category.name.toLowerCase().includes(term) ||
-        category.description?.toLowerCase().includes(term),
+    const matchingCategories = categories.filter(
+        (category) =>
+            category.name.toLowerCase().includes(term) ||
+            category.description?.toLowerCase().includes(term),
     );
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editingCategory, setEditingCategory] = useState<BookCategory | null>(
@@ -117,7 +118,8 @@ export default function AdminCategoriesIndex({
                                     No categories yet
                                 </h2>
                                 <p className="text-sm text-muted-foreground">
-                                    Create a category so librarians can classify catalog books.
+                                    Create a category so librarians can classify
+                                    catalog books.
                                 </p>
                             </div>
                             {canManageCategories && (
@@ -127,7 +129,10 @@ export default function AdminCategoriesIndex({
                                     className="h-11"
                                     onClick={openCreateDialog}
                                 >
-                                    <Plus className="size-4" aria-hidden="true" />
+                                    <Plus
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
                                     Add first category
                                 </Button>
                             )}
@@ -165,6 +170,7 @@ export default function AdminCategoriesIndex({
 AdminCategoriesIndex.layout = {
     headerHeading: {
         title: 'Book Categories',
-        description: 'Organize library catalog categories for browsing and filtering.',
+        description:
+            'Organize library catalog categories for browsing and filtering.',
     },
 };

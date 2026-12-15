@@ -60,7 +60,9 @@ function AccountActions({
                 >
                     {account.status === 'pending'
                         ? 'Review'
-                        : account.status === 'active' ? 'Deactivate' : 'Activate'}
+                        : account.status === 'active'
+                          ? 'Deactivate'
+                          : 'Activate'}
                 </Button>
             )}
         </div>

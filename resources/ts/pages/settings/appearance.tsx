@@ -3,10 +3,7 @@ import { Check } from 'lucide-react';
 import type { ButtonHTMLAttributes } from 'react';
 import AppearanceTabs from '@/components/appearance-tabs';
 import { TransactionStatusBadge } from '@/components/borrowing/transaction-status-badge';
-import {
-    accentColors,
-    useAppearancePreferences,
-} from '@/hooks/use-appearance';
+import { accentColors, useAppearancePreferences } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 
@@ -101,7 +98,9 @@ export default function Appearance() {
                             <PreferenceButton
                                 key={value}
                                 selected={textSize === value}
-                                onClick={() => updatePreference('textSize', value)}
+                                onClick={() =>
+                                    updatePreference('textSize', value)
+                                }
                             >
                                 {label}
                             </PreferenceButton>
@@ -109,7 +108,10 @@ export default function Appearance() {
                     </div>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
                         {textSizes.map(({ value, label }) => (
-                            <div key={value} className="flex min-w-0 flex-col gap-1">
+                            <div
+                                key={value}
+                                className="flex min-w-0 flex-col gap-1"
+                            >
                                 <p className="text-sm text-muted-foreground">
                                     {label} preview
                                 </p>
@@ -119,15 +121,29 @@ export default function Appearance() {
                                         textSize === value && 'border-primary',
                                     )}
                                 >
-                                    <p className={cn('font-semibold', value === 'large' && 'text-lg')}>
+                                    <p
+                                        className={cn(
+                                            'font-semibold',
+                                            value === 'large' && 'text-lg',
+                                        )}
+                                    >
                                         Introduction to Library Science
                                     </p>
-                                    <p className={cn('text-muted-foreground', value === 'standard' && 'text-sm')}>
+                                    <p
+                                        className={cn(
+                                            'text-muted-foreground',
+                                            value === 'standard' && 'text-sm',
+                                        )}
+                                    >
                                         Due Dec 21, 2026
                                     </p>
                                     <TransactionStatusBadge
                                         status="borrowed"
-                                        className={value === 'large' ? 'text-sm' : undefined}
+                                        className={
+                                            value === 'large'
+                                                ? 'text-sm'
+                                                : undefined
+                                        }
                                     />
                                 </div>
                             </div>
@@ -147,7 +163,10 @@ export default function Appearance() {
                                         key={value}
                                         selected={tableSpacing === value}
                                         onClick={() =>
-                                            updatePreference('tableSpacing', value)
+                                            updatePreference(
+                                                'tableSpacing',
+                                                value,
+                                            )
                                         }
                                     >
                                         {label}
@@ -155,13 +174,17 @@ export default function Appearance() {
                                 ))}
                             </div>
                         </div>
-                        <div aria-hidden="true" className="mt-3 grid grid-cols-2 items-start gap-3">
+                        <div
+                            aria-hidden="true"
+                            className="mt-3 grid grid-cols-2 items-start gap-3"
+                        >
                             {tableSpacings.map(({ value }) => (
                                 <div
                                     key={value}
                                     className={cn(
                                         'divide-y overflow-hidden rounded-md border',
-                                        tableSpacing === value && 'border-primary',
+                                        tableSpacing === value &&
+                                            'border-primary',
                                     )}
                                 >
                                     {[1, 2, 3].map((row) => (
@@ -169,7 +192,9 @@ export default function Appearance() {
                                             key={row}
                                             className={cn(
                                                 'grid grid-cols-[2fr_1fr_1fr] gap-3 px-3',
-                                                value === 'compact' ? 'py-2' : 'py-3',
+                                                value === 'compact'
+                                                    ? 'py-2'
+                                                    : 'py-3',
                                             )}
                                         >
                                             <span className="h-2 rounded-sm bg-border" />
