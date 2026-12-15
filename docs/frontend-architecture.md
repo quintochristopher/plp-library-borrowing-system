@@ -8,6 +8,7 @@ The guide describes the current checkout. Older plans may refer to `resources/js
 
 1. [The mental model](#1-the-mental-model)
 2. [Where the code lives](#2-where-the-code-lives)
+   - [File and function reference](#file-and-function-reference)
 3. [How a page opens and updates](#3-how-a-page-opens-and-updates)
 4. [Layouts, navigation, and roles](#4-layouts-navigation-and-roles)
 5. [Feature map and workflows](#5-feature-map-and-workflows)
@@ -60,6 +61,49 @@ For example, the catalog search field belongs to React. The search query travels
 
 `resources/ts/routes`, `resources/ts/actions`, and `resources/ts/wayfinder` are generated and ignored by Git. Change the PHP route or controller and regenerate helpers through the project tooling if a helper needs to change. Compiled browser assets go under `public/build`. The Vite configuration points Inertia SSR at the same `resources/ts/app.tsx` entry.
 
+### File and function reference
+
+Source paths below are relative to `my-app`. This reference covers the files you are most likely to open when tracing a screen or making a change. In TypeScript, a component renders UI, a hook shares state or browser behavior, and a type describes the data that crosses a boundary.
+
+#### Application entry and navigation
+
+| File | Main functions or components | What the file owns and when to edit it |
+| --- | --- | --- |
+| [`resources/views/app.blade.php`](../resources/views/app.blade.php) | Inertia mount, Vite directives, initial appearance script | Supplies the first HTML document, loads the frontend assets, and applies the initial theme. Start here for startup HTML or a theme flash before React mounts. |
+| [`resources/ts/app.tsx`](../resources/ts/app.tsx) | `createInertiaApp()`, `layout` and `withApp` callbacks | Starts React through Inertia. The layout callback selects the shell for each page family, and the wrapper installs providers such as tooltips and toasts. Edit here for app-wide startup or layout defaults. |
+| [`resources/ts/layouts/app-layout.tsx`](../resources/ts/layouts/app-layout.tsx) and [`app/app-sidebar-layout.tsx`](../resources/ts/layouts/app/app-sidebar-layout.tsx) | `AppLayout()`, `AppSidebarLayout()` | Pass page content and metadata such as `headerHeading`, breadcrumbs, and back links to the authenticated sidebar shell. Start here if a layout prop reaches the page but never reaches the header. |
+| [`resources/ts/components/app-sidebar.tsx`](../resources/ts/components/app-sidebar.tsx) | `AppSidebar()` | Builds the navigation from shared session data and authorized destinations. Edit here to change how links are grouped or displayed. Check the Laravel route and Gate when access itself needs to change. |
+| [`resources/ts/components/app-sidebar-header.tsx`](../resources/ts/components/app-sidebar-header.tsx) | `AppSidebarHeader()` | Renders the top bar, including page headings, breadcrumbs, and borrower notifications. Edit the page's layout metadata to change a single page title. Edit this component for a shared top-bar change. |
+| [`app/Http/Middleware/HandleInertiaRequests.php`](../app/Http/Middleware/HandleInertiaRequests.php) | `share()` | Supplies the shared session props used by layouts and pages. Trace this method when the signed-in user, an ability flag, or an authorized destination looks wrong. |
+| [`vite.config.ts`](../vite.config.ts) and [`tsconfig.json`](../tsconfig.json) | Vite plugins and TypeScript compiler options | Configure asset builds, Inertia, Wayfinder, and the `@/` import alias. Inspect these files for build or import-resolution problems. Generated route helpers come from the Laravel routes. |
+
+#### Page files and their feature components
+
+| File | Main functions or components | What the file owns and when to edit it |
+| --- | --- | --- |
+| [`resources/ts/pages/books/index.tsx`](../resources/ts/pages/books/index.tsx) | `BooksIndex()` | Assembles the catalog from the server's books and filter props. Start here for catalog search controls, display-mode coordination, and the placement of book cards or list rows. |
+| [`resources/ts/pages/student/dashboard.tsx`](../resources/ts/pages/student/dashboard.tsx) and [`pages/staff/dashboard.tsx`](../resources/ts/pages/staff/dashboard.tsx) | `StudentDashboard()`, `StaffDashboardPage()` | Compose the borrower and staff dashboards from `dashboardData`. Edit the page or its child component for presentation. Trace the supplying controller for a wrong count or missing metric. |
+| [`resources/ts/pages/admin/accounts/requests.tsx`](../resources/ts/pages/admin/accounts/requests.tsx) | `ProfileChangeRequests()`, `ProfileChangeRequests.layout()` | Renders the Data change requests tabs and review interface. The layout callback passes the title and description through `AppLayout` to `AppSidebarHeader`. Change that callback to edit this page's top-bar text. |
+| [`resources/ts/pages/admin/reports/borrowing.tsx`](../resources/ts/pages/admin/reports/borrowing.tsx) and [`pages/admin/reports/inventory.tsx`](../resources/ts/pages/admin/reports/inventory.tsx) | `AdminBorrowingReport()`, `AdminInventoryReport()` | Combine the applied filters, report summaries, paginated rows, and PDF action. Edit the appropriate page to change its toolbar, section order, or the filters listed in the export dialog. |
+| [`resources/ts/components/reports/report-period-filter.tsx`](../resources/ts/components/reports/report-period-filter.tsx) | `ReportPeriodFilter()` | Defines the borrowing report's start and end date fields and passes them to the shared form. Edit here for the field labels or widths. Date filtering rules also live on the server. |
+| [`resources/ts/components/reports/report-query-form.tsx`](../resources/ts/components/reports/report-query-form.tsx) | `ReportQueryForm()`, internal `apply()` | Renders shared filter controls and Clear filters. `apply()` reads the form, checks date order, debounces search, and issues an Inertia GET visit. Check other callers when changing this shared behavior. |
+| [`resources/ts/components/reports/results-pagination.tsx`](../resources/ts/components/reports/results-pagination.tsx) | `ResultsPagination()` | Renders report page navigation from the server's previous and next URLs. If a filter disappears while paging, inspect the URLs returned by Laravel. |
+| [`resources/ts/components/reports/generate-library-report-dialog.tsx`](../resources/ts/components/reports/generate-library-report-dialog.tsx) | `GenerateLibraryReportDialog()` | Displays the applied filters, opens the inline PDF in a new tab, and links to the download. Edit here for wording and actions shared by both physical reports. |
+| [`app/Http/Controllers/LibraryReportingController.php`](../app/Http/Controllers/LibraryReportingController.php) and [`resources/views/reports/library-report-pdf.blade.php`](../resources/views/reports/library-report-pdf.blade.php) | `borrowingReport()`, `inventoryReport()`, and their corresponding `*ReportPdf()` actions | The controller shares filtering and aggregate logic between the Inertia pages and PDFs. The web tables paginate, and the PDFs include every matching row. Edit the controller for totals or filter semantics and the Blade template for the printed layout. |
+| [`resources/ts/pages/staff/digital-usage-analytics.tsx`](../resources/ts/pages/staff/digital-usage-analytics.tsx) and [`components/digital-analytics/generate-report-dialog.tsx`](../resources/ts/components/digital-analytics/generate-report-dialog.tsx) | `DigitalUsageAnalyticsPage()` and the digital report dialog | Assemble digital metrics and charts and let staff configure the digital PDF export. The export goes to `DigitalUsageAnalyticsController::exportPdf()`. |
+| [`resources/ts/pages/settings/appearance.tsx`](../resources/ts/pages/settings/appearance.tsx) | `Appearance()` | Renders appearance controls for theme, accent, text size, and staff table spacing. Edit here to change the settings screen. Follow the appearance hook to change how those settings take effect. |
+
+#### Shared hooks, styles, and contracts
+
+| File | Main functions or exports | What the file owns and when to edit it |
+| --- | --- | --- |
+| [`resources/ts/hooks/use-appearance.tsx`](../resources/ts/hooks/use-appearance.tsx) | `initializeTheme()`, `useAppearance()`, `useAppearancePreferences()` | Initializes the theme and exposes appearance preferences to React. Start here when a preference saves incorrectly or the page root fails to reflect it. |
+| [`resources/ts/hooks/use-debounced-page-search.ts`](../resources/ts/hooks/use-debounced-page-search.ts) | `useDebouncedPageSearch()` | Coordinates delayed search visits on screens that use the hook. The report form has its own `apply()` logic, so check what a page imports before changing shared search behavior. |
+| [`resources/ts/hooks/use-current-url.ts`](../resources/ts/hooks/use-current-url.ts) | `useCurrentUrl()` | Provides URL matching helpers for active navigation. Start here when a link highlights on the wrong page. |
+| [`resources/ts/hooks/use-flash-toast.ts`](../resources/ts/hooks/use-flash-toast.ts) | `useFlashToast()` | Connects server flash feedback to the toaster. Check the controller's flash response when feedback is missing after a save or approval. |
+| [`resources/ts/components/ui/`](../resources/ts/components/ui/) and [`resources/css/app.css`](../resources/css/app.css) | Shared primitives and CSS theme tokens | Use a primitive's variants or edit its caller for a screen-specific change. Change a primitive or semantic color token when the change should apply to every screen using it. |
+| [`resources/ts/types/reporting.ts`](../resources/ts/types/reporting.ts) and [`resources/ts/types/global.d.ts`](../resources/ts/types/global.d.ts) | Report props, filters and row types, and shared Inertia declarations | Describe what React expects from Laravel. Update the matching type when adding or changing a serialized field, then check the components that read it. |
+
 ## 3. How a page opens and updates
 
 1. **The browser requests a URL.** Laravel matches it to a route. Middleware checks authentication, account status, and any required role or ability.
@@ -70,7 +114,7 @@ For example, the catalog search field belongs to React. The search query travels
 
 **Example: follow the catalog from URL to row.** `GET /books` enters `CatalogController::index`. That method prepares the filtered, paginated books and supporting props. `pages/books/index.tsx` coordinates search and display mode. The catalog toolbar and book cards or list render those props, and `BookAvailabilityBadge` displays the availability values. If the number is wrong, trace the controller's count or copy state first. If the number is right but looks wrong, trace the badge and the props passed to it.
 
-Some endpoints deliberately return a different response type. The borrower notification bell fetches JSON. The catalog PDF endpoints stream files for preview or download. The digital analytics export returns an application-generated PDF. These requests use browser links, an iframe, or `fetch` where the interaction needs a file or JSON rather than an Inertia screen.
+Some endpoints return a different response type. The borrower notification bell fetches JSON. The catalog PDF endpoints stream stored files, while Digital Analytics, Borrowing Reports, and Inventory Reports generate PDFs on the server. These requests use browser links, an iframe, or `fetch`, depending on the interaction.
 
 ## 4. Layouts, navigation, and roles
 

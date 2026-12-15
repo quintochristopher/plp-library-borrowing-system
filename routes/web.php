@@ -18,6 +18,7 @@ Route::middleware('guest')->group(function () {
     Route::inertia('register/pending', 'auth/pending-approval')->name('register.pending');
 });
 
+// ACTIVE USER
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('dashboard', function (Request $request) {
         $user = $request->user();
@@ -29,12 +30,14 @@ Route::middleware(['auth', 'active'])->group(function () {
         return redirect()->route('student.dashboard');
     })->name('dashboard');
 
+    // STUDENT DASHBOARD
     Route::middleware('role:borrower')->group(function () {
         Route::get('student', StudentDashboardController::class)->name('student.dashboard');
         Route::get('borrower/notifications', [StudentDashboardController::class, 'notifications'])
             ->name('borrower.notifications.index');
     });
 
+    // LIBRARIAN & ADMINISTRATOR DASHBOARD
     Route::middleware('role:librarian,administrator')->group(function () {
         Route::get('staff', DashboardController::class)->name('staff.dashboard');
         Route::get('staff/digital-usage-analytics', [DigitalUsageAnalyticsController::class, 'index'])
@@ -45,6 +48,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             ->name('staff.digital-usage-analytics.report');
     });
 
+    // BORROWING OPERATIONS
     Route::get('borrower/history', [LibraryReportingController::class, 'personalHistory'])
         ->middleware('can:view-own-borrowing-history')->name('borrower.history.index');
     Route::get('admin/history', [LibraryReportingController::class, 'libraryHistory'])
@@ -56,6 +60,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('inventory/pdf', [LibraryReportingController::class, 'inventoryReportPdf'])->name('inventory.pdf');
     });
 
+    // ADMINISTRATOR ACCOUNTS MANAGEMENT
     Route::prefix('admin/accounts')->name('admin.accounts.')->middleware('role:administrator')->group(function () {
         Route::get('/', [AccountManagementController::class, 'index'])->name('index');
         Route::get('requests', [ProfileUpdateRequestController::class, 'index'])->name('requests.index');
@@ -67,12 +72,14 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::patch('{account}/status', [AccountManagementController::class, 'updateStatus'])->name('status');
     });
 
+    // LIBRARIAN ACCOUNTS MANAGEMENT
     Route::prefix('librarian/borrowers')->name('librarian.borrowers.')->middleware('role:librarian')->group(function () {
         Route::get('/', [AccountManagementController::class, 'index'])->name('index');
         Route::get('{account}', [AccountManagementController::class, 'show'])->name('show');
         Route::patch('{account}/status', [AccountManagementController::class, 'updateStatus'])->name('status');
     });
 
+    // PUBLIC CATALOG
     Route::get('books', [CatalogController::class, 'index'])->name('books.index');
     Route::get('books/{book}', [CatalogController::class, 'show'])->name('books.show');
     Route::get('books/{book}/preview', [CatalogController::class, 'preview'])->name('books.preview');
@@ -85,6 +92,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::patch('{borrowingRequest}/cancel', [CirculationController::class, 'cancel'])->name('cancel');
     });
 
+    // LIBRARIAN OPERATIONS
     Route::prefix('librarian')->name('librarian.')->middleware('can:manage-borrowing')->group(function () {
         Route::get('requests', [CirculationController::class, 'staffRequests'])->name('requests.index');
         Route::post('requests/{borrowingRequest}/approve', [CirculationController::class, 'approve'])->name('requests.approve');
@@ -95,6 +103,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::redirect('overdue', '/librarian/circulation?tab=return&timing=overdue')->name('overdue.index');
     });
 
+    // LIBRARIAN BOOKS MANAGEMENT
     Route::prefix('librarian/books')->name('librarian.books.')->middleware('can:manage-books')->group(function () {
         Route::get('/', [CatalogController::class, 'manage'])->name('index');
         Route::get('create', [CatalogController::class, 'create'])->middleware('can:write-books')->name('create');
@@ -106,6 +115,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             ->middleware('role:administrator')->name('restore');
     });
 
+    // LIBRARIAN INVENTORY MANAGEMENT
     Route::prefix('librarian')->name('librarian.')->middleware('can:manage-inventory')->scopeBindings()->group(function () {
         Route::get('inventory', [PhysicalBookCopyController::class, 'inventory'])->name('inventory.index');
         Route::get('books/{book}/copies', [PhysicalBookCopyController::class, 'copies'])->name('books.copies.index');
@@ -113,6 +123,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::patch('books/{book}/copies/{physicalCopy}', [PhysicalBookCopyController::class, 'updateCopy'])->name('books.copies.update');
     });
 
+    // CATEGORIES MANAGEMENT
     Route::prefix('admin/categories')->name('admin.categories.')->middleware('can:manage-categories')->group(function () {
         Route::get('/', [CatalogController::class, 'categories'])->name('index');
         Route::post('/', [CatalogController::class, 'storeCategory'])->name('store');
