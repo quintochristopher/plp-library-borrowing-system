@@ -14,6 +14,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
+Route::middleware('guest')->group(function () {
+    Route::inertia('register/pending', 'auth/pending-approval')->name('register.pending');
+});
+
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('dashboard', function (Request $request) {
         $user = $request->user();

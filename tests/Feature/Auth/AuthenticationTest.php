@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Enums\AccountStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -63,6 +65,30 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertGuest();
+    }
+
+    #[DataProvider('nonActiveStatuses')]
+    public function test_nonactive_users_receive_standard_auth_failed_error_on_login(AccountStatus $status): void
+    {
+        $user = User::factory()->create(['account_status' => $status]);
+
+        $response = $this->from(route('login'))->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'password',
+        ]);
+
+        $response->assertRedirect(route('login'));
+        $response->assertSessionHasErrors([
+            'email' => __('auth.failed'),
+        ]);
+        $this->assertGuest();
+    }
+
+    public static function nonActiveStatuses(): iterable
+    {
+        foreach ([AccountStatus::Pending, AccountStatus::Rejected, AccountStatus::Inactive] as $status) {
+            yield $status->value => [$status];
+        }
     }
 
     public function test_users_can_logout()

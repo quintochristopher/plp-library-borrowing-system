@@ -42,14 +42,20 @@ class RegistrationTest extends TestCase
             'password_confirmation' => 'password',
         ]);
 
-        $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $this->assertGuest();
+        $response->assertRedirect(route('register.pending'));
+
+        $pendingUrl = route('register.pending');
+        $version = app(HandleInertiaRequests::class)->version(Request::create($pendingUrl));
+        $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => $version ?? ''];
+
+        $this->get($pendingUrl, $headers)
+            ->assertOk()
+            ->assertJsonPath('component', 'auth/pending-approval');
 
         $borrower = User::query()->where('email', 'test@example.com')->firstOrFail();
         $this->assertSame(AccountStatus::Pending, $borrower->account_status);
         Notification::assertNothingSent();
-        $this->get(route('dashboard'))->assertRedirect(route('login'));
-        $this->assertGuest();
         $this->assertFalse(Route::has('verification.notice'));
         $this->assertDatabaseHas('users', [
             'email' => 'test@example.com',

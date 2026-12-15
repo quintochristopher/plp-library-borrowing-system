@@ -432,7 +432,9 @@ class DashboardTest extends TestCase
 
         $this->actingAs($user)->get(route($route))
             ->assertRedirect(route('login'))
-            ->assertSessionHasErrors('email');
+            ->assertSessionHasErrors([
+                'email' => __('auth.failed'),
+            ]);
 
         $this->assertGuest();
     }
