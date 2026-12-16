@@ -24,6 +24,7 @@ export default defineConfig({
         wayfinder({
             path: 'resources/ts',
             formVariants: true,
+            skipDatabase: true,
         }),
     ]),
     resolve: {
