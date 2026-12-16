@@ -6,20 +6,22 @@ use App\Concerns\ProfileValidationRules;
 use App\Enums\AccountStatus;
 use App\Enums\RoleName;
 use App\Models\ProfileUpdateRequest;
-use App\Models\Role;
 use App\Models\User;
+use App\Services\AccountManagementService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class AccountManagementController extends Controller
 {
     use ProfileValidationRules;
+
+    public function __construct(
+        private readonly AccountManagementService $accountManagement,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -82,26 +84,13 @@ class AccountManagementController extends Controller
             'role' => ['required', Rule::enum(RoleName::class)],
         ]);
 
-        DB::transaction(function () use ($actor, $account, $data): void {
-            // Serialize account changes that could remove the last usable administrator.
-            Role::query()->where('name', RoleName::Administrator->value)->lockForUpdate()->firstOrFail();
-            $target = User::query()->lockForUpdate()->findOrFail($account->id);
-            $role = RoleName::from($data['role']);
-
-            if ($role !== $target->roleName()) {
-                if ($actor->is($target) || ! $target->isActive()) {
-                    throw ValidationException::withMessages(['role' => 'Only another active account can change roles.']);
-                }
-
-                $target->role_id = Role::query()->where('name', $role->value)->firstOrFail()->id;
-            }
-
-            $target->fill(['name' => $data['name'], 'email' => $data['email']]);
-            if ($role !== RoleName::Administrator || $target->isDirty('email')) {
-                $this->requireAnotherAdministrator($target, $target->isDirty('email') ? 'email' : 'role');
-            }
-            $target->save();
-        });
+        $this->accountManagement->updateAccount(
+            $actor,
+            $account,
+            $data['name'],
+            $data['email'],
+            RoleName::from($data['role']),
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Account updated.']);
 
@@ -115,64 +104,17 @@ class AccountManagementController extends Controller
             'status' => ['required', Rule::enum(AccountStatus::class)],
             'rejection_reason' => ['nullable', 'string', 'max:255'],
         ]);
-        $status = AccountStatus::from($data['status']);
 
-        DB::transaction(function () use ($actor, $account, $data, $status): void {
-            if ($actor->isAdmin()) {
-                Role::query()->where('name', RoleName::Administrator->value)->lockForUpdate()->firstOrFail();
-            }
-            $target = User::query()->lockForUpdate()->findOrFail($account->id);
-            abort_unless($actor->isAdmin() || $target->isBorrower(), 404);
-
-            if (! in_array($status, $this->statusOptions($actor, $target), true)) {
-                throw ValidationException::withMessages(['status' => 'This account cannot change to the selected status.']);
-            }
-
-            if ($status === AccountStatus::Inactive) {
-                $this->requireAnotherAdministrator($target, 'status');
-            }
-
-            $target->update([
-                'account_status' => $status,
-                'account_reviewed_by' => $actor->id,
-                'account_reviewed_at' => now(),
-                'rejection_reason' => $status === AccountStatus::Rejected ? ($data['rejection_reason'] ?? null) : null,
-            ]);
-        });
+        $this->accountManagement->updateStatus(
+            $actor,
+            $account,
+            AccountStatus::from($data['status']),
+            $data['rejection_reason'] ?? null,
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Account status updated.']);
 
         return back();
-    }
-
-    /** @return list<AccountStatus> */
-    private function statusOptions(User $actor, User $account): array
-    {
-        if ($actor->is($account)) {
-            return [];
-        }
-        if ($account->isBorrower() && $account->isPendingApproval()) {
-            return [AccountStatus::Active, AccountStatus::Rejected];
-        }
-
-        return match ([$actor->isAdmin(), $account->account_status]) {
-            [true, AccountStatus::Active] => [AccountStatus::Inactive],
-            [true, AccountStatus::Inactive] => [AccountStatus::Active],
-            default => [],
-        };
-    }
-
-    private function requireAnotherAdministrator(User $target, string $field): void
-    {
-        if ($target->getRawOriginal('role_id') !== Role::query()->where('name', RoleName::Administrator->value)->value('id')
-            || ! $target->isActive()) {
-            return;
-        }
-
-        if (! User::query()->withRole(RoleName::Administrator)->withAccountStatus(AccountStatus::Active)
-            ->whereKeyNot($target->id)->exists()) {
-            throw ValidationException::withMessages([$field => 'At least one active administrator is required.']);
-        }
     }
 
     private function routePrefix(User $actor): string
@@ -183,7 +125,7 @@ class AccountManagementController extends Controller
     private function accountProps(User $actor, User $account): array
     {
         $prefix = $this->routePrefix($actor);
-        $statuses = $this->statusOptions($actor, $account);
+        $statuses = $this->accountManagement->statusOptions($actor, $account);
 
         return [
             'id' => $account->id,

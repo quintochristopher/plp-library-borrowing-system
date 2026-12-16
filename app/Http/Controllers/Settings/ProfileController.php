@@ -7,11 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileAvatarUpdateRequest;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
-use App\Models\User;
+use App\Services\ProfileUpdateRequestService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -42,38 +41,18 @@ class ProfileController extends Controller
     /**
      * Update the user's profile information.
      */
-    public function update(ProfileUpdateRequest $request): RedirectResponse
-    {
+    public function update(
+        ProfileUpdateRequest $request,
+        ProfileUpdateRequestService $profileUpdateRequests,
+    ): RedirectResponse {
         $data = $request->validated();
-        $user = $request->user();
 
-        DB::transaction(function () use ($data, $user): void {
-            $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
-
-            if ($lockedUser->profileUpdateRequests()->pending()->exists()) {
-                throw ValidationException::withMessages([
-                    'profile' => 'You already have a profile change request awaiting review.',
-                ]);
-            }
-
-            $requestedName = $data['name'] !== $lockedUser->name ? $data['name'] : null;
-            $requestedEmail = $data['email'] !== $lockedUser->email ? $data['email'] : null;
-
-            if ($requestedName === null && $requestedEmail === null) {
-                throw ValidationException::withMessages([
-                    'profile' => 'Enter at least one change to request approval.',
-                ]);
-            }
-
-            $lockedUser->profileUpdateRequests()->create([
-                'requested_name' => $requestedName,
-                'requested_email' => $requestedEmail,
-                'current_student_id' => $lockedUser->student_id,
-                'current_name' => $lockedUser->name,
-                'current_email' => $lockedUser->email,
-                'reason' => $data['reason'] ?? null,
-            ]);
-        });
+        $profileUpdateRequests->submitRequest(
+            $request->user(),
+            $data['name'],
+            $data['email'],
+            $data['reason'] ?? null,
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Profile change request submitted for approval.']);
 
