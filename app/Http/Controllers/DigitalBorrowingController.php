@@ -64,10 +64,11 @@ class DigitalBorrowingController extends Controller
             'duration_days' => [
                 'nullable',
                 'integer',
+                'regex:/\A[0-9]+\z/',
                 'min:'.DigitalBorrowingService::MIN_DURATION_DAYS,
                 'max:'.DigitalBorrowingService::MAX_DURATION_DAYS,
             ],
-        ]);
+        ], ['duration_days.regex' => 'Use only digits in the access duration.']);
 
         $durationDays = (int) ($data['duration_days'] ?? DigitalBorrowingService::DEFAULT_DURATION_DAYS);
 

@@ -226,5 +226,4 @@ export default function Register({ passwordRules }: Props) {
 Register.layout = {
     title: 'Create a borrower account',
     description: 'Enter your details below to register for PLBS access',
-    mediaPosition: 'right' as const,
 };

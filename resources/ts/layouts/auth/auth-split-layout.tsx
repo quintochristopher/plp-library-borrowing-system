@@ -11,10 +11,11 @@ export default function AuthSplitLayout({
 }: AuthLayoutProps) {
     const { component } = usePage();
     const isMediaRight = mediaPosition === 'right';
+    const isLoginOrRegister =
+        component === 'auth/login' || component === 'auth/register';
 
     return (
         <div className="relative grid min-h-dvh w-full flex-col items-center justify-center overflow-x-clip px-4 py-6 sm:px-6 lg:max-w-none lg:grid-cols-2 lg:px-0 lg:py-0">
-            {/* PLBS Phase 3.1 (F1, F2): Library-branded split panel on desktop; smoothly glides left/right between login and sign up. */}
             <div
                 className={cn(
                     'relative z-20 hidden h-full min-h-dvh flex-col justify-between overflow-hidden bg-cover bg-center p-10 text-white motion-reduce:transition-none lg:flex lg:transition-transform lg:duration-700 lg:ease-[cubic-bezier(0.22,1,0.36,1)] lg:will-change-transform',
@@ -52,10 +53,7 @@ export default function AuthSplitLayout({
                     isMediaRight ? 'lg:-translate-x-full' : 'lg:translate-x-0',
                 )}
             >
-                <div
-                    key={component}
-                    className="mx-auto flex w-full max-w-[440px] animate-in flex-col justify-center space-y-5 duration-300 fade-in motion-reduce:animate-none"
-                >
+                <div className="mx-auto flex w-full max-w-[440px] flex-col justify-center space-y-5">
                     <Link
                         href={home()}
                         className="relative z-20 flex items-center justify-center lg:hidden"
@@ -66,15 +64,25 @@ export default function AuthSplitLayout({
                             className="size-12 object-contain"
                         />
                     </Link>
-                    <div className="flex flex-col items-start gap-1.5 text-left sm:items-center sm:text-center">
-                        <h1 className="text-2xl font-semibold tracking-tight">
-                            {title}
-                        </h1>
-                        <p className="text-sm text-balance text-muted-foreground">
-                            {description}
-                        </p>
+                    <div
+                        key={component}
+                        className={cn(
+                            'animate-in space-y-5 fade-in motion-reduce:animate-none',
+                            isLoginOrRegister
+                                ? 'duration-400 ease-out lg:slide-in-from-bottom-4'
+                                : 'duration-300',
+                        )}
+                    >
+                        <div className="flex flex-col items-start gap-1.5 text-left sm:items-center sm:text-center">
+                            <h1 className="text-2xl font-semibold tracking-tight">
+                                {title}
+                            </h1>
+                            <p className="text-sm text-balance text-muted-foreground">
+                                {description}
+                            </p>
+                        </div>
+                        {children}
                     </div>
-                    {children}
                 </div>
             </div>
         </div>

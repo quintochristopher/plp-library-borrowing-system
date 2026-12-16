@@ -16,6 +16,33 @@ class AdminBookManagementTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_catalog_rejects_isbn_letters_and_non_digit_publication_years(): void
+    {
+        $this->actingAs(User::factory()->administrator()->create());
+        $fields = ['title' => 'ISBN validation', 'author' => 'Author'];
+
+        $this->postJson(route('librarian.books.store'), [
+            ...$fields,
+            'isbn' => '0-8044-2957-x',
+            'publication_year' => '+2024',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['isbn', 'publication_year']);
+
+        $this->post(route('librarian.books.store'), [
+            ...$fields,
+            'isbn' => '0-8044-2957-X',
+            'publication_year' => '2024',
+        ])->assertSessionHasNoErrors();
+
+        $book = Book::query()->where('title', $fields['title'])->sole();
+        $this->assertSame('0-8044-2957-X', $book->isbn);
+        $this->assertSame(2024, $book->publication_year);
+        $this->putJson(route('librarian.books.update', $book), [
+            ...$fields,
+            'isbn' => 'ABC-123',
+            'publication_year' => '2e3',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['isbn', 'publication_year']);
+    }
+
     public function test_only_admin_can_restore_an_archived_book(): void
     {
         $this->withoutVite();

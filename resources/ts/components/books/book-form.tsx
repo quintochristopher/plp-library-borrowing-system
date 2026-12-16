@@ -377,9 +377,13 @@ export function BookForm({
                             <Input
                                 id="book-isbn"
                                 name="isbn"
+                                maxLength={20}
                                 value={data.isbn}
                                 onChange={(e) =>
-                                    onChange('isbn', e.target.value)
+                                    onChange(
+                                        'isbn',
+                                        e.target.value.replace(/[^0-9X-]/g, ''),
+                                    )
                                 }
                                 placeholder="e.g. 978-0-13-468599-1"
                                 className="h-11"
@@ -401,14 +405,24 @@ export function BookForm({
                             <Input
                                 id="book-year"
                                 name="publication_year"
-                                type="number"
                                 inputMode="numeric"
-                                min={1000}
-                                max={new Date().getFullYear() + 1}
+                                pattern="[1-9][0-9]{3}"
+                                maxLength={4}
                                 value={data.publication_year}
-                                onChange={(e) =>
-                                    onChange('publication_year', e.target.value)
-                                }
+                                onChange={(e) => {
+                                    const input = e.currentTarget;
+                                    const year = input.value;
+                                    if (/\D/.test(year)) return;
+
+                                    const latestYear =
+                                        new Date().getFullYear() + 1;
+                                    input.setCustomValidity(
+                                        Number(year) > latestYear
+                                            ? `Enter a year no later than ${latestYear}.`
+                                            : '',
+                                    );
+                                    onChange('publication_year', year);
+                                }}
                                 required
                                 placeholder="e.g. 2024"
                                 className="h-11"
