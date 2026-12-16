@@ -132,6 +132,12 @@ class DigitalUsageAnalyticsTest extends TestCase
             ->post(route('staff.digital-borrowing.requests.reject', $digitalRequest), ['reason' => 'No'])
             ->assertForbidden();
 
+        $this->actingAs($admin)->postJson(
+            route('staff.digital-borrowing.requests.approve', $digitalRequest),
+            ['duration_days' => '+5'],
+        )->assertUnprocessable()->assertJsonValidationErrors('duration_days');
+        $this->assertSame(DigitalBorrowingRequestStatus::Pending, $digitalRequest->fresh()->status);
+
         // Administrator approves the request for 5 days.
         $this->actingAs($admin)
             ->post(route('staff.digital-borrowing.requests.approve', $digitalRequest), ['duration_days' => 5])

@@ -147,7 +147,10 @@ export function DigitalBorrowingRequestsPanel({
 
         const payload =
             reviewAction === 'approve'
-                ? { duration_days: Number(durationDays) || 3 }
+                ? {
+                      duration_days:
+                          durationDays === '' ? null : Number(durationDays),
+                  }
                 : { reason: rejectionReason.trim() || null };
 
         router.post(endpoint, payload, {
@@ -537,14 +540,14 @@ export function DigitalBorrowingRequestsPanel({
                                     </div>
                                     <Input
                                         id="digital-access-days"
-                                        type="number"
-                                        min={1}
-                                        max={30}
+                                        inputMode="numeric"
                                         value={durationDays}
                                         disabled={processing}
-                                        onChange={(e) =>
-                                            setDurationDays(e.target.value)
-                                        }
+                                        onChange={(e) => {
+                                            if (!/\D/.test(e.target.value)) {
+                                                setDurationDays(e.target.value);
+                                            }
+                                        }}
                                         className="h-9"
                                     />
                                     <p className="text-xs text-muted-foreground">

@@ -243,9 +243,9 @@ class CatalogController extends Controller
         $rules = [
             'title' => ['required', 'string', 'max:255'],
             'author' => ['required', 'string', 'max:255'],
-            'isbn' => ['nullable', 'string', 'max:20', Rule::unique(Book::class)->ignore($book->id)],
+            'isbn' => ['nullable', 'string', 'max:20', 'regex:/\A[0-9X-]+\z/', Rule::unique(Book::class)->ignore($book->id)],
             'category_id' => ['nullable', 'integer', Rule::exists(BookCategory::class, 'id')],
-            'publication_year' => ['nullable', 'integer', 'between:1000,9999'],
+            'publication_year' => ['nullable', 'integer', 'regex:/\A[0-9]+\z/', 'between:1000,9999'],
             'description' => ['nullable', 'string'],
         ];
         if ($canManageMedia) {
@@ -254,7 +254,10 @@ class CatalogController extends Controller
             $rules['remove_cover'] = ['sometimes', 'boolean', Rule::prohibitedIf(! $book->exists)];
             $rules['remove_pdf'] = ['sometimes', 'boolean', Rule::prohibitedIf(! $book->exists)];
         }
-        $data = $request->validate($rules);
+        $data = $request->validate($rules, [
+            'isbn.regex' => 'Use only digits, hyphens, and uppercase X in the ISBN.',
+            'publication_year.regex' => 'Use only digits in the publication year.',
+        ]);
         /** @var UploadedFile|null $cover */
         $cover = $data['cover_image'] ?? null;
         /** @var UploadedFile|null $pdf */
