@@ -7,12 +7,17 @@ A modern web application for managing library borrowing operations at Pamantasan
 ## Key Features
 
 - **Role-Based Dashboards:** Dedicated workspaces for **Borrowers (Students)**, **Librarians**, and **Administrators**.
-- **Book Catalog & Digital Downloads:** Browse and search the library catalog, check physical copy availability, and download digital titles.
+- **Book Catalog & Digital Borrowing:** Browse and search the catalog, check physical copy availability, and request temporary access to digital titles.
 - **Borrowing & Circulation Workflow:** Submit and cancel borrow requests, approve or reject requests, release physical copies, record returns, and track overdue loans.
 - **Inventory & Category Management:** Manage book records, individual physical copies, and catalog categories.
 - **Account Management & Reporting:** Manage user accounts and statuses, review personal and library-wide borrowing history, and view borrowing and inventory reports.
 
 ---
+
+## Frontend Documentation
+
+- [Frontend Architecture](docs/Frontend/frontend-architecture.md) explains layouts, data flow, shared components, and where to make changes.
+- [Frontend User Flows](docs/Frontend/frontend-user-flows.md) walks through the Borrower, Librarian, and Administrator screens.
 
 ## Tech Stack
 
