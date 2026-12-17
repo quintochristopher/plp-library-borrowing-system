@@ -129,7 +129,12 @@ class CirculationController extends Controller
         $tab = $filters['tab'] ?? 'release';
         $timing = $filters['timing'] ?? 'all';
         $search = trim($filters['search'] ?? '');
-        $props = ['tab' => $tab, 'timing' => $timing, 'search' => $search];
+        $props = [
+            'tab' => $tab,
+            'timing' => $timing,
+            'search' => $search,
+            'allowCustomDays' => $request->user()->isAdmin(),
+        ];
 
         if ($tab === 'return') {
             $query = BorrowingTransaction::query()->with(['borrower', 'book', 'copy']);
@@ -212,11 +217,20 @@ class CirculationController extends Controller
     {
         $data = $request->validate([
             'copy_id' => ['nullable', 'integer', Rule::exists(PhysicalBookCopy::class, 'id')->where('book_id', $borrowingRequest->book_id)],
-            'borrowing_days' => ['nullable', Rule::in([BorrowingService::DEFAULT_BORROWING_DAYS])],
+            'borrowing_days' => $request->user()->isAdmin()
+                ? ['nullable', 'integer', 'min:1', 'max:90']
+                : ['nullable', Rule::in([BorrowingService::DEFAULT_BORROWING_DAYS])],
         ]);
         $copy = isset($data['copy_id']) ? PhysicalBookCopy::query()->findOrFail($data['copy_id']) : null;
+        $borrowingDays = isset($data['borrowing_days'])
+            ? (int) $data['borrowing_days']
+            : BorrowingService::DEFAULT_BORROWING_DAYS;
 
-        return $this->perform(fn () => $borrowing->releaseBook($borrowingRequest, $request->user(), $copy), 'Book released.', 'copy_id');
+        return $this->perform(
+            fn () => $borrowing->releaseBook($borrowingRequest, $request->user(), $copy, $borrowingDays),
+            'Book released.',
+            'copy_id',
+        );
     }
 
     public function recordReturn(Request $request, BorrowingTransaction $transaction, BorrowingService $borrowing): RedirectResponse
