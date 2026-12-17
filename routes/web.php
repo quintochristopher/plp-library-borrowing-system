@@ -8,6 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DigitalBorrowingController;
 use App\Http\Controllers\DigitalUsageAnalyticsController;
 use App\Http\Controllers\LibraryReportingController;
+use App\Http\Controllers\LibrarySettingController;
 use App\Http\Controllers\PhysicalBookCopyController;
 use App\Http\Controllers\ProfileUpdateRequestController;
 use App\Http\Controllers\StudentDashboardController;
@@ -74,6 +75,11 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('admin/audit-trail', [AuditLogController::class, 'index'])
         ->middleware(['role:administrator', 'can:view-audit-logs'])
         ->name('admin.audit-trail.index');
+
+    Route::prefix('admin/settings')->name('admin.settings.')->middleware('role:administrator')->group(function () {
+        Route::get('borrowing', [LibrarySettingController::class, 'edit'])->name('borrowing.edit');
+        Route::patch('borrowing', [LibrarySettingController::class, 'update'])->name('borrowing.update');
+    });
 
     // ADMINISTRATOR ACCOUNTS MANAGEMENT
     Route::prefix('admin/accounts')->name('admin.accounts.')->middleware('role:administrator')->group(function () {

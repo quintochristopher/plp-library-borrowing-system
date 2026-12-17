@@ -366,7 +366,7 @@ export function LandingFeatures() {
                                             <div className="h-full w-[45%] rounded-full bg-[#117332] dark:bg-emerald-400" />
                                         </div>
                                         <div className="mt-2 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
-                                            <span>7-day loan window</span>
+                                            <span>Library-set loan period</span>
                                             <span className="font-mono">
                                                 PLP-0104
                                             </span>

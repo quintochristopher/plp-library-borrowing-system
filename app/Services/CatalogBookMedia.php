@@ -97,7 +97,7 @@ class CatalogBookMedia
 
             $cover = self::hasUploadedCover($record) ? $record->cover_image_path : null;
             $pdf = $record->digitalFile?->file_path;
-            $record->delete();
+            $record->forceDelete();
 
             DB::afterCommit(function () use ($record, $cover, $pdf): void {
                 if ($cover !== null) {

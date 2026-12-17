@@ -8,6 +8,7 @@ use App\Models\Book;
 use App\Models\BorrowingRequest;
 use App\Models\BorrowingTransaction;
 use App\Models\DigitalBorrowingRequest;
+use App\Models\LibrarySetting;
 use App\Models\PhysicalBookCopy;
 use App\Services\BorrowingService;
 use App\Services\DigitalUsageAnalyticsService;
@@ -153,6 +154,7 @@ class CirculationController extends Controller
 
         return Inertia::render('librarian/circulation/index', [
             ...$props,
+            'borrowingDays' => LibrarySetting::current()->borrowing_period_days,
             'pagination' => Arr::only($page->toArray(), ['total', 'current_page', 'last_page', 'prev_page_url', 'next_page_url']),
         ]);
     }
@@ -212,11 +214,15 @@ class CirculationController extends Controller
     {
         $data = $request->validate([
             'copy_id' => ['nullable', 'integer', Rule::exists(PhysicalBookCopy::class, 'id')->where('book_id', $borrowingRequest->book_id)],
-            'borrowing_days' => ['nullable', Rule::in([BorrowingService::DEFAULT_BORROWING_DAYS])],
+            'borrowing_days' => ['required', 'integer', 'between:1,'.LibrarySetting::MAX_BORROWING_PERIOD_DAYS],
         ]);
         $copy = isset($data['copy_id']) ? PhysicalBookCopy::query()->findOrFail($data['copy_id']) : null;
 
-        return $this->perform(fn () => $borrowing->releaseBook($borrowingRequest, $request->user(), $copy), 'Book released.', 'copy_id');
+        return $this->perform(
+            fn () => $borrowing->releaseBook($borrowingRequest, $request->user(), $copy, (int) $data['borrowing_days']),
+            'Book released.',
+            'copy_id',
+        );
     }
 
     public function recordReturn(Request $request, BorrowingTransaction $transaction, BorrowingService $borrowing): RedirectResponse

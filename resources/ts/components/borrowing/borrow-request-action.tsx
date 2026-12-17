@@ -57,23 +57,23 @@ export function BorrowRequestAction({
 
     const hasDigitalCopy = Boolean(
         !book.is_archived &&
-            book.has_digital_copy &&
-            book.digital_file?.preview_url,
+        book.has_digital_copy &&
+        book.digital_file?.preview_url,
     );
 
     const latestDigital = digitalBorrowingState?.latestRequest ?? null;
     const canViewDigitalNow = Boolean(
         hasDigitalCopy &&
-            (digitalBorrowingState?.canViewDirectly ||
-                digitalBorrowingState?.hasActiveAccess),
+        (digitalBorrowingState?.canViewDirectly ||
+            digitalBorrowingState?.hasActiveAccess),
     );
     const hasPendingDigitalRequest =
         hasDigitalCopy && latestDigital?.status === 'pending';
     const canRequestDigital = Boolean(
         hasDigitalCopy &&
-            digitalBorrowingState?.canRequest &&
-            !canViewDigitalNow &&
-            !hasPendingDigitalRequest,
+        digitalBorrowingState?.canRequest &&
+        !canViewDigitalNow &&
+        !hasPendingDigitalRequest,
     );
 
     const handleOpenConfirm = () => {
@@ -214,7 +214,9 @@ export function BorrowRequestAction({
             <div className="space-y-1.5 text-sm text-muted-foreground">
                 {hasActiveRequest && borrowingState?.activeRequestStatus ? (
                     <div className="flex flex-wrap items-center gap-2">
-                        <span>You already have an active physical request:</span>
+                        <span>
+                            You already have an active physical request:
+                        </span>
                         <RequestStatusBadge
                             status={borrowingState.activeRequestStatus}
                         />
@@ -377,7 +379,7 @@ export function BorrowRequestAction({
                                     Loan period
                                 </dt>
                                 <dd className="font-medium text-foreground">
-                                    7 days from release
+                                    Set by the library when the book is released
                                 </dd>
                             </div>
                             <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">

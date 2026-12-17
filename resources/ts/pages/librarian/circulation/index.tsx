@@ -37,7 +37,7 @@ import type { ReportPagination } from '@/types/reporting';
 type LibrarianCirculationIndexProps = {
     approvedRequests?: BorrowingRequest[];
     activeTransactions?: BorrowingTransaction[];
-    allowCustomDays?: boolean;
+    borrowingDays: number;
     error?: string | null;
     tab: 'release' | 'return';
     timing: 'all' | 'overdue' | 'on-time';
@@ -50,7 +50,7 @@ type LibrarianCirculationIndexProps = {
 export default function LibrarianCirculationIndex({
     approvedRequests = [],
     activeTransactions = [],
-    allowCustomDays = false,
+    borrowingDays,
     error = null,
     tab: activeTab,
     timing,
@@ -84,7 +84,7 @@ export default function LibrarianCirculationIndex({
 
     const releaseForm = useForm<BookReleaseFormData>({
         copy_id: '',
-        borrowing_days: '7',
+        borrowing_days: String(borrowingDays),
     });
 
     const returnForm = useForm<BookReturnFormData>({
@@ -96,7 +96,7 @@ export default function LibrarianCirculationIndex({
         setRequestToRelease(request);
         releaseForm.setData({
             copy_id: '',
-            borrowing_days: '7',
+            borrowing_days: String(borrowingDays),
         });
         releaseForm.clearErrors();
     };
@@ -282,7 +282,7 @@ export default function LibrarianCirculationIndex({
                     errors={releaseForm.errors}
                     open={Boolean(requestToRelease)}
                     processing={releaseForm.processing}
-                    allowCustomDays={allowCustomDays}
+                    borrowingDays={borrowingDays}
                     onOpenChange={(open) => {
                         if (!open) setRequestToRelease(null);
                     }}

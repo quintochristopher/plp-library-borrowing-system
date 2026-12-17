@@ -11,6 +11,7 @@ use App\Enums\CopyStatus;
 use App\Models\Book;
 use App\Models\BorrowingRequest;
 use App\Models\BorrowingTransaction;
+use App\Models\LibrarySetting;
 use App\Models\PhysicalBookCopy;
 use App\Models\User;
 use DomainException;
@@ -32,9 +33,9 @@ class BorrowingService
     public const int DEFAULT_PICKUP_DAYS = 3;
 
     /**
-     * Default number of days a borrower may keep a released physical book.
+     * Initial default number of days a borrower may keep a released physical book.
      */
-    public const int DEFAULT_BORROWING_DAYS = 7;
+    public const int DEFAULT_BORROWING_DAYS = LibrarySetting::DEFAULT_BORROWING_PERIOD_DAYS;
 
     public function __construct(
         private readonly InventoryService $inventoryService,
@@ -257,7 +258,7 @@ class BorrowingService
         BorrowingRequest $request,
         User $staff,
         ?PhysicalBookCopy $copy = null,
-        int $borrowingDays = self::DEFAULT_BORROWING_DAYS,
+        ?int $borrowingDays = null,
     ): BorrowingTransaction {
         return DB::transaction(function () use ($request, $staff, $copy, $borrowingDays): BorrowingTransaction {
             $request = BorrowingRequest::query()->lockForUpdate()->findOrFail($request->id);
@@ -293,6 +294,7 @@ class BorrowingService
             }
 
             $releasedAt = now();
+            $borrowingDays ??= LibrarySetting::current()->borrowing_period_days;
 
             $transaction = BorrowingTransaction::create([
                 'borrowing_request_id' => $request->id,

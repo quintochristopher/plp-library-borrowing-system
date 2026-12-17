@@ -12,6 +12,7 @@ import {
     LayoutGrid,
     Package,
     ScrollText,
+    Settings2,
     Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -40,12 +41,14 @@ export function AppSidebar() {
         inventoryReportUrl,
         digitalUsageAnalyticsUrl,
         auditTrailUrl,
+        loanSettingsUrl,
         accountsUrl,
         accountsLabel,
     } = usePage<{
         capabilities: CatalogCapabilities;
         accountsUrl: string | null;
         accountsLabel: string;
+        loanSettingsUrl: string | null;
     }>().props;
     // Keep management links hidden unless the server reports the matching capability.
     const mainNavItems: NavItem[] = [
@@ -118,6 +121,15 @@ export function AppSidebar() {
                       title: 'Categories',
                       href: '/admin/categories',
                       icon: Folder,
+                  },
+              ]
+            : []),
+        ...(loanSettingsUrl
+            ? [
+                  {
+                      title: 'Loan Settings',
+                      href: loanSettingsUrl,
+                      icon: Settings2,
                   },
               ]
             : []),

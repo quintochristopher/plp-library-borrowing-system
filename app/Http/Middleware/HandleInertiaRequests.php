@@ -54,6 +54,9 @@ class HandleInertiaRequests extends Middleware
         $inventoryReportUrl = $authorizedUrl('admin.reports.inventory', 'view-library-reports');
         $digitalUsageAnalyticsUrl = $authorizedUrl('staff.digital-borrowing', 'view-digital-usage-analytics');
         $auditTrailUrl = $authorizedUrl('admin.audit-trail.index', 'view-audit-logs');
+        $loanSettingsUrl = $user?->isAdmin() && Route::has('admin.settings.borrowing.edit')
+            ? route('admin.settings.borrowing.edit', absolute: false)
+            : null;
 
         return [
             ...parent::share($request),
@@ -91,6 +94,7 @@ class HandleInertiaRequests extends Middleware
             'inventoryReportUrl' => $inventoryReportUrl,
             'digitalUsageAnalyticsUrl' => $digitalUsageAnalyticsUrl,
             'auditTrailUrl' => $auditTrailUrl,
+            'loanSettingsUrl' => $loanSettingsUrl,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

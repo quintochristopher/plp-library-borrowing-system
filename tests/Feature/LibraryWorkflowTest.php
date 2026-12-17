@@ -8,6 +8,7 @@ use App\Enums\CopyStatus;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Book;
 use App\Models\BookCategory;
+use App\Models\BorrowingRequest;
 use App\Models\BorrowingTransaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,6 +19,56 @@ use Tests\TestCase;
 class LibraryWorkflowTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_administrator_can_change_default_loan_period_for_new_releases(): void
+    {
+        $administrator = User::factory()->administrator()->create();
+        $librarian = User::factory()->librarian()->create();
+        $borrower = User::factory()->create();
+        $this->actingAs($administrator);
+        $settingsUrl = route('admin.settings.borrowing.edit');
+
+        $this->inertiaGet($settingsUrl)->assertJsonPath('props.borrowingPeriodDays', 7);
+        $this->actingAs($librarian)->getJson($settingsUrl)->assertForbidden();
+        $this->actingAs($administrator)
+            ->patchJson(route('admin.settings.borrowing.update'), ['borrowing_period_days' => 0])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('borrowing_period_days');
+        $this->patch(route('admin.settings.borrowing.update'), ['borrowing_period_days' => 14])
+            ->assertRedirect($settingsUrl)
+            ->assertSessionHasNoErrors();
+
+        $book = Book::query()->create(['title' => 'Dynamic Loan Period', 'author' => 'Author']);
+        $copy = $book->physicalCopies()->create([
+            'accession_number' => 'DYNAMIC-1',
+            'status' => CopyStatus::Reserved,
+        ]);
+        $request = BorrowingRequest::query()->create([
+            'user_id' => $borrower->id,
+            'book_id' => $book->id,
+            'physical_book_copy_id' => $copy->id,
+            'status' => BorrowingRequestStatus::Approved,
+            'requested_at' => now(),
+            'reviewed_by' => $librarian->id,
+            'reviewed_at' => now(),
+            'pickup_deadline' => now()->addDays(3)->toDateString(),
+        ]);
+
+        $this->actingAs($librarian);
+        $this->inertiaGet(route('librarian.circulation.index'))
+            ->assertJsonPath('props.borrowingDays', 14);
+        $this->postJson(route('librarian.requests.release', $request), ['borrowing_days' => 91])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('borrowing_days');
+        $this->post(route('librarian.requests.release', $request), ['borrowing_days' => 21])
+            ->assertSessionHasNoErrors();
+
+        $loan = BorrowingTransaction::query()->sole();
+        $this->assertSame(
+            $loan->released_at->copy()->addDays(21)->toDateTimeString(),
+            $loan->due_at->toDateTimeString(),
+        );
+    }
 
     public function test_catalog_availability_reflects_admin_titles_and_librarian_copy_updates(): void
     {
@@ -179,7 +230,8 @@ class LibraryWorkflowTest extends TestCase
         $this->inertiaGet($circulation)->assertJsonPath('props.pagination.total', 1);
         $this->actingAs($librarian);
         $this->delete(route('librarian.books.archive', $book))->assertRedirect(route('librarian.books.index'));
-        $this->from($circulation)->post(route('librarian.requests.release', $first))->assertSessionHasNoErrors();
+        $this->from($circulation)->post(route('librarian.requests.release', $first), ['borrowing_days' => 7])
+            ->assertSessionHasNoErrors();
         $loan = BorrowingTransaction::query()->firstOrFail();
         $this->assertSame(CopyStatus::Borrowed, $copy->fresh()->status);
         $this->assertSame(BorrowingRequestStatus::Released, $first->fresh()->status);
