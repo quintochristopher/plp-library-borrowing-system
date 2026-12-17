@@ -15,7 +15,7 @@ export type BorrowingDashboardSummary = Partial<
 
 export type DashboardLoan = Pick<
     BorrowingTransaction,
-    'id' | 'book' | 'due_date' | 'transaction_status'
+    'id' | 'book' | 'borrow_date' | 'due_date' | 'transaction_status'
 > & {
     copy?: { accession_number: string } | null;
     overdue_days?: number;

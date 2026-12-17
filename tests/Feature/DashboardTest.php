@@ -126,7 +126,7 @@ class DashboardTest extends TestCase
                 'borrowing_request_id' => $request->id,
                 'physical_book_copy_id' => $copy->id,
                 'released_at' => $releasedAt,
-                'due_at' => $releasedAt->copy()->addWeek(),
+                'due_at' => $releasedAt->copy()->addDay(),
                 'returned_at' => $returned ? $releasedAt->copy()->addDay() : null,
                 'status' => $returned ? BorrowingTransactionStatus::Returned : BorrowingTransactionStatus::Borrowed,
             ]);

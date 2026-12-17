@@ -32,7 +32,7 @@ class BorrowingService
     /**
      * Default number of days a borrower may keep a released physical book.
      */
-    public const int DEFAULT_BORROWING_DAYS = 7;
+    public const int DEFAULT_BORROWING_DAYS = 1;
 
     public function __construct(
         private readonly InventoryService $inventoryService,

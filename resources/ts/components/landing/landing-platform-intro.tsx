@@ -122,7 +122,7 @@ const SAMPLE_REQUESTS = [
         title: 'Clean Code',
         author: 'Robert C. Martin',
         status: 'Released',
-        meta: 'Copy PLP-0104 released · 7-day loan active',
+        meta: 'Copy PLP-0104 released · 1-day loan active',
         cover: '/assets/clean_code.jpg',
         badgeTone:
             'bg-sky-500/10 text-sky-700 border-sky-200/80 dark:text-sky-400 dark:border-sky-900',
