@@ -57,6 +57,9 @@ class HandleInertiaRequests extends Middleware
         $loanSettingsUrl = $user?->isAdmin() && Route::has('admin.settings.borrowing.edit')
             ? route('admin.settings.borrowing.edit', absolute: false)
             : null;
+        $categoriesUrl = $user?->can('manage-categories') && Route::has('admin.categories.index')
+            ? route('admin.categories.index', absolute: false)
+            : null;
 
         return [
             ...parent::share($request),
@@ -95,6 +98,7 @@ class HandleInertiaRequests extends Middleware
             'digitalUsageAnalyticsUrl' => $digitalUsageAnalyticsUrl,
             'auditTrailUrl' => $auditTrailUrl,
             'loanSettingsUrl' => $loanSettingsUrl,
+            'categoriesUrl' => $categoriesUrl,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

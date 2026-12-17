@@ -319,6 +319,36 @@ class LibraryWorkflowTest extends TestCase
         $this->assertSame(CopyStatus::Available, $copy->fresh()->status);
     }
 
+    public function test_borrower_cannot_have_more_than_three_open_requests(): void
+    {
+        $borrower = User::factory()->create();
+
+        foreach (range(1, 3) as $number) {
+            $book = Book::query()->create([
+                'title' => 'Policy Book '.$number,
+                'author' => 'Author',
+            ]);
+            $book->physicalCopies()->create(['accession_number' => 'POLICY-'.$number]);
+
+            $this->actingAs($borrower)
+                ->post(route('books.requests.store', $book))
+                ->assertSessionHasNoErrors();
+        }
+
+        $fourthBook = Book::query()->create([
+            'title' => 'Policy Book 4',
+            'author' => 'Author',
+        ]);
+        $fourthBook->physicalCopies()->create(['accession_number' => 'POLICY-4']);
+
+        $this->actingAs($borrower)
+            ->from(route('books.show', $fourthBook))
+            ->post(route('books.requests.store', $fourthBook))
+            ->assertSessionHasErrors('request');
+
+        $this->assertSame(3, $borrower->borrowingRequests()->open()->count());
+    }
+
     private function inertiaGet(string $url): TestResponse
     {
         $version = app(HandleInertiaRequests::class)->version(Request::create($url));
