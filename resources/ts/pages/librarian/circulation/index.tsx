@@ -84,7 +84,7 @@ export default function LibrarianCirculationIndex({
 
     const releaseForm = useForm<BookReleaseFormData>({
         copy_id: '',
-        borrowing_days: '1',
+        borrowing_days: '7',
     });
 
     const returnForm = useForm<BookReturnFormData>({
@@ -96,7 +96,7 @@ export default function LibrarianCirculationIndex({
         setRequestToRelease(request);
         releaseForm.setData({
             copy_id: '',
-            borrowing_days: '1',
+            borrowing_days: '7',
         });
         releaseForm.clearErrors();
     };

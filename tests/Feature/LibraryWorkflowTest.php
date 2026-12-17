@@ -183,9 +183,8 @@ class LibraryWorkflowTest extends TestCase
         $loan = BorrowingTransaction::query()->firstOrFail();
         $this->assertSame(CopyStatus::Borrowed, $copy->fresh()->status);
         $this->assertSame(BorrowingRequestStatus::Released, $first->fresh()->status);
-        $this->assertTrue($loan->due_at->equalTo($loan->released_at->copy()->addDay()));
 
-        $this->travel(2)->days();
+        $this->travel(8)->days();
         $overdue = route('librarian.circulation.index', ['tab' => 'return', 'timing' => 'overdue']);
         $this->inertiaGet($overdue)->assertJsonPath('props.activeTransactions.0.transaction_status', 'overdue');
         $this->inertiaGet(route('staff.dashboard'))

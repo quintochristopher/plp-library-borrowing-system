@@ -47,7 +47,7 @@ const AUTO_COPY_VALUE = 'auto';
 
 function previewDueDate(daysValue: string): string {
     const parsed = Number.parseInt(daysValue, 10);
-    const days = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+    const days = Number.isFinite(parsed) && parsed > 0 ? parsed : 7;
     const date = new Date();
     date.setDate(date.getDate() + days);
     return date.toLocaleDateString(undefined, {
@@ -58,7 +58,7 @@ function previewDueDate(daysValue: string): string {
 }
 
 // PLBS Phase 3.4 (F20–F21): Confirm counter release of an approved request.
-// Default loan period is 1 day (BorrowingService::DEFAULT_BORROWING_DAYS).
+// Default loan period is 7 days (BorrowingService::DEFAULT_BORROWING_DAYS).
 // Server must revalidate copy availability and compute the authoritative due_date.
 export function BookReleaseDialog({
     request,
@@ -190,7 +190,7 @@ export function BookReleaseDialog({
                                 id="release-days"
                                 className="flex h-11 items-center rounded-md border border-input bg-muted/40 px-3 text-sm"
                             >
-                                1 day (standard loan period)
+                                7 days (standard loan period)
                             </div>
                         )}
                         <InputError

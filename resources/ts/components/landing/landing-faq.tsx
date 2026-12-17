@@ -74,7 +74,7 @@ const FAQ_ITEMS: FaqItem[] = [
                 page of any title with available physical copies. Submit a
                 borrowing request and wait for librarian review. Once approved,
                 a specific copy is reserved for counter pickup (default 3-day
-                pickup window), and released books follow a standard 1-day
+                pickup window), and released books follow a standard 7-day
                 borrowing period. You can cancel pending or approved requests
                 before pickup.
             </>

@@ -377,7 +377,7 @@ export function BorrowRequestAction({
                                     Loan period
                                 </dt>
                                 <dd className="font-medium text-foreground">
-                                    1 day from release
+                                    7 days from release
                                 </dd>
                             </div>
                             <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">

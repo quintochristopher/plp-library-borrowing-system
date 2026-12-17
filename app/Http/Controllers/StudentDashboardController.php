@@ -278,7 +278,6 @@ class StudentDashboardController extends Controller
                         'accession_number' => $loan->copy->accession_number,
                     ] : null,
                     'due_date' => $loan->due_at->toDateString(),
-                    'borrow_date' => $loan->released_at->toDateString(),
                     'transaction_status' => $loan->isOverdue() ? 'overdue' : $loan->status->value,
                     'overdue_days' => $loan->daysOverdue(),
                 ])
