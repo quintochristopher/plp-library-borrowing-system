@@ -71,7 +71,7 @@ export function AuditLogFiltersBar({
                     )}
                 </FormField>
 
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-2">
                     <label
                         htmlFor="audit-user-filter"
                         className="text-sm font-medium"
@@ -86,7 +86,7 @@ export function AuditLogFiltersBar({
                     >
                         <SelectTrigger
                             id="audit-user-filter"
-                            className="w-full"
+                            className="w-full min-w-0 overflow-hidden [&_[data-slot=select-value]]:truncate"
                         >
                             <SelectValue placeholder="All users" />
                         </SelectTrigger>
@@ -104,7 +104,7 @@ export function AuditLogFiltersBar({
                     </Select>
                 </div>
 
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-2">
                     <label
                         htmlFor="audit-module-filter"
                         className="text-sm font-medium"
@@ -119,7 +119,7 @@ export function AuditLogFiltersBar({
                     >
                         <SelectTrigger
                             id="audit-module-filter"
-                            className="w-full"
+                            className="w-full min-w-0 overflow-hidden [&_[data-slot=select-value]]:truncate"
                         >
                             <SelectValue placeholder="All modules" />
                         </SelectTrigger>
@@ -134,7 +134,7 @@ export function AuditLogFiltersBar({
                     </Select>
                 </div>
 
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-2">
                     <label
                         htmlFor="audit-category-filter"
                         className="text-sm font-medium"
@@ -149,7 +149,7 @@ export function AuditLogFiltersBar({
                     >
                         <SelectTrigger
                             id="audit-category-filter"
-                            className="w-full"
+                            className="w-full min-w-0 overflow-hidden [&_[data-slot=select-value]]:truncate"
                         >
                             <SelectValue placeholder="All activity types" />
                         </SelectTrigger>
@@ -168,7 +168,7 @@ export function AuditLogFiltersBar({
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-2">
                     <label
                         htmlFor="audit-status-filter"
                         className="text-sm font-medium"
@@ -183,7 +183,7 @@ export function AuditLogFiltersBar({
                     >
                         <SelectTrigger
                             id="audit-status-filter"
-                            className="w-full"
+                            className="w-full min-w-0 overflow-hidden [&_[data-slot=select-value]]:truncate"
                         >
                             <SelectValue placeholder="All outcomes" />
                         </SelectTrigger>

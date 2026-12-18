@@ -93,6 +93,7 @@ export type AuditLogFilters = {
 
 export type AuditTrailPageProps = {
     indexUrl: string;
+    reportUrl: string;
     logs: PaginatedAuditLogs;
     filters: AuditLogFilters;
     options: {

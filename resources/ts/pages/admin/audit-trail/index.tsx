@@ -4,6 +4,7 @@ import AlertError from '@/components/alert-error';
 import { AuditLogDetailsDialog } from '@/components/admin/audit-trail/audit-log-details-dialog';
 import { AuditLogFiltersBar } from '@/components/admin/audit-trail/audit-log-filters';
 import { AuditLogTable } from '@/components/admin/audit-trail/audit-log-table';
+import { GenerateAuditReportDialog } from '@/components/admin/audit-trail/generate-audit-report-dialog';
 import { ResultsPagination } from '@/components/reports/results-pagination';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -27,6 +28,7 @@ const EMPTY_FILTERS: AuditLogFilters = {
 
 export default function AuditTrailIndex({
     indexUrl,
+    reportUrl,
     logs,
     filters,
     options,
@@ -150,6 +152,17 @@ export default function AuditTrailIndex({
         <>
             <Head title="Audit Trail" />
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm text-muted-foreground">
+                        Export filtered activity summaries and detailed records
+                        as an official PDF report.
+                    </p>
+                    <GenerateAuditReportDialog
+                        reportUrl={reportUrl}
+                        currentFilters={activeFilters}
+                    />
+                </div>
+
                 <section
                     aria-label="Audit trail summary"
                     className="grid gap-4 sm:grid-cols-3"

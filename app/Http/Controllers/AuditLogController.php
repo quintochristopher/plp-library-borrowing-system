@@ -7,10 +7,14 @@ use App\Enums\AuditModule;
 use App\Enums\AuditStatus;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\AuditLogger;
+use App\Services\AuditTrailReportService;
 use App\Services\DigitalUsageAnalyticsService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -81,6 +85,7 @@ class AuditLogController extends Controller
 
         return Inertia::render('admin/audit-trail/index', [
             'indexUrl' => route('admin.audit-trail.index', absolute: false),
+            'reportUrl' => route('admin.audit-trail.report', absolute: false),
             'logs' => $logs,
             'filters' => [
                 'search' => $filters['search'] ?? '',
@@ -102,6 +107,79 @@ class AuditLogController extends Controller
                 'failed' => $failedMatching,
                 'today' => AuditLog::query()->occurredBetween($todayStart, $todayEnd)->count(),
             ],
+        ]);
+    }
+
+    public function exportPdf(
+        Request $request,
+        AuditTrailReportService $reportService,
+        AuditLogger $auditLogger,
+    ): HttpResponse {
+        abort_unless($request->user()?->can('view-audit-logs') ?? false, 403);
+
+        $validated = $request->validate([
+            'title' => ['nullable', 'string', 'max:150'],
+            'range' => ['nullable', Rule::in(AuditTrailReportService::PRESET_RANGES)],
+            'start_date' => ['nullable', 'date_format:Y-m-d'],
+            'end_date' => ['nullable', 'date_format:Y-m-d', Rule::when($request->filled('start_date'), 'after_or_equal:start_date')],
+            'sections' => ['nullable', 'array', 'min:1'],
+            'sections.*' => ['string', Rule::in(AuditTrailReportService::SECTIONS)],
+            'disposition' => ['nullable', Rule::in(['download', 'inline'])],
+            'search' => ['nullable', 'string', 'max:255'],
+            'user_id' => ['nullable', 'integer', 'min:1'],
+            'module' => ['nullable', Rule::in(['all', ...array_column(AuditModule::cases(), 'value')])],
+            'action_category' => ['nullable', Rule::in(['all', ...array_column(AuditActionCategory::cases(), 'value')])],
+            'status' => ['nullable', Rule::in(['all', ...array_column(AuditStatus::cases(), 'value')])],
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        $reportData = $reportService->build($validated, $user);
+
+        $pdf = Pdf::loadView('reports.audit-trail-pdf', $reportData)
+            ->setPaper('a4', 'portrait')
+            ->setOption([
+                'isPhpEnabled' => true,
+                'isHtml5ParserEnabled' => true,
+                'isRemoteEnabled' => false,
+                'defaultFont' => 'Helvetica',
+            ]);
+
+        $filename = (string) $reportData['filename'];
+        $disposition = ($validated['disposition'] ?? 'download') === 'inline'
+            ? 'inline'
+            : 'attachment';
+
+        $auditLogger->record(
+            action: 'report.audit_trail_exported',
+            category: AuditActionCategory::Export,
+            module: AuditModule::Reports,
+            description: $disposition === 'inline'
+                ? 'Previewed System Audit Trail Report PDF.'
+                : 'Exported System Audit Trail Report PDF.',
+            actor: $user,
+            subjectType: 'Report',
+            subjectLabel: (string) ($validated['title'] ?? 'System Audit Trail Report'),
+            metadata: array_filter([
+                'report_type' => 'audit_trail',
+                'disposition' => $disposition,
+                'filename' => $filename,
+                'range' => $validated['range'] ?? '30d',
+                'start_date' => $validated['start_date'] ?? null,
+                'end_date' => $validated['end_date'] ?? null,
+                'sections' => $validated['sections'] ?? null,
+                'module' => $validated['module'] ?? null,
+                'action_category' => $validated['action_category'] ?? null,
+                'status' => $validated['status'] ?? null,
+            ], fn (mixed $value): bool => $value !== null),
+            request: $request,
+        );
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => sprintf('%s; filename="%s"', $disposition, $filename),
+            'Cache-Control' => 'no-store, private',
         ]);
     }
 
