@@ -52,7 +52,7 @@ class PhysicalBookCopyController extends Controller
             'condition' => ['nullable', Rule::enum(BookCondition::class)],
         ]);
         $search = trim($filters['search'] ?? '');
-        $copies = PhysicalBookCopy::query()->with('book:id,title')
+        $copies = PhysicalBookCopy::query()->whereHas('book')->with('book:id,title')
             ->when($filters['status'] ?? null, fn (Builder $query, $status) => $query->where('status', $status))
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
                 ->whereLike('accession_number', "%{$search}%")
