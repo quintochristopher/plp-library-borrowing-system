@@ -15,14 +15,41 @@ export const accentColors = [
     { value: 'emerald', label: 'Emerald', swatch: '#087551' },
 ] as const;
 
+export const borrowerAccentColors = {
+    light: [
+        accentColors[0],
+        accentColors[1],
+        { value: 'teal', label: 'Teal', swatch: '#0f6864' },
+        { value: 'ocean-blue', label: 'Ocean Blue', swatch: '#1957a6' },
+        { value: 'indigo', label: 'Indigo', swatch: '#4436a4' },
+        { value: 'plum', label: 'Plum', swatch: '#742d7c' },
+        { value: 'rose', label: 'Rose', swatch: '#a42358' },
+        { value: 'amber', label: 'Amber', swatch: '#83530b' },
+    ],
+    dark: [
+        { ...accentColors[0], swatch: '#65b878' },
+        { ...accentColors[2], swatch: '#52d4a5' },
+        { value: 'cyan', label: 'Cyan', swatch: '#67e8f9' },
+        { value: 'sky-blue', label: 'Sky Blue', swatch: '#7dd3fc' },
+        { value: 'lavender', label: 'Lavender', swatch: '#c4b5fd' },
+        { value: 'coral', label: 'Coral', swatch: '#ff9b87' },
+        { value: 'gold', label: 'Gold', swatch: '#fcd34d' },
+    ],
+} as const;
+
+type BorrowerAccent =
+    (typeof borrowerAccentColors)[ResolvedAppearance][number]['value'];
+
 type AppearancePreferences = {
     accentColor: (typeof accentColors)[number]['value'];
+    borrowerAccents: Record<ResolvedAppearance, BorrowerAccent>;
     textSize: 'standard' | 'large';
     tableSpacing: 'comfortable' | 'compact';
 };
 
 const defaultPreferences: AppearancePreferences = {
     accentColor: 'plbs',
+    borrowerAccents: { light: 'plbs', dark: 'plbs' },
     textSize: 'standard',
     tableSpacing: 'comfortable',
 };
@@ -31,6 +58,7 @@ let preferences = defaultPreferences;
 
 const listeners = new Set<() => void>();
 let currentAppearance: Appearance = 'system';
+let useBorrowerAccents = false;
 
 const prefersDark = (): boolean => {
     if (typeof window === 'undefined') {
@@ -61,6 +89,9 @@ const isDarkMode = (appearance: Appearance): boolean => {
     return appearance === 'dark' || (appearance === 'system' && prefersDark());
 };
 
+const getResolvedAppearance = (): ResolvedAppearance =>
+    isDarkMode(currentAppearance) ? 'dark' : 'light';
+
 const applyTheme = (appearance: Appearance): void => {
     if (typeof document === 'undefined') {
         return;
@@ -70,6 +101,7 @@ const applyTheme = (appearance: Appearance): void => {
 
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+    applyPreferences();
 };
 
 const subscribe = (callback: () => void) => {
@@ -88,7 +120,10 @@ const mediaQuery = (): MediaQueryList | null => {
     return window.matchMedia('(prefers-color-scheme: dark)');
 };
 
-const handleSystemThemeChange = (): void => applyTheme(currentAppearance);
+const handleSystemThemeChange = (): void => {
+    applyTheme(currentAppearance);
+    notify();
+};
 
 function readPreferences(): AppearancePreferences {
     try {
@@ -101,6 +136,16 @@ function readPreferences(): AppearancePreferences {
 
         return {
             accentColor: accent?.value ?? defaultPreferences.accentColor,
+            borrowerAccents: {
+                light: readBorrowerAccent(
+                    'light',
+                    stored?.borrowerAccents?.light ?? accent?.value,
+                ),
+                dark: readBorrowerAccent(
+                    'dark',
+                    stored?.borrowerAccents?.dark ?? accent?.value,
+                ),
+            },
             textSize: stored?.textSize === 'large' ? 'large' : 'standard',
             tableSpacing:
                 stored?.tableSpacing === 'compact' ? 'compact' : 'comfortable',
@@ -110,11 +155,28 @@ function readPreferences(): AppearancePreferences {
     }
 }
 
+function readBorrowerAccent(
+    mode: ResolvedAppearance,
+    value: unknown,
+): BorrowerAccent {
+    return (
+        borrowerAccentColors[mode].find((accent) => accent.value === value)
+            ?.value ?? 'plbs'
+    );
+}
+
 function applyPreferences(): void {
     const { dataset } = document.documentElement;
-    dataset.accentColor = preferences.accentColor;
+    dataset.accentColor = useBorrowerAccents
+        ? preferences.borrowerAccents[getResolvedAppearance()]
+        : preferences.accentColor;
     dataset.textSize = preferences.textSize;
     dataset.tableSpacing = preferences.tableSpacing;
+}
+
+export function setBorrowerAccentScope(enabled: boolean): void {
+    useBorrowerAccents = enabled;
+    applyPreferences();
 }
 
 function updatePreference<Key extends keyof AppearancePreferences>(
@@ -138,7 +200,17 @@ export function useAppearancePreferences() {
         () => defaultPreferences,
     );
 
-    return { ...current, updatePreference };
+    const updateBorrowerAccent = (
+        mode: ResolvedAppearance,
+        value: BorrowerAccent,
+    ) => {
+        updatePreference('borrowerAccents', {
+            ...preferences.borrowerAccents,
+            [mode]: readBorrowerAccent(mode, value),
+        });
+    };
+
+    return { ...current, updatePreference, updateBorrowerAccent };
 }
 
 export function initializeTheme(): void {
@@ -147,7 +219,6 @@ export function initializeTheme(): void {
     }
 
     preferences = readPreferences();
-    applyPreferences();
 
     if (!localStorage.getItem('appearance')) {
         localStorage.setItem('appearance', 'system');
@@ -168,9 +239,11 @@ export function useAppearance(): UseAppearanceReturn {
         () => 'system',
     );
 
-    const resolvedAppearance: ResolvedAppearance = isDarkMode(appearance)
-        ? 'dark'
-        : 'light';
+    const resolvedAppearance = useSyncExternalStore(
+        subscribe,
+        getResolvedAppearance,
+        () => 'light' as const,
+    );
 
     const updateAppearance = (mode: Appearance): void => {
         currentAppearance = mode;

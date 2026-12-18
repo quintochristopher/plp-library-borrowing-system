@@ -3,7 +3,12 @@ import { Check } from 'lucide-react';
 import type { ButtonHTMLAttributes } from 'react';
 import AppearanceTabs from '@/components/appearance-tabs';
 import { TransactionStatusBadge } from '@/components/borrowing/transaction-status-badge';
-import { accentColors, useAppearancePreferences } from '@/hooks/use-appearance';
+import {
+    accentColors,
+    borrowerAccentColors,
+    useAppearance,
+    useAppearancePreferences,
+} from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 
@@ -40,8 +45,29 @@ function PreferenceButton({
 
 export default function Appearance() {
     const { capabilities } = usePage().props;
-    const { accentColor, textSize, tableSpacing, updatePreference } =
-        useAppearancePreferences();
+    const { resolvedAppearance } = useAppearance();
+    const {
+        accentColor,
+        borrowerAccents,
+        textSize,
+        tableSpacing,
+        updatePreference,
+        updateBorrowerAccent,
+    } = useAppearancePreferences();
+    const isBorrower = capabilities.canRequestPhysicalBorrowing;
+    const selectedAccent = isBorrower
+        ? borrowerAccents[resolvedAppearance]
+        : accentColor;
+    const accentOptions = isBorrower
+        ? borrowerAccentColors[resolvedAppearance].map((accent) => ({
+              ...accent,
+              select: () =>
+                  updateBorrowerAccent(resolvedAppearance, accent.value),
+          }))
+        : accentColors.map((accent) => ({
+              ...accent,
+              select: () => updatePreference('accentColor', accent.value),
+          }));
 
     return (
         <>
@@ -55,37 +81,70 @@ export default function Appearance() {
                     </p>
                 </header>
 
-                <section className="flex flex-wrap items-start gap-x-6 gap-y-4 rounded-lg border bg-card p-4">
-                    <div className="space-y-2">
+                <section
+                    className={cn(
+                        'flex flex-wrap',
+                        isBorrower
+                            ? 'gap-4'
+                            : 'items-start gap-x-6 gap-y-4 rounded-lg border bg-card p-4',
+                    )}
+                >
+                    <div
+                        className={cn(
+                            'space-y-2',
+                            isBorrower && 'rounded-lg border bg-card p-4',
+                        )}
+                    >
                         <h2 className="font-semibold">Theme</h2>
                         <AppearanceTabs />
                     </div>
 
-                    <fieldset className="min-w-0">
-                        <legend className="mb-2 font-semibold">
+                    <fieldset
+                        className={cn(
+                            'min-w-0',
+                            isBorrower &&
+                                'flex-1 basis-72 rounded-lg border bg-card p-4',
+                        )}
+                    >
+                        <legend
+                            className={
+                                isBorrower ? 'sr-only' : 'mb-2 font-semibold'
+                            }
+                        >
                             Accent color
                         </legend>
+                        {isBorrower && (
+                            <h2 className="mb-2 font-semibold">Accent color</h2>
+                        )}
                         <div className="flex flex-wrap gap-2">
-                            {accentColors.map(({ value, label, swatch }) => (
-                                <PreferenceButton
-                                    key={value}
-                                    selected={accentColor === value}
-                                    onClick={() =>
-                                        updatePreference('accentColor', value)
-                                    }
-                                >
-                                    <span
-                                        aria-hidden="true"
-                                        className="grid size-5 shrink-0 place-items-center rounded-full border border-white/45 text-white"
-                                        style={{ backgroundColor: swatch }}
+                            {accentOptions.map(
+                                ({ value, label, swatch, select }) => (
+                                    <PreferenceButton
+                                        key={value}
+                                        selected={selectedAccent === value}
+                                        onClick={select}
                                     >
-                                        {accentColor === value && (
-                                            <Check className="size-3" />
-                                        )}
-                                    </span>
-                                    {label}
-                                </PreferenceButton>
-                            ))}
+                                        <span
+                                            aria-hidden="true"
+                                            className="grid size-5 shrink-0 place-items-center rounded-full border border-white/45 text-white"
+                                            style={{ backgroundColor: swatch }}
+                                        >
+                                            {!isBorrower &&
+                                                selectedAccent === value && (
+                                                    <Check className="size-3" />
+                                                )}
+                                        </span>
+                                        {label}
+                                        {isBorrower &&
+                                            selectedAccent === value && (
+                                                <Check
+                                                    aria-hidden="true"
+                                                    className="size-4"
+                                                />
+                                            )}
+                                    </PreferenceButton>
+                                ),
+                            )}
                         </div>
                     </fieldset>
                 </section>

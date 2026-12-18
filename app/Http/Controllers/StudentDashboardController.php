@@ -9,6 +9,7 @@ use App\Models\BorrowingRequest;
 use App\Models\BorrowingTransaction;
 use App\Models\DigitalBorrowingRequest;
 use App\Models\User;
+use App\Services\BookAccessService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -19,10 +20,10 @@ use Inertia\Response;
 
 class StudentDashboardController extends Controller
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, BookAccessService $bookAccess): Response
     {
         return Inertia::render('student/dashboard', [
-            'dashboardData' => $this->borrowerDashboard($request->user()),
+            'dashboardData' => $this->borrowerDashboard($request->user(), $bookAccess),
         ]);
     }
 
@@ -225,7 +226,7 @@ class StudentDashboardController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function borrowerDashboard(User $user): array
+    private function borrowerDashboard(User $user, BookAccessService $bookAccess): array
     {
         $requests = $user->borrowingRequests()->getQuery();
         $loans = $this->borrowerLoans($user);
@@ -251,7 +252,8 @@ class StudentDashboardController extends Controller
                     'status' => $borrowingRequest->status->value,
                     'requested_at' => $borrowingRequest->requested_at->toDateString(),
                 ])->values()->all(),
-            'newArrivals' => Book::query()->active()->latest()->orderByDesc('id')->limit(5)->get()
+            'newArrivals' => $bookAccess->scopeVisibleTo(Book::query()->active(), $user)
+                ->latest()->orderByDesc('id')->limit(5)->get()
                 ->map(fn (Book $book): array => $book->only('id', 'title', 'author', 'cover_url'))
                 ->values()->all(),
             'links' => [
