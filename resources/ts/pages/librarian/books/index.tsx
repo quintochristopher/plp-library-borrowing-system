@@ -67,7 +67,6 @@ export default function LibrarianBooksIndex({
             },
             {
                 preserveState: true,
-                replace: true,
                 onStart: () => setLoading(true),
                 onFinish: () => setLoading(false),
             },

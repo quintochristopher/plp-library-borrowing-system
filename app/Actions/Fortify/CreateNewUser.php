@@ -41,6 +41,11 @@ class CreateNewUser implements CreatesNewUsers
                 Rule::unique(User::class, 'student_id'),
             ],
             'password' => $this->passwordRules(),
+        ], [
+            'student_id.required' => 'Student ID is required.',
+            'student_id.size' => 'Must be 7 digits.',
+            'student_id.regex' => 'Invalid Student ID.',
+            'student_id.unique' => 'Student ID is taken.',
         ])->validate();
 
         $borrowerRole = Role::firstOrCreate(
