@@ -68,7 +68,7 @@ export function BookTable({
                                 {showArchived ? 'Archived on' : 'Catalog state'}
                             </TableHead>
                             {!showDeleted && (
-                                <TableHead className="text-right">
+                                <TableHead className="text-center">
                                     Actions
                                 </TableHead>
                             )}
@@ -128,7 +128,7 @@ export function BookTable({
                                 </TableCell>
                                 {!showDeleted && (
                                 <TableCell className="text-right">
-                                    <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                                    <div className="inline-flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
                                         <Button
                                             asChild
                                             variant="ghost"
