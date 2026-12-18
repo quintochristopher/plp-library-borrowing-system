@@ -6,6 +6,7 @@ use App\Enums\AccountStatus;
 use App\Enums\BookCondition;
 use App\Enums\BorrowingRequestStatus;
 use App\Enums\BorrowingTransactionStatus;
+use App\Enums\College;
 use App\Enums\CopyStatus;
 use App\Models\Book;
 use App\Models\BorrowingRequest;
@@ -44,6 +45,39 @@ class DashboardTest extends TestCase
         $this->actingAs($user);
 
         $this->get(route('staff.dashboard'))->assertForbidden();
+    }
+
+    public function test_new_arrivals_follow_catalog_college_access_before_limiting_results(): void
+    {
+        $this->withoutVite();
+        $this->freezeSecond();
+
+        $createBook = fn (string $title, array $attributes = []) => Book::query()->create([
+            'title' => $title,
+            'author' => 'Test Author',
+            ...$attributes,
+        ])->id;
+
+        $createBook('Older CCS title', ['allowed_colleges' => [College::CCS->value]]);
+        $open = $createBook('Open with no restrictions');
+        $openWithEmptyList = $createBook('Open with empty allow list', ['allowed_colleges' => []]);
+        $ccs = $createBook('CCS only', ['allowed_colleges' => [College::CCS->value]]);
+        $shared = $createBook('Shared by CCS and CBA', ['allowed_colleges' => [College::CCS->value, College::CBA->value]]);
+        $newestCcs = $createBook('Newest CCS title', ['allowed_colleges' => [College::CCS->value]]);
+        $cba = $createBook('CBA only', ['allowed_colleges' => [College::CBA->value]]);
+        $createBook('Confidential title', ['is_confidential' => true]);
+        $createBook('Archived title', ['archived_at' => now()]);
+
+        foreach ([
+            [College::CCS, [$newestCcs, $shared, $ccs, $openWithEmptyList, $open]],
+            [College::CBA, [$cba, $shared, $openWithEmptyList, $open]],
+            [null, [$openWithEmptyList, $open]],
+        ] as [$college, $expected]) {
+            $borrower = User::factory()->create(['college' => $college]);
+            $this->actingAs($borrower)->get(route('student.dashboard'))
+                ->assertInertia(fn (Assert $page) => $page
+                    ->where('dashboardData.newArrivals', fn ($items) => collect($items)->pluck('id')->all() === $expected));
+        }
     }
 
     public function test_administrator_and_librarian_share_the_staff_dashboard()

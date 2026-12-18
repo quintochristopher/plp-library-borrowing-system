@@ -1,7 +1,10 @@
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { initializeTheme } from '@/hooks/use-appearance';
+import {
+    initializeTheme,
+    setBorrowerAccentScope,
+} from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
@@ -23,7 +26,19 @@ void createInertiaApp({
         }
     },
     strictMode: true,
-    withApp(app) {
+    withApp(app, { page, ssr }) {
+        if (!ssr) {
+            setBorrowerAccentScope(
+                page.props.capabilities?.canRequestPhysicalBorrowing ?? false,
+            );
+            router.on('navigate', ({ detail }) => {
+                setBorrowerAccentScope(
+                    detail.page.props.capabilities
+                        ?.canRequestPhysicalBorrowing ?? false,
+                );
+            });
+        }
+
         return (
             <TooltipProvider delayDuration={0}>
                 {app}
