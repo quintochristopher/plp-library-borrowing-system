@@ -11,6 +11,7 @@ import {
     Inbox,
     LayoutGrid,
     Package,
+    ScrollText,
     Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -38,6 +39,7 @@ export function AppSidebar() {
         borrowingReportUrl,
         inventoryReportUrl,
         digitalUsageAnalyticsUrl,
+        auditTrailUrl,
         accountsUrl,
         accountsLabel,
     } = usePage<{
@@ -154,6 +156,15 @@ export function AppSidebar() {
                       title: 'Inventory Reports',
                       href: inventoryReportUrl,
                       icon: FileText,
+                  },
+              ]
+            : []),
+        ...(capabilities.canViewAuditLogs && auditTrailUrl
+            ? [
+                  {
+                      title: 'Audit Trail',
+                      href: auditTrailUrl,
+                      icon: ScrollText,
                   },
               ]
             : []),

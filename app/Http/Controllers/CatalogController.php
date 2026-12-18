@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AuditActionCategory;
+use App\Enums\AuditModule;
 use App\Enums\DigitalActivityType;
 use App\Models\Book;
 use App\Models\BookCategory;
+use App\Services\AuditLogger;
 use App\Services\CatalogBookMedia;
 use App\Services\DigitalActivityLogger;
 use App\Services\DigitalBorrowingService;
@@ -124,6 +127,24 @@ class CatalogController extends Controller
 
         $activityLogger->record($request, $book, $digitalFile, DigitalActivityType::View);
 
+        $rangeHeader = $request->headers->get('Range');
+        if (! is_string($rangeHeader) || $rangeHeader === '' || preg_match('/^bytes=0-/i', trim($rangeHeader))) {
+            app(AuditLogger::class)->record(
+                action: 'book.digital_viewed',
+                category: AuditActionCategory::Read,
+                module: AuditModule::Catalog,
+                description: sprintf('%s viewed digital PDF for "%s".', $user->name, $book->title),
+                actor: $user,
+                subject: $book,
+                subjectLabel: $book->title,
+                metadata: [
+                    'digital_book_file_id' => $digitalFile->id,
+                    'original_name' => $digitalFile->original_name,
+                ],
+                request: $request,
+            );
+        }
+
         return Storage::disk('local')->response(
             $digitalFile->file_path,
             $digitalFile->original_name,
@@ -214,17 +235,45 @@ class CatalogController extends Controller
         return to_route('librarian.books.index', $book->is_archived ? ['archived' => 1] : []);
     }
 
-    public function archive(Book $book): RedirectResponse
+    public function archive(Request $request, Book $book, AuditLogger $auditLogger): RedirectResponse
     {
-        Book::query()->whereKey($book->id)->active()->update(['archived_at' => now()]);
+        $updated = Book::query()->whereKey($book->id)->active()->update(['archived_at' => now()]);
+        if ($updated > 0) {
+            $auditLogger->record(
+                action: 'book.archived',
+                category: AuditActionCategory::Archive,
+                module: AuditModule::Catalog,
+                description: sprintf('Archived book "%s".', $book->title),
+                actor: $request->user(),
+                subject: $book,
+                subjectLabel: $book->title,
+                oldValues: ['is_archived' => false],
+                newValues: ['is_archived' => true],
+                request: $request,
+            );
+        }
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Book archived.']);
 
         return to_route('librarian.books.index');
     }
 
-    public function restore(Book $book): RedirectResponse
+    public function restore(Request $request, Book $book, AuditLogger $auditLogger): RedirectResponse
     {
-        Book::query()->whereKey($book->id)->archived()->update(['archived_at' => null]);
+        $updated = Book::query()->whereKey($book->id)->archived()->update(['archived_at' => null]);
+        if ($updated > 0) {
+            $auditLogger->record(
+                action: 'book.restored',
+                category: AuditActionCategory::Archive,
+                module: AuditModule::Catalog,
+                description: sprintf('Restored book "%s" to the active catalog.', $book->title),
+                actor: $request->user(),
+                subject: $book,
+                subjectLabel: $book->title,
+                oldValues: ['is_archived' => true],
+                newValues: ['is_archived' => false],
+                request: $request,
+            );
+        }
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Book restored to the active catalog.']);
 
         return to_route('librarian.books.index', ['archived' => 1]);
@@ -298,6 +347,10 @@ class CatalogController extends Controller
             throw ValidationException::withMessages(['remove_pdf' => 'Choose either removal or a replacement PDF.']);
         }
 
+        $isNew = ! $book->exists;
+        $trackedFields = ['title', 'author', 'isbn', 'category_id', 'publication_year', 'description'];
+        $before = $isNew ? [] : $book->only($trackedFields);
+
         try {
             if ($cover || $pdf || $removeCover || $removePdf) {
                 app(CatalogBookMedia::class)->save($book, $data, $request->user(), $cover, $pdf, $removeCover, $removePdf);
@@ -306,6 +359,70 @@ class CatalogController extends Controller
             }
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['isbn' => 'That ISBN is already in the catalog.']);
+        }
+
+        $auditLogger = app(AuditLogger::class);
+        $after = $book->only($trackedFields);
+        $mediaMetadata = array_filter([
+            'cover_uploaded' => $cover !== null ? $cover->getClientOriginalName() : null,
+            'cover_removed' => $removeCover ? true : null,
+            'pdf_uploaded' => $pdf !== null ? $pdf->getClientOriginalName() : null,
+            'pdf_removed' => $removePdf ? true : null,
+        ], fn (mixed $value): bool => $value !== null);
+
+        if ($isNew) {
+            $auditLogger->record(
+                action: 'book.created',
+                category: AuditActionCategory::Create,
+                module: AuditModule::Catalog,
+                description: sprintf('Created book "%s" by %s.', $book->title, $book->author),
+                actor: $request->user(),
+                subject: $book,
+                subjectLabel: $book->title,
+                newValues: $after,
+                metadata: $mediaMetadata !== [] ? $mediaMetadata : null,
+                request: $request,
+            );
+        } else {
+            $diff = $auditLogger->diffAttributes($before, $after);
+            if ($diff['old'] !== [] || $diff['new'] !== [] || $mediaMetadata !== []) {
+                $auditLogger->record(
+                    action: 'book.updated',
+                    category: AuditActionCategory::Update,
+                    module: AuditModule::Catalog,
+                    description: sprintf('Updated book "%s".', $book->title),
+                    actor: $request->user(),
+                    subject: $book,
+                    subjectLabel: $book->title,
+                    oldValues: $diff['old'] !== [] ? $diff['old'] : null,
+                    newValues: $diff['new'] !== [] ? $diff['new'] : null,
+                    metadata: $mediaMetadata !== [] ? $mediaMetadata : null,
+                    request: $request,
+                );
+            }
+        }
+
+        if ($cover !== null || $pdf !== null) {
+            $uploadedParts = array_values(array_filter([
+                $cover !== null ? 'cover image' : null,
+                $pdf !== null ? 'digital PDF' : null,
+            ]));
+            $auditLogger->record(
+                action: 'book.media_uploaded',
+                category: AuditActionCategory::Upload,
+                module: AuditModule::Catalog,
+                description: sprintf('Uploaded %s for "%s".', implode(' and ', $uploadedParts), $book->title),
+                actor: $request->user(),
+                subject: $book,
+                subjectLabel: $book->title,
+                metadata: array_filter([
+                    'cover_filename' => $cover?->getClientOriginalName(),
+                    'cover_size' => $cover?->getSize(),
+                    'pdf_filename' => $pdf?->getClientOriginalName(),
+                    'pdf_size' => $pdf?->getSize(),
+                ], fn (mixed $value): bool => $value !== null),
+                request: $request,
+            );
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Book saved.']);
@@ -317,8 +434,10 @@ class CatalogController extends Controller
             'name' => ['required', 'string', 'max:100', Rule::unique(BookCategory::class)->ignore($category->id)],
             'description' => ['nullable', 'string', 'max:255'],
         ]);
+        $isNew = ! $category->exists;
+        $before = $isNew ? [] : $category->only(['name', 'description']);
         $category->fill($data);
-        if (! $category->exists) {
+        if ($isNew) {
             $slug = Str::slug($category->name);
             $category->slug = $slug !== '' && strlen($slug) <= 120 && ! BookCategory::query()->where('slug', $slug)->exists()
                 ? $slug
@@ -329,6 +448,38 @@ class CatalogController extends Controller
             $category->save();
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['name' => 'This category conflicts with an existing category.']);
+        }
+
+        $auditLogger = app(AuditLogger::class);
+        $after = $category->only(['name', 'description']);
+        if ($isNew) {
+            $auditLogger->record(
+                action: 'category.created',
+                category: AuditActionCategory::Create,
+                module: AuditModule::Categories,
+                description: sprintf('Created book category "%s".', $category->name),
+                actor: $request->user(),
+                subject: $category,
+                subjectLabel: $category->name,
+                newValues: $after,
+                request: $request,
+            );
+        } else {
+            $diff = $auditLogger->diffAttributes($before, $after);
+            if ($diff['old'] !== [] || $diff['new'] !== []) {
+                $auditLogger->record(
+                    action: 'category.updated',
+                    category: AuditActionCategory::Update,
+                    module: AuditModule::Categories,
+                    description: sprintf('Updated book category "%s".', $category->name),
+                    actor: $request->user(),
+                    subject: $category,
+                    subjectLabel: $category->name,
+                    oldValues: $diff['old'],
+                    newValues: $diff['new'],
+                    request: $request,
+                );
+            }
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Category saved.']);

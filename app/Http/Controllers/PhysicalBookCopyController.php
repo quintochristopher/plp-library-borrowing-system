@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AuditActionCategory;
+use App\Enums\AuditModule;
 use App\Enums\BookCondition;
 use App\Enums\CopyStatus;
 use App\Models\Book;
 use App\Models\PhysicalBookCopy;
+use App\Services\AuditLogger;
 use App\Services\InventoryService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -78,10 +81,54 @@ class PhysicalBookCopyController extends Controller
             'repair_flagged' => ['sometimes', 'boolean'],
         ]);
 
+        $isNew = ! $copy->exists;
+        $before = $isNew ? [] : [
+            'accession_number' => $copy->accession_number,
+            'repair_flagged' => $copy->repair_flagged,
+        ];
+
         try {
             $copy->fill($data)->save();
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['accession_number' => 'This accession number already exists.']);
+        }
+
+        $auditLogger = app(AuditLogger::class);
+        $after = [
+            'accession_number' => $copy->accession_number,
+            'repair_flagged' => (bool) $copy->repair_flagged,
+        ];
+
+        if ($isNew) {
+            $auditLogger->record(
+                action: 'inventory.copy_created',
+                category: AuditActionCategory::Create,
+                module: AuditModule::Inventory,
+                description: sprintf('Added physical copy %s for "%s".', $copy->accession_number, $book->title),
+                actor: $request->user(),
+                subject: $copy,
+                subjectLabel: sprintf('%s (%s)', $book->title, $copy->accession_number),
+                newValues: $after,
+                metadata: ['book_id' => $book->id],
+                request: $request,
+            );
+        } else {
+            $diff = $auditLogger->diffAttributes($before, $after);
+            if ($diff['old'] !== [] || $diff['new'] !== []) {
+                $auditLogger->record(
+                    action: 'inventory.copy_updated',
+                    category: AuditActionCategory::Update,
+                    module: AuditModule::Inventory,
+                    description: sprintf('Updated physical copy %s for "%s".', $copy->accession_number, $book->title),
+                    actor: $request->user(),
+                    subject: $copy,
+                    subjectLabel: sprintf('%s (%s)', $book->title, $copy->accession_number),
+                    oldValues: $diff['old'],
+                    newValues: $diff['new'],
+                    metadata: ['book_id' => $book->id],
+                    request: $request,
+                );
+            }
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Physical copy saved.']);

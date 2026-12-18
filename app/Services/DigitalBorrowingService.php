@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\AuditActionCategory;
+use App\Enums\AuditModule;
 use App\Enums\DigitalBorrowingRequestStatus;
 use App\Models\Book;
 use App\Models\DigitalBorrowingRequest;
@@ -10,6 +12,10 @@ use DomainException;
 
 class DigitalBorrowingService
 {
+    public function __construct(
+        private readonly AuditLogger $auditLogger,
+    ) {}
+
     public const DEFAULT_DURATION_DAYS = 3;
 
     public const MIN_DURATION_DAYS = 1;
@@ -44,12 +50,27 @@ class DigitalBorrowingService
             throw new DomainException('You already have a pending digital borrowing request for this title.');
         }
 
-        return DigitalBorrowingRequest::query()->create([
+        $created = DigitalBorrowingRequest::query()->create([
             'user_id' => $borrower->id,
             'book_id' => $book->id,
             'status' => DigitalBorrowingRequestStatus::Pending,
             'requested_at' => now(),
         ]);
+
+        $this->auditLogger->record(
+            action: 'digital_borrowing.request_submitted',
+            category: AuditActionCategory::Circulation,
+            module: AuditModule::DigitalBorrowing,
+            description: sprintf('%s requested digital borrowing access for "%s".', $borrower->name, $book->title),
+            actor: $borrower,
+            subject: $created,
+            subjectLabel: $book->title,
+            metadata: [
+                'book_id' => $book->id,
+            ],
+        );
+
+        return $created;
     }
 
     public function cancelRequest(User $borrower, DigitalBorrowingRequest $request): DigitalBorrowingRequest
@@ -66,6 +87,22 @@ class DigitalBorrowingService
             'status' => DigitalBorrowingRequestStatus::Cancelled,
             'cancelled_at' => now(),
         ])->save();
+
+        $bookTitle = $request->book()->value('title') ?? 'Book #'.$request->book_id;
+        $this->auditLogger->record(
+            action: 'digital_borrowing.request_cancelled',
+            category: AuditActionCategory::Circulation,
+            module: AuditModule::DigitalBorrowing,
+            description: sprintf('%s cancelled digital borrowing request #%d for "%s".', $borrower->name, $request->id, $bookTitle),
+            actor: $borrower,
+            subject: $request,
+            subjectLabel: $bookTitle,
+            oldValues: ['status' => DigitalBorrowingRequestStatus::Pending->value],
+            newValues: ['status' => DigitalBorrowingRequestStatus::Cancelled->value],
+            metadata: [
+                'book_id' => $request->book_id,
+            ],
+        );
 
         return $request;
     }
@@ -101,6 +138,24 @@ class DigitalBorrowingService
             'expires_at' => $now->copy()->addDays($days),
         ])->save();
 
+        $this->auditLogger->record(
+            action: 'digital_borrowing.request_approved',
+            category: AuditActionCategory::Approval,
+            module: AuditModule::DigitalBorrowing,
+            description: sprintf('Approved digital borrowing request #%d for "%s" (%d day%s).', $request->id, $request->book->title, $days, $days === 1 ? '' : 's'),
+            actor: $reviewer,
+            subject: $request,
+            subjectLabel: $request->book->title,
+            oldValues: ['status' => DigitalBorrowingRequestStatus::Pending->value],
+            newValues: ['status' => DigitalBorrowingRequestStatus::Approved->value],
+            metadata: [
+                'book_id' => $request->book_id,
+                'borrower_id' => $request->user_id,
+                'access_duration_days' => $days,
+                'expires_at' => $request->expires_at?->toIso8601String(),
+            ],
+        );
+
         return $request;
     }
 
@@ -127,6 +182,24 @@ class DigitalBorrowingService
             'access_duration_days' => null,
             'expires_at' => null,
         ])->save();
+
+        $bookTitle = $request->book()->value('title') ?? 'Book #'.$request->book_id;
+        $this->auditLogger->record(
+            action: 'digital_borrowing.request_rejected',
+            category: AuditActionCategory::Approval,
+            module: AuditModule::DigitalBorrowing,
+            description: sprintf('Rejected digital borrowing request #%d for "%s".', $request->id, $bookTitle),
+            actor: $reviewer,
+            subject: $request,
+            subjectLabel: $bookTitle,
+            oldValues: ['status' => DigitalBorrowingRequestStatus::Pending->value],
+            newValues: ['status' => DigitalBorrowingRequestStatus::Rejected->value],
+            metadata: array_filter([
+                'book_id' => $request->book_id,
+                'borrower_id' => $request->user_id,
+                'rejection_reason' => $trimmedReason !== '' ? $trimmedReason : null,
+            ], fn (mixed $value): bool => $value !== null),
+        );
 
         return $request;
     }

@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Enums\AccountStatus;
+use App\Enums\AuditActionCategory;
+use App\Enums\AuditModule;
 use App\Enums\RoleName;
 use App\Models\Role;
 use App\Models\User;
@@ -11,14 +13,25 @@ use Illuminate\Validation\ValidationException;
 
 class AccountManagementService
 {
+    public function __construct(
+        private readonly AuditLogger $auditLogger,
+    ) {}
+
     public function updateAccount(User $actor, User $account, string $name, string $email, RoleName $role): User
     {
         return DB::transaction(function () use ($actor, $account, $name, $email, $role): User {
             // Serialize account changes that could remove the last usable administrator.
             Role::query()->where('name', RoleName::Administrator->value)->lockForUpdate()->firstOrFail();
             $target = User::query()->lockForUpdate()->findOrFail($account->id);
+            $previousRole = $target->roleName();
+            $before = [
+                'name' => $target->name,
+                'email' => $target->email,
+                'role' => $previousRole?->value,
+            ];
+            $roleChanged = $role !== $previousRole;
 
-            if ($role !== $target->roleName()) {
+            if ($roleChanged) {
                 if ($actor->is($target) || ! $target->isActive()) {
                     throw ValidationException::withMessages(['role' => 'Only another active account can change roles.']);
                 }
@@ -31,6 +44,28 @@ class AccountManagementService
                 $this->requireAnotherAdministrator($target, $target->isDirty('email') ? 'email' : 'role');
             }
             $target->save();
+
+            $diff = $this->auditLogger->diffAttributes($before, [
+                'name' => $target->name,
+                'email' => $target->email,
+                'role' => $role->value,
+            ]);
+
+            if ($diff['old'] !== [] || $diff['new'] !== []) {
+                $this->auditLogger->record(
+                    action: $roleChanged ? 'account.role_changed' : 'account.updated',
+                    category: $roleChanged ? AuditActionCategory::Security : AuditActionCategory::Update,
+                    module: AuditModule::Accounts,
+                    description: $roleChanged
+                        ? sprintf('Changed role for %s from %s to %s.', $target->name, $previousRole?->value ?? 'unknown', $role->value)
+                        : sprintf('Updated account details for %s.', $target->name),
+                    actor: $actor,
+                    subject: $target,
+                    subjectLabel: $target->email,
+                    oldValues: $diff['old'],
+                    newValues: $diff['new'],
+                );
+            }
 
             return $target;
         }, attempts: 3);
@@ -57,12 +92,57 @@ class AccountManagementService
                 $this->requireAnotherAdministrator($target, 'status');
             }
 
+            $previousStatus = $target->account_status;
+
             $target->update([
                 'account_status' => $status,
                 'account_reviewed_by' => $actor->id,
                 'account_reviewed_at' => now(),
                 'rejection_reason' => $status === AccountStatus::Rejected ? $rejectionReason : null,
             ]);
+
+            [$action, $category, $description] = match ([$previousStatus, $status]) {
+                [AccountStatus::Pending, AccountStatus::Active] => [
+                    'account.approved',
+                    AuditActionCategory::Approval,
+                    sprintf('Approved pending account registration for %s.', $target->name),
+                ],
+                [AccountStatus::Pending, AccountStatus::Rejected] => [
+                    'account.rejected',
+                    AuditActionCategory::Approval,
+                    sprintf('Rejected pending account registration for %s.', $target->name),
+                ],
+                [AccountStatus::Active, AccountStatus::Inactive] => [
+                    'account.deactivated',
+                    AuditActionCategory::Security,
+                    sprintf('Deactivated account for %s.', $target->name),
+                ],
+                [AccountStatus::Inactive, AccountStatus::Active] => [
+                    'account.reactivated',
+                    AuditActionCategory::Security,
+                    sprintf('Reactivated account for %s.', $target->name),
+                ],
+                default => [
+                    'account.status_updated',
+                    AuditActionCategory::Update,
+                    sprintf('Updated account status for %s to %s.', $target->name, $status->value),
+                ],
+            };
+
+            $this->auditLogger->record(
+                action: $action,
+                category: $category,
+                module: AuditModule::Accounts,
+                description: $description,
+                actor: $actor,
+                subject: $target,
+                subjectLabel: $target->email,
+                oldValues: ['account_status' => $previousStatus->value],
+                newValues: ['account_status' => $status->value],
+                metadata: $status === AccountStatus::Rejected && $rejectionReason !== null
+                    ? ['rejection_reason' => $rejectionReason]
+                    : null,
+            );
 
             return $target;
         }, attempts: 3);

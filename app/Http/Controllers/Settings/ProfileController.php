@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Enums\AuditActionCategory;
+use App\Enums\AuditModule;
 use App\Enums\ProfileUpdateRequestStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileAvatarUpdateRequest;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Services\AuditLogger;
 use App\Services\ProfileUpdateRequestService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,11 +65,12 @@ class ProfileController extends Controller
     /**
      * Update only the user's profile picture.
      */
-    public function updateAvatar(ProfileAvatarUpdateRequest $request): RedirectResponse
+    public function updateAvatar(ProfileAvatarUpdateRequest $request, AuditLogger $auditLogger): RedirectResponse
     {
         $user = $request->user();
         $oldAvatarPath = $user->avatar_path;
-        $newAvatarPath = $request->file('avatar')->store('profile-avatars/'.$user->id, 'public');
+        $uploadedAvatar = $request->file('avatar');
+        $newAvatarPath = $uploadedAvatar->store('profile-avatars/'.$user->id, 'public');
 
         if ($newAvatarPath === false) {
             throw ValidationException::withMessages([
@@ -81,6 +85,21 @@ class ProfileController extends Controller
             Storage::disk('public')->delete($oldAvatarPath);
         }
 
+        $auditLogger->record(
+            action: 'profile.avatar_uploaded',
+            category: AuditActionCategory::Upload,
+            module: AuditModule::Profile,
+            description: sprintf('%s updated their profile picture.', $user->name),
+            actor: $user,
+            subject: $user,
+            subjectLabel: $user->email,
+            metadata: [
+                'original_name' => $uploadedAvatar->getClientOriginalName(),
+                'file_size' => $uploadedAvatar->getSize(),
+            ],
+            request: $request,
+        );
+
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile picture updated.')]);
 
         return to_route('profile.edit');
@@ -89,9 +108,20 @@ class ProfileController extends Controller
     /**
      * Delete the user's profile.
      */
-    public function destroy(ProfileDeleteRequest $request): RedirectResponse
+    public function destroy(ProfileDeleteRequest $request, AuditLogger $auditLogger): RedirectResponse
     {
         $user = $request->user();
+
+        $auditLogger->record(
+            action: 'profile.deleted',
+            category: AuditActionCategory::Delete,
+            module: AuditModule::Profile,
+            description: sprintf('%s deleted their own account (%s).', $user->name, $user->email),
+            actor: $user,
+            subject: $user,
+            subjectLabel: $user->email,
+            request: $request,
+        );
 
         Auth::logout();
 
