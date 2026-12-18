@@ -93,11 +93,12 @@ class AccountManagementService
             }
 
             $previousStatus = $target->account_status;
+            $previousRejectionReason = $target->rejection_reason;
 
             $target->update([
                 'account_status' => $status,
-                'account_reviewed_by' => $actor->id,
-                'account_reviewed_at' => now(),
+                'account_reviewed_by' => $status === AccountStatus::Pending ? null : $actor->id,
+                'account_reviewed_at' => $status === AccountStatus::Pending ? null : now(),
                 'rejection_reason' => $status === AccountStatus::Rejected ? $rejectionReason : null,
             ]);
 
@@ -111,6 +112,16 @@ class AccountManagementService
                     'account.rejected',
                     AuditActionCategory::Approval,
                     sprintf('Rejected pending account registration for %s.', $target->name),
+                ],
+                [AccountStatus::Rejected, AccountStatus::Active] => [
+                    'account.rejection_reversed',
+                    AuditActionCategory::Approval,
+                    sprintf('Reversed rejection and approved account for %s.', $target->name),
+                ],
+                [AccountStatus::Rejected, AccountStatus::Pending] => [
+                    'account.rejection_reversed',
+                    AuditActionCategory::Approval,
+                    sprintf('Reversed rejection and returned %s to pending review.', $target->name),
                 ],
                 [AccountStatus::Active, AccountStatus::Inactive] => [
                     'account.deactivated',
@@ -129,6 +140,11 @@ class AccountManagementService
                 ],
             };
 
+            $metadata = array_filter([
+                'rejection_reason' => $status === AccountStatus::Rejected ? $rejectionReason : null,
+                'previous_rejection_reason' => $previousStatus === AccountStatus::Rejected ? $previousRejectionReason : null,
+            ], fn (?string $value): bool => $value !== null && $value !== '');
+
             $this->auditLogger->record(
                 action: $action,
                 category: $category,
@@ -139,9 +155,7 @@ class AccountManagementService
                 subjectLabel: $target->email,
                 oldValues: ['account_status' => $previousStatus->value],
                 newValues: ['account_status' => $status->value],
-                metadata: $status === AccountStatus::Rejected && $rejectionReason !== null
-                    ? ['rejection_reason' => $rejectionReason]
-                    : null,
+                metadata: $metadata !== [] ? $metadata : null,
             );
 
             return $target;
@@ -156,6 +170,9 @@ class AccountManagementService
         }
         if ($account->isBorrower() && $account->isPendingApproval()) {
             return [AccountStatus::Active, AccountStatus::Rejected];
+        }
+        if ($account->isBorrower() && $account->account_status === AccountStatus::Rejected) {
+            return [AccountStatus::Active, AccountStatus::Pending];
         }
 
         return match ([$actor->isAdmin(), $account->account_status]) {

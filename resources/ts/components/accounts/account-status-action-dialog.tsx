@@ -28,6 +28,7 @@ export default function AccountStatusActionDialog({
     const errorSummaryRef = useRef<HTMLDivElement>(null);
     const [nextStatus] = account.statusOptions;
     const reviewing = account.status === 'pending';
+    const reversingRejection = account.status === 'rejected';
     const action = nextStatus === 'inactive' ? 'Deactivate' : 'Activate';
 
     return (
@@ -37,14 +38,18 @@ export default function AccountStatusActionDialog({
                     <DialogTitle>
                         {reviewing
                             ? 'Review borrower registration'
-                            : `${action} account?`}
+                            : reversingRejection
+                              ? 'Reverse rejection decision'
+                              : `${action} account?`}
                     </DialogTitle>
                     <DialogDescription>
                         {reviewing
                             ? `Review the registration for ${account.name}.`
-                            : nextStatus === 'active'
-                              ? `This will allow ${account.name} to use their account again.`
-                              : `${account.name} will no longer be able to use their account.`}
+                            : reversingRejection
+                              ? `Reverse the rejection for ${account.name}. You can approve and activate the account immediately or return it to pending review.`
+                              : nextStatus === 'active'
+                                ? `This will allow ${account.name} to use their account again.`
+                                : `${account.name} will no longer be able to use their account.`}
                     </DialogDescription>
                 </DialogHeader>
                 <Form
@@ -96,6 +101,38 @@ export default function AccountStatusActionDialog({
                                         />
                                     </label>
                                 </>
+                            ) : reversingRejection ? (
+                                <>
+                                    {account.rejection_reason && (
+                                        <div className="rounded-md border bg-muted/40 p-3 text-sm">
+                                            <p className="font-medium text-muted-foreground">
+                                                Previous rejection reason
+                                            </p>
+                                            <p className="mt-1">
+                                                {account.rejection_reason}
+                                            </p>
+                                        </div>
+                                    )}
+                                    <label className="grid gap-1">
+                                        Reversal decision
+                                        <select
+                                            name="status"
+                                            defaultValue=""
+                                            required
+                                            className="rounded-md border bg-background p-2"
+                                        >
+                                            <option value="" disabled>
+                                                Select an action
+                                            </option>
+                                            <option value="active">
+                                                Approve &amp; Activate
+                                            </option>
+                                            <option value="pending">
+                                                Return to Pending Review
+                                            </option>
+                                        </select>
+                                    </label>
+                                </>
                             ) : (
                                 <input
                                     type="hidden"
@@ -122,7 +159,7 @@ export default function AccountStatusActionDialog({
                                 >
                                     {processing
                                         ? 'Saving…'
-                                        : reviewing
+                                        : reviewing || reversingRejection
                                           ? 'Save decision'
                                           : action}
                                 </Button>

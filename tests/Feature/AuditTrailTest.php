@@ -516,4 +516,50 @@ class AuditTrailTest extends TestCase
                 ->count(),
         );
     }
+
+    public function test_rejected_borrower_account_can_be_reversed_to_pending_or_active(): void
+    {
+        $admin = User::factory()->administrator()->create();
+        $borrower = User::factory()->create([
+            'account_status' => AccountStatus::Rejected,
+            'rejection_reason' => 'Accidental rejection',
+            'account_reviewed_by' => $admin->id,
+            'account_reviewed_at' => now(),
+        ]);
+
+        // Reverse rejection back to Pending review
+        $this->actingAs($admin)->patch(route('admin.accounts.status', $borrower), [
+            'status' => AccountStatus::Pending->value,
+        ])->assertRedirect();
+
+        $borrower->refresh();
+        $this->assertSame(AccountStatus::Pending, $borrower->account_status);
+        $this->assertNull($borrower->rejection_reason);
+        $this->assertNull($borrower->account_reviewed_by);
+
+        $pendingReversalLog = AuditLog::query()->where('action', 'account.rejection_reversed')->latest('id')->first();
+        $this->assertNotNull($pendingReversalLog);
+        $this->assertSame(['account_status' => 'rejected'], $pendingReversalLog->old_values);
+        $this->assertSame(['account_status' => 'pending'], $pendingReversalLog->new_values);
+        $this->assertSame('Accidental rejection', $pendingReversalLog->metadata['previous_rejection_reason'] ?? null);
+
+        // Reject again, then reverse directly to Active
+        $this->actingAs($admin)->patch(route('admin.accounts.status', $borrower), [
+            'status' => AccountStatus::Rejected->value,
+            'rejection_reason' => 'Second accidental rejection',
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->patch(route('admin.accounts.status', $borrower), [
+            'status' => AccountStatus::Active->value,
+        ])->assertRedirect();
+
+        $borrower->refresh();
+        $this->assertSame(AccountStatus::Active, $borrower->account_status);
+        $this->assertNull($borrower->rejection_reason);
+
+        $activeReversalLog = AuditLog::query()->where('action', 'account.rejection_reversed')->latest('id')->first();
+        $this->assertNotNull($activeReversalLog);
+        $this->assertSame(['account_status' => 'active'], $activeReversalLog->new_values);
+        $this->assertSame('Second accidental rejection', $activeReversalLog->metadata['previous_rejection_reason'] ?? null);
+    }
 }
