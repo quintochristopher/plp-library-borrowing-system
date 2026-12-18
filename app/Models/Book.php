@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\BorrowingRequestStatus;
 use App\Enums\CopyStatus;
+use App\Enums\DigitalBorrowingRequestStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -166,6 +168,52 @@ class Book extends Model
     public function scopeArchived(Builder $query): Builder
     {
         return $query->whereNotNull('archived_at');
+    }
+
+    /** @param Builder<Book> $query */
+    public function scopeArchivable(Builder $query): Builder
+    {
+        return $query
+            ->whereDoesntHave('borrowingRequests', fn (Builder $q) => $q->whereIn('status', [
+                BorrowingRequestStatus::Pending,
+                BorrowingRequestStatus::Approved,
+            ]))
+            ->whereDoesntHave('borrowingTransactions', fn (Builder $q) => $q->active())
+            ->whereDoesntHave('digitalBorrowingRequests', fn (Builder $q) => $q->where(function (Builder $inner): void {
+                $inner->where('status', DigitalBorrowingRequestStatus::Pending)
+                    ->orWhere(fn (Builder $active) => $active->activeAccess());
+            }));
+    }
+
+    /** @return list<string> */
+    public function archiveBlockers(): array
+    {
+        $blockers = [];
+
+        if ($this->borrowingRequests()->whereIn('status', [
+            BorrowingRequestStatus::Pending,
+            BorrowingRequestStatus::Approved,
+        ])->exists()) {
+            $blockers[] = 'ongoing physical borrowing requests';
+        }
+
+        if ($this->borrowingTransactions()->active()->exists()) {
+            $blockers[] = 'active physical circulations';
+        }
+
+        if ($this->digitalBorrowingRequests()->where(function (Builder $query): void {
+            $query->where('status', DigitalBorrowingRequestStatus::Pending)
+                ->orWhere(fn (Builder $active) => $active->activeAccess());
+        })->exists()) {
+            $blockers[] = 'ongoing digital borrowing requests or active digital access';
+        }
+
+        return $blockers;
+    }
+
+    public function canBeArchived(): bool
+    {
+        return $this->archiveBlockers() === [];
     }
 
     /** @param Builder<Book> $query */

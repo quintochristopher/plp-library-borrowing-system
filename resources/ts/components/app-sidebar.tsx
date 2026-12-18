@@ -108,6 +108,20 @@ export function AppSidebar() {
                       href: '/librarian/requests',
                       icon: Inbox,
                   },
+              ]
+            : []),
+        ...(capabilities.canViewDigitalUsageAnalytics &&
+        digitalUsageAnalyticsUrl
+            ? [
+                  {
+                      title: 'Digital Borrowing',
+                      href: digitalUsageAnalyticsUrl,
+                      icon: BarChart3,
+                  },
+              ]
+            : []),
+        ...(capabilities.canManageBorrowing
+            ? [
                   {
                       title: 'Circulation',
                       href: '/librarian/circulation',
@@ -149,16 +163,6 @@ export function AppSidebar() {
                       title: 'Borrowing Reports',
                       href: borrowingReportUrl,
                       icon: FileText,
-                  },
-              ]
-            : []),
-        ...(capabilities.canViewDigitalUsageAnalytics &&
-        digitalUsageAnalyticsUrl
-            ? [
-                  {
-                      title: 'Digital Borrowing',
-                      href: digitalUsageAnalyticsUrl,
-                      icon: BarChart3,
                   },
               ]
             : []),

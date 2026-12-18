@@ -19,6 +19,7 @@ type LibrarianBooksIndexProps = {
     showDeleted?: boolean;
     permissions?: BookPermissions;
     deletableBookIds?: number[];
+    archivableBookIds?: number[];
     // F24: The controller supplies authorized copy-management URLs by book ID.
     copyManagementUrls?: Record<number, string>;
     error?: string | null;
@@ -32,6 +33,7 @@ export default function LibrarianBooksIndex({
     showDeleted = false,
     permissions = {},
     deletableBookIds = [],
+    archivableBookIds = [],
     copyManagementUrls,
     error = null,
 }: LibrarianBooksIndexProps) {
@@ -258,7 +260,9 @@ export default function LibrarianBooksIndex({
                                 : undefined
                         }
                         deletableBookIds={deletableBookIds}
+                        archivableBookIds={archivableBookIds}
                         showArchived={showArchived}
+                        showDeleted={showDeleted}
                         canEdit={permissions.canEdit}
                         canArchive={permissions.canArchive}
                     />
