@@ -375,10 +375,10 @@ export function BorrowRequestAction({
                                 </dd>
                             </div>
                             <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
-                                <dt className="text-muted-foreground">
+                                <dt className="shrink-0 whitespace-nowrap text-muted-foreground">
                                     Loan period
                                 </dt>
-                                <dd className="font-medium text-foreground">
+                                <dd className="min-w-0 text-right font-medium text-foreground">
                                     Set by the library when the book is released
                                 </dd>
                             </div>

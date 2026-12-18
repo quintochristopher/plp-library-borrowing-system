@@ -28,6 +28,11 @@ use Illuminate\Support\Facades\DB;
 class BorrowingService
 {
     /**
+     * Maximum number of pending or approved physical requests per borrower.
+     */
+    public const int MAX_OPEN_REQUESTS = 3;
+
+    /**
      * Default number of days a borrower has to claim an approved request.
      */
     public const int DEFAULT_PICKUP_DAYS = 3;
@@ -51,7 +56,16 @@ class BorrowingService
     {
         try {
             return DB::transaction(function () use ($borrower, $book): BorrowingRequest {
+                $borrower = User::query()->lockForUpdate()->findOrFail($borrower->id);
                 $book = Book::query()->lockForUpdate()->findOrFail($book->id);
+
+                $openRequestCount = $borrower->borrowingRequests()->open()->count();
+                if ($openRequestCount >= self::MAX_OPEN_REQUESTS) {
+                    throw new DomainException(
+                        sprintf('You can have at most %d open borrowing requests at a time.', self::MAX_OPEN_REQUESTS),
+                    );
+                }
+
                 $hasOpenRequest = $borrower->borrowingRequests()->whereBelongsTo($book)->open()->exists();
                 if ($hasOpenRequest) {
                     throw new DomainException('You already have an open borrowing request for this book.');

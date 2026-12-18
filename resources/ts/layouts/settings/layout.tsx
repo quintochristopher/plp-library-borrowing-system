@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
 
-const sidebarNavItems: NavItem[] = [
+const baseSidebarNavItems: NavItem[] = [
     {
         title: 'Profile',
         href: edit(),
@@ -31,6 +31,35 @@ const sidebarNavItems: NavItem[] = [
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
     const isAppearance = isCurrentOrParentUrl(editAppearance());
+    const { capabilities, categoriesUrl, loanSettingsUrl } = usePage<{
+        capabilities: {
+            canManageCategories: boolean;
+        };
+        categoriesUrl: string | null;
+        loanSettingsUrl: string | null;
+    }>().props;
+
+    const sidebarNavItems: NavItem[] = [
+        ...baseSidebarNavItems,
+        ...(capabilities.canManageCategories && categoriesUrl
+            ? [
+                  {
+                      title: 'Categories',
+                      href: categoriesUrl,
+                      icon: null,
+                  },
+              ]
+            : []),
+        ...(loanSettingsUrl
+            ? [
+                  {
+                      title: 'Loan Settings',
+                      href: loanSettingsUrl,
+                      icon: null,
+                  },
+              ]
+            : []),
+    ];
 
     return (
         <div className="px-4 py-6">
