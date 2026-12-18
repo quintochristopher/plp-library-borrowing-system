@@ -16,6 +16,8 @@ type ArchiveBookDialogProps = {
     open: boolean;
     processing?: boolean;
     restoring?: boolean;
+    deleting?: boolean;
+    error?: string;
     onOpenChange: (open: boolean) => void;
     onConfirm: () => void;
 };
@@ -27,28 +29,45 @@ export function ArchiveBookDialog({
     open,
     processing = false,
     restoring = false,
+    deleting = false,
+    error,
     onOpenChange,
     onConfirm,
 }: ArchiveBookDialogProps) {
-    const action = restoring ? 'Restore book' : 'Archive book';
+    const action = deleting
+        ? 'Delete permanently'
+        : restoring
+          ? 'Restore book'
+          : 'Archive book';
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{action}</DialogTitle>
+                    <DialogTitle>
+                        {deleting ? 'Permanently delete this book?' : action}
+                    </DialogTitle>
                     <DialogDescription>
-                        {restoring
-                            ? 'Restore '
-                            : 'Are you sure you want to archive '}
+                        {deleting
+                            ? ''
+                            : restoring
+                              ? 'Restore '
+                              : 'Are you sure you want to archive '}
                         <span className="font-semibold text-foreground">
                             {book?.title ?? 'this book'}
                         </span>
-                        {restoring
-                            ? ' to the active catalog? Its copies, files, and borrowing history will be kept.'
-                            : '? It will be removed from the active catalog for borrowers, while remaining visible to librarians.'}
+                        {deleting
+                            ? ' and its attached files will be removed. This action cannot be undone.'
+                            : restoring
+                              ? ' to the active catalog? Its copies, files, and borrowing history will be kept.'
+                              : '? It will be removed from the active catalog for borrowers, while remaining visible to librarians.'}
                     </DialogDescription>
                 </DialogHeader>
+                {error && (
+                    <p role="alert" className="text-sm text-destructive">
+                        {error}
+                    </p>
+                )}
                 <DialogFooter>
                     <DialogClose asChild>
                         <Button
@@ -62,7 +81,9 @@ export function ArchiveBookDialog({
                     </DialogClose>
                     <Button
                         type="button"
-                        variant={restoring ? 'default' : 'destructive'}
+                        variant={
+                            restoring && !deleting ? 'default' : 'destructive'
+                        }
                         className="h-11"
                         disabled={processing || !book}
                         onClick={onConfirm}

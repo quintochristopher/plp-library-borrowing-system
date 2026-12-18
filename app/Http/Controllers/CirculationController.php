@@ -275,12 +275,14 @@ class CirculationController extends Controller
                 ? route('borrower.requests.cancel', $request, absolute: false)
                 : null;
         }
-        if ($releaseView) {
+        if (! $borrowerView) {
             $data['available_copies'] = $book->availablePhysicalCopies->map(fn (PhysicalBookCopy $copy) => [
                 ...$copy->only('id', 'accession_number'),
                 'condition' => $copy->condition()->value,
                 'is_available' => true,
             ]);
+        }
+        if ($releaseView) {
             $data['reserved_accession_number'] = $request->copy?->accession_number;
         }
 

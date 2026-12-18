@@ -1,5 +1,12 @@
 import { Link } from '@inertiajs/react';
-import { Archive, ArchiveRestore, BookCopy, Eye, Pencil } from 'lucide-react';
+import {
+    Archive,
+    ArchiveRestore,
+    BookCopy,
+    Eye,
+    Pencil,
+    Trash2,
+} from 'lucide-react';
 import { BookAvailabilityBadge } from '@/components/books/book-availability-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,6 +28,9 @@ type BookTableProps = {
     getCopiesHref?: (book: Book) => string | undefined;
     onArchiveClick: (book: Book) => void;
     onRestoreClick?: (book: Book) => void;
+    onDeleteClick?: (book: Book) => void;
+    deletableBookIds?: number[];
+    showArchived?: boolean;
     canEdit?: boolean;
     canArchive?: boolean;
 };
@@ -34,6 +44,9 @@ export function BookTable({
     getCopiesHref,
     onArchiveClick,
     onRestoreClick,
+    onDeleteClick,
+    deletableBookIds = [],
+    showArchived = false,
     canEdit = false,
     canArchive = false,
 }: BookTableProps) {
@@ -47,7 +60,9 @@ export function BookTable({
                             <TableHead>Category</TableHead>
                             <TableHead>Year</TableHead>
                             <TableHead>Availability</TableHead>
-                            <TableHead>Catalog state</TableHead>
+                            <TableHead>
+                                {showArchived ? 'Archived on' : 'Catalog state'}
+                            </TableHead>
                             <TableHead className="text-right">
                                 Actions
                             </TableHead>
@@ -78,17 +93,25 @@ export function BookTable({
                                     />
                                 </TableCell>
                                 <TableCell>
-                                    <Badge
-                                        variant={
-                                            book.is_archived
-                                                ? 'outline'
-                                                : 'secondary'
-                                        }
-                                    >
-                                        {book.is_archived
-                                            ? 'Archived'
-                                            : 'Active'}
-                                    </Badge>
+                                    {showArchived && book.archived_at ? (
+                                        <time dateTime={book.archived_at}>
+                                            {archivedDate.format(
+                                                new Date(book.archived_at),
+                                            )}
+                                        </time>
+                                    ) : (
+                                        <Badge
+                                            variant={
+                                                book.is_archived
+                                                    ? 'outline'
+                                                    : 'secondary'
+                                            }
+                                        >
+                                            {book.is_archived
+                                                ? 'Archived'
+                                                : 'Active'}
+                                        </Badge>
+                                    )}
                                 </TableCell>
                                 <TableCell className="text-right">
                                     <div className="inline-flex flex-wrap items-center justify-end gap-1">
@@ -160,6 +183,15 @@ export function BookTable({
                                                 Restore
                                             </Button>
                                         )}
+                                        {book.is_archived && onDeleteClick && (
+                                            <PermanentDeleteAction
+                                                book={book}
+                                                eligible={deletableBookIds.includes(
+                                                    book.id,
+                                                )}
+                                                onDeleteClick={onDeleteClick}
+                                            />
+                                        )}
                                     </div>
                                 </TableCell>
                             </TableRow>
@@ -200,6 +232,14 @@ export function BookTable({
                                 <span>
                                     {book.publication_year ?? 'Year N/A'}
                                 </span>
+                                {showArchived && book.archived_at && (
+                                    <time dateTime={book.archived_at}>
+                                        Archived{' '}
+                                        {archivedDate.format(
+                                            new Date(book.archived_at),
+                                        )}
+                                    </time>
+                                )}
                             </div>
 
                             <BookAvailabilityBadge
@@ -262,7 +302,7 @@ export function BookTable({
                                 {book.is_archived && onRestoreClick && (
                                     <Button
                                         type="button"
-                                        variant="outline"
+                                        variant="ghost"
                                         size="sm"
                                         className="h-11 flex-1"
                                         onClick={() => onRestoreClick(book)}
@@ -274,12 +314,55 @@ export function BookTable({
                                         Restore
                                     </Button>
                                 )}
+                                {book.is_archived && onDeleteClick && (
+                                    <PermanentDeleteAction
+                                        book={book}
+                                        eligible={deletableBookIds.includes(
+                                            book.id,
+                                        )}
+                                        onDeleteClick={onDeleteClick}
+                                    />
+                                )}
                             </div>
                         </CardContent>
                     </Card>
                 ))}
             </div>
         </>
+    );
+}
+
+const archivedDate = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
+
+function PermanentDeleteAction({
+    book,
+    eligible,
+    onDeleteClick,
+}: {
+    book: Book;
+    eligible: boolean;
+    onDeleteClick: (book: Book) => void;
+}) {
+    if (!eligible) {
+        return (
+            <span className="px-2 text-xs text-muted-foreground">
+                Borrowing or usage history
+            </span>
+        );
+    }
+
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="min-h-11 text-destructive hover:text-destructive"
+            aria-label={`Delete: ${book.title}`}
+            onClick={() => onDeleteClick(book)}
+        >
+            <Trash2 aria-hidden="true" />
+            Delete
+        </Button>
     );
 }
 

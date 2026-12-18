@@ -87,5 +87,7 @@ export type BookPermissions = {
     canCreate?: boolean;
     canEdit?: boolean;
     canArchive?: boolean;
+    canDeletePermanently?: boolean;
+    canViewDeleted?: boolean;
     canRestore?: boolean;
 };

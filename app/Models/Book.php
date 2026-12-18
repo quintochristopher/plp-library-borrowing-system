@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\CopyStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
@@ -36,6 +37,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class Book extends Model
 {
+    use SoftDeletes;
     /** @var list<string> */
     protected $fillable = [
         'category_id',
@@ -164,6 +166,15 @@ class Book extends Model
     public function scopeArchived(Builder $query): Builder
     {
         return $query->whereNotNull('archived_at');
+    }
+
+    /** @param Builder<Book> $query */
+    public function scopeWithoutBorrowingOrUsageHistory(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('borrowingRequests')
+            ->whereDoesntHave('borrowingTransactions')
+            ->whereDoesntHave('digitalBorrowingRequests')
+            ->whereDoesntHave('digitalActivities');
     }
 
     /**

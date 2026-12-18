@@ -83,6 +83,34 @@ class CatalogBookMedia
         }
     }
 
+    public function deleteArchived(Book $book): void
+    {
+        DB::transaction(function () use ($book): void {
+            $record = Book::query()->lockForUpdate()->findOrFail($book->id);
+            if (! $record->is_archived) {
+                throw ValidationException::withMessages(['book' => 'Archive this book before permanently deleting it.']);
+            }
+
+            if (! Book::query()->whereKey($record->id)->withoutBorrowingOrUsageHistory()->exists()) {
+                throw ValidationException::withMessages(['book' => 'Books with borrowing or usage history cannot be permanently deleted.']);
+            }
+
+            $cover = self::hasUploadedCover($record) ? $record->cover_image_path : null;
+            $pdf = $record->digitalFile?->file_path;
+            $record->delete();
+
+            DB::afterCommit(function () use ($record, $cover, $pdf): void {
+                if ($cover !== null) {
+                    Storage::disk('public')->delete($cover);
+                }
+
+                if ($pdf !== null && str_starts_with($pdf, 'book-pdfs/'.$record->id.'/')) {
+                    Storage::disk('local')->delete($pdf);
+                }
+            });
+        });
+    }
+
     private function store(UploadedFile $file, string $directory, string $disk, string $field): string
     {
         $path = $file->store($directory, $disk);
