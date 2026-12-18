@@ -12,6 +12,7 @@ export default defineConfig({
         laravel({
             input: ['resources/css/app.css', 'resources/ts/app.tsx'],
             refresh: true,
+            detectTls: 'plbs.test',
             fonts: [
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600, 700],
