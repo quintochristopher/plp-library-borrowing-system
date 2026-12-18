@@ -279,14 +279,33 @@ class CatalogController extends Controller
         return to_route('librarian.books.index', ['archived' => 1]);
     }
 
-    public function destroy(Request $request, Book $book, CatalogBookMedia $media): RedirectResponse
+    public function destroy(Request $request, Book $book, CatalogBookMedia $media, AuditLogger $auditLogger): RedirectResponse
     {
         $filters = $request->validate([
             'confirmed' => ['required', 'accepted'],
             'search' => ['nullable', 'string', 'max:255'],
         ]);
 
+        $bookId = $book->id;
+        $bookTitle = $book->title;
+        $bookAuthor = $book->author;
+        $before = $book->only(['title', 'author', 'isbn', 'category_id', 'publication_year', 'description']);
+
         $media->deleteArchived($book);
+
+        $auditLogger->record(
+            action: 'book.deleted',
+            category: AuditActionCategory::Delete,
+            module: AuditModule::Catalog,
+            description: sprintf('Permanently deleted archived book "%s" by %s.', $bookTitle, $bookAuthor),
+            actor: $request->user(),
+            subjectType: 'Book',
+            subjectId: $bookId,
+            subjectLabel: $bookTitle,
+            oldValues: $before,
+            request: $request,
+        );
+
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Book permanently deleted.']);
 
         return to_route('librarian.books.index', ['archived' => 1, 'search' => $filters['search'] ?? null]);
