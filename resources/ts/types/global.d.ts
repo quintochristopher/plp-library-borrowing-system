@@ -21,6 +21,7 @@ declare module '@inertiajs/core' {
             borrowingReportUrl?: string | null;
             inventoryReportUrl?: string | null;
             digitalUsageAnalyticsUrl?: string | null;
+            auditTrailUrl?: string | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

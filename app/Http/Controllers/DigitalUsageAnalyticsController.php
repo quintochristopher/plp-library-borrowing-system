@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AuditActionCategory;
+use App\Enums\AuditModule;
 use App\Enums\DigitalBorrowingRequestStatus;
 use App\Models\DigitalBorrowingRequest;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Services\DigitalUsageAnalyticsService;
 use App\Services\DigitalUsageReportService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -141,7 +144,7 @@ class DigitalUsageAnalyticsController extends Controller
         ]);
     }
 
-    public function exportPdf(Request $request, DigitalUsageReportService $reportService): HttpResponse
+    public function exportPdf(Request $request, DigitalUsageReportService $reportService, AuditLogger $auditLogger): HttpResponse
     {
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:150'],
@@ -171,6 +174,28 @@ class DigitalUsageAnalyticsController extends Controller
         $disposition = ($validated['disposition'] ?? 'download') === 'inline'
             ? 'inline'
             : 'attachment';
+
+        $auditLogger->record(
+            action: 'report.digital_usage_exported',
+            category: AuditActionCategory::Export,
+            module: AuditModule::Reports,
+            description: $disposition === 'inline'
+                ? 'Previewed Digital Usage Report PDF.'
+                : 'Exported Digital Usage Report PDF.',
+            actor: $user,
+            subjectType: 'Report',
+            subjectLabel: (string) ($validated['title'] ?? 'Digital Usage Report'),
+            metadata: [
+                'report_type' => 'digital_usage',
+                'disposition' => $disposition,
+                'filename' => $filename,
+                'range' => $validated['range'] ?? null,
+                'start_date' => $validated['start_date'] ?? null,
+                'end_date' => $validated['end_date'] ?? null,
+                'sections' => $validated['sections'] ?? null,
+            ],
+            request: $request,
+        );
 
         return response($pdf->output(), 200, [
             'Content-Type' => 'application/pdf',

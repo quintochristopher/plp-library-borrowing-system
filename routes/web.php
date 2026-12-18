@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountManagementController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CirculationController;
 use App\Http\Controllers\DashboardController;
@@ -68,6 +69,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('inventory', [LibraryReportingController::class, 'inventoryReport'])->name('inventory');
         Route::get('inventory/pdf', [LibraryReportingController::class, 'inventoryReportPdf'])->name('inventory.pdf');
     });
+
+    // ADMINISTRATOR AUDIT TRAIL
+    Route::get('admin/audit-trail', [AuditLogController::class, 'index'])
+        ->middleware(['role:administrator', 'can:view-audit-logs'])
+        ->name('admin.audit-trail.index');
 
     // ADMINISTRATOR ACCOUNTS MANAGEMENT
     Route::prefix('admin/accounts')->name('admin.accounts.')->middleware('role:administrator')->group(function () {

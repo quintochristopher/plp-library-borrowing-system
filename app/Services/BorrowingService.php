@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\AuditActionCategory;
+use App\Enums\AuditModule;
 use App\Enums\BookCondition;
 use App\Enums\BorrowingRequestStatus;
 use App\Enums\BorrowingTransactionStatus;
@@ -36,6 +38,7 @@ class BorrowingService
 
     public function __construct(
         private readonly InventoryService $inventoryService,
+        private readonly AuditLogger $auditLogger,
     ) {}
 
     /**
@@ -56,11 +59,26 @@ class BorrowingService
                     throw new DomainException('No physical copies are currently available for this book.');
                 }
 
-                return $borrower->borrowingRequests()->create([
+                $created = $borrower->borrowingRequests()->create([
                     'book_id' => $book->id,
                     'status' => BorrowingRequestStatus::Pending,
                     'requested_at' => now(),
                 ]);
+
+                $this->auditLogger->record(
+                    action: 'borrowing.request_submitted',
+                    category: AuditActionCategory::Circulation,
+                    module: AuditModule::Circulation,
+                    description: sprintf('%s requested physical borrowing of "%s".', $borrower->name, $book->title),
+                    actor: $borrower,
+                    subject: $created,
+                    subjectLabel: $book->title,
+                    metadata: [
+                        'book_id' => $book->id,
+                    ],
+                );
+
+                return $created;
             }, attempts: 3);
         } catch (UniqueConstraintViolationException $error) {
             throw new DomainException('You already have an open borrowing request for this book.', previous: $error);
@@ -112,6 +130,25 @@ class BorrowingService
                 'pickup_deadline' => now()->addDays($pickupDays)->toDateString(),
             ]);
 
+            $this->auditLogger->record(
+                action: 'borrowing.request_approved',
+                category: AuditActionCategory::Approval,
+                module: AuditModule::Circulation,
+                description: sprintf('Approved physical borrowing request #%d for "%s" (copy %s).', $request->id, $book->title, $selectedCopy->accession_number),
+                actor: $staff,
+                subject: $request,
+                subjectLabel: $book->title,
+                oldValues: ['status' => BorrowingRequestStatus::Pending->value],
+                newValues: ['status' => BorrowingRequestStatus::Approved->value],
+                metadata: [
+                    'book_id' => $book->id,
+                    'borrower_id' => $request->user_id,
+                    'copy_id' => $selectedCopy->id,
+                    'accession_number' => $selectedCopy->accession_number,
+                    'pickup_deadline' => $request->pickup_deadline?->toDateString(),
+                ],
+            );
+
             return $request;
         }, attempts: 3);
     }
@@ -139,6 +176,24 @@ class BorrowingService
                 'rejection_reason' => $reason,
             ]);
 
+            $bookTitle = $request->book()->value('title') ?? 'Book #'.$request->book_id;
+            $this->auditLogger->record(
+                action: 'borrowing.request_rejected',
+                category: AuditActionCategory::Approval,
+                module: AuditModule::Circulation,
+                description: sprintf('Rejected physical borrowing request #%d for "%s".', $request->id, $bookTitle),
+                actor: $staff,
+                subject: $request,
+                subjectLabel: $bookTitle,
+                oldValues: ['status' => BorrowingRequestStatus::Pending->value],
+                newValues: ['status' => BorrowingRequestStatus::Rejected->value],
+                metadata: array_filter([
+                    'book_id' => $request->book_id,
+                    'borrower_id' => $request->user_id,
+                    'rejection_reason' => $reason,
+                ], fn (mixed $value): bool => $value !== null),
+            );
+
             return $request;
         }, attempts: 3);
     }
@@ -156,6 +211,8 @@ class BorrowingService
                 throw new DomainException('Only pending or approved borrowing requests can be cancelled.');
             }
 
+            $previousStatus = $request->status;
+
             if ($request->status === BorrowingRequestStatus::Approved) {
                 $copy = $request->copy()->lockForUpdate()->first();
                 if ($copy?->status === CopyStatus::Reserved) {
@@ -167,6 +224,22 @@ class BorrowingService
                 'status' => BorrowingRequestStatus::Cancelled,
                 'cancelled_at' => now(),
             ]);
+
+            $bookTitle = $request->book()->value('title') ?? 'Book #'.$request->book_id;
+            $this->auditLogger->record(
+                action: 'borrowing.request_cancelled',
+                category: AuditActionCategory::Circulation,
+                module: AuditModule::Circulation,
+                description: sprintf('Cancelled physical borrowing request #%d for "%s".', $request->id, $bookTitle),
+                subject: $request,
+                subjectLabel: $bookTitle,
+                oldValues: ['status' => $previousStatus->value],
+                newValues: ['status' => BorrowingRequestStatus::Cancelled->value],
+                metadata: [
+                    'book_id' => $request->book_id,
+                    'borrower_id' => $request->user_id,
+                ],
+            );
 
             return $request;
         }, attempts: 3);
@@ -237,6 +310,25 @@ class BorrowingService
 
             $this->inventoryService->markCopyAsBorrowed($selectedCopy);
 
+            $bookTitle = $request->book()->value('title') ?? 'Book #'.$request->book_id;
+            $this->auditLogger->record(
+                action: 'borrowing.book_released',
+                category: AuditActionCategory::Circulation,
+                module: AuditModule::Circulation,
+                description: sprintf('Released "%s" (copy %s) for request #%d.', $bookTitle, $selectedCopy->accession_number, $request->id),
+                actor: $staff,
+                subject: $transaction,
+                subjectLabel: sprintf('%s (%s)', $bookTitle, $selectedCopy->accession_number),
+                metadata: [
+                    'borrowing_request_id' => $request->id,
+                    'book_id' => $request->book_id,
+                    'borrower_id' => $request->user_id,
+                    'copy_id' => $selectedCopy->id,
+                    'accession_number' => $selectedCopy->accession_number,
+                    'due_at' => $transaction->due_at->toIso8601String(),
+                ],
+            );
+
             return $transaction;
         }, attempts: 3);
     }
@@ -269,6 +361,27 @@ class BorrowingService
             if ($copy !== null) {
                 $this->inventoryService->markCopyAsReturned($copy, $condition);
             }
+
+            $bookTitle = $copy?->book()->value('title') ?? 'Transaction #'.$transaction->id;
+            $this->auditLogger->record(
+                action: 'borrowing.book_returned',
+                category: AuditActionCategory::Circulation,
+                module: AuditModule::Circulation,
+                description: sprintf('Recorded return of "%s" with condition "%s".', $bookTitle, $condition->value),
+                actor: $staff,
+                subject: $transaction,
+                subjectLabel: $copy !== null ? sprintf('%s (%s)', $bookTitle, $copy->accession_number) : $bookTitle,
+                oldValues: ['status' => BorrowingTransactionStatus::Borrowed->value],
+                newValues: [
+                    'status' => BorrowingTransactionStatus::Returned->value,
+                    'return_condition' => $condition->value,
+                ],
+                metadata: array_filter([
+                    'copy_id' => $copy?->id,
+                    'accession_number' => $copy?->accession_number,
+                    'return_remarks' => $remarks,
+                ], fn (mixed $value): bool => $value !== null),
+            );
 
             return $transaction;
         }, attempts: 3);

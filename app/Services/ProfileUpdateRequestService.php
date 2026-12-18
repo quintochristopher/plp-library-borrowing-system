@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\AuditActionCategory;
+use App\Enums\AuditModule;
 use App\Enums\ProfileUpdateRequestStatus;
 use App\Models\ProfileUpdateRequest;
 use App\Models\User;
@@ -10,6 +12,10 @@ use Illuminate\Validation\ValidationException;
 
 class ProfileUpdateRequestService
 {
+    public function __construct(
+        private readonly AuditLogger $auditLogger,
+    ) {}
+
     public function submitRequest(User $user, string $name, string $email, ?string $reason = null): ProfileUpdateRequest
     {
         return DB::transaction(function () use ($user, $name, $email, $reason): ProfileUpdateRequest {
@@ -30,7 +36,7 @@ class ProfileUpdateRequestService
                 ]);
             }
 
-            return $lockedUser->profileUpdateRequests()->create([
+            $created = $lockedUser->profileUpdateRequests()->create([
                 'requested_name' => $requestedName,
                 'requested_email' => $requestedEmail,
                 'current_student_id' => $lockedUser->student_id,
@@ -38,6 +44,23 @@ class ProfileUpdateRequestService
                 'current_email' => $lockedUser->email,
                 'reason' => $reason,
             ]);
+
+            $this->auditLogger->record(
+                action: 'profile_request.submitted',
+                category: AuditActionCategory::Create,
+                module: AuditModule::ProfileRequests,
+                description: sprintf('%s submitted a profile change request.', $lockedUser->name),
+                actor: $lockedUser,
+                subject: $created,
+                subjectLabel: $lockedUser->email,
+                newValues: array_filter([
+                    'requested_name' => $requestedName,
+                    'requested_email' => $requestedEmail,
+                ], fn (?string $value): bool => $value !== null),
+                metadata: $reason !== null ? ['reason' => $reason] : null,
+            );
+
+            return $created;
         }, attempts: 3);
     }
 
@@ -63,6 +86,9 @@ class ProfileUpdateRequestService
                 ]);
             }
 
+            $appliedBefore = null;
+            $appliedAfter = null;
+
             if ($status === ProfileUpdateRequestStatus::Approved) {
                 $this->ensureRequestIsCurrent($lockedRequest, $user);
                 $changes = $lockedRequest->changes();
@@ -76,6 +102,12 @@ class ProfileUpdateRequestService
                     ]);
                 }
 
+                $appliedBefore = [];
+                foreach (array_keys($changes) as $field) {
+                    $appliedBefore[$field] = $user->getAttribute($field);
+                }
+                $appliedAfter = $changes;
+
                 $user->fill($changes)->save();
             }
 
@@ -87,6 +119,25 @@ class ProfileUpdateRequestService
                     ? $rejectionReason
                     : null,
             ]);
+
+            $approved = $status === ProfileUpdateRequestStatus::Approved;
+            $this->auditLogger->record(
+                action: $approved ? 'profile_request.approved' : 'profile_request.rejected',
+                category: AuditActionCategory::Approval,
+                module: AuditModule::ProfileRequests,
+                description: $approved
+                    ? sprintf('Approved profile change request for %s.', $user->name)
+                    : sprintf('Rejected profile change request for %s.', $user->name),
+                actor: $reviewer,
+                subject: $lockedRequest,
+                subjectLabel: $user->email,
+                oldValues: $appliedBefore,
+                newValues: $appliedAfter,
+                metadata: array_filter([
+                    'target_user_id' => $user->id,
+                    'rejection_reason' => ! $approved ? $rejectionReason : null,
+                ], fn (mixed $value): bool => $value !== null),
+            );
 
             return $lockedRequest;
         }, attempts: 3);

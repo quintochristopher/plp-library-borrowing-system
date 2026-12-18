@@ -1,3 +1,4 @@
+export type * from './audit-log';
 export type * from './auth';
 export type * from './borrowing';
 export type * from './catalog';

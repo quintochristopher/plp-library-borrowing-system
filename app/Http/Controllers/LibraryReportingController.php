@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AuditActionCategory;
+use App\Enums\AuditModule;
 use App\Enums\CopyStatus;
 use App\Models\Book;
 use App\Models\BookCategory;
 use App\Models\BorrowingTransaction;
 use App\Models\PhysicalBookCopy;
+use App\Services\AuditLogger;
 use App\Services\InventoryService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
@@ -40,10 +43,28 @@ class LibraryReportingController extends Controller
         ]);
     }
 
-    public function borrowingReportPdf(Request $request): HttpResponse
+    public function borrowingReportPdf(Request $request, AuditLogger $auditLogger): HttpResponse
     {
         $period = $request->validate($this->periodRules($request));
         $inline = $this->previewPdf($request);
+
+        $auditLogger->record(
+            action: 'report.borrowing_exported',
+            category: AuditActionCategory::Export,
+            module: AuditModule::Reports,
+            description: $inline
+                ? 'Previewed Borrowing Report PDF.'
+                : 'Exported Borrowing Report PDF.',
+            actor: $request->user(),
+            subjectType: 'Report',
+            subjectLabel: 'Borrowing Report',
+            metadata: [
+                'report_type' => 'borrowing',
+                'disposition' => $inline ? 'inline' : 'download',
+                'filters' => $period,
+            ],
+            request: $request,
+        );
 
         return $this->reportPdf('borrowing', $this->borrowingReportData($period, paginate: false), $inline);
     }
@@ -63,11 +84,29 @@ class LibraryReportingController extends Controller
         ]);
     }
 
-    public function inventoryReportPdf(Request $request, InventoryService $inventory): HttpResponse
+    public function inventoryReportPdf(Request $request, InventoryService $inventory, AuditLogger $auditLogger): HttpResponse
     {
         $filters = $request->validate($this->inventoryFilterRules());
         $inline = $this->previewPdf($request);
         $categoryId = $filters['category'] ?? null;
+
+        $auditLogger->record(
+            action: 'report.inventory_exported',
+            category: AuditActionCategory::Export,
+            module: AuditModule::Reports,
+            description: $inline
+                ? 'Previewed Inventory Report PDF.'
+                : 'Exported Inventory Report PDF.',
+            actor: $request->user(),
+            subjectType: 'Report',
+            subjectLabel: 'Inventory Report',
+            metadata: [
+                'report_type' => 'inventory',
+                'disposition' => $inline ? 'inline' : 'download',
+                'filters' => $filters,
+            ],
+            request: $request,
+        );
 
         return $this->reportPdf('inventory', [
             ...$this->inventoryReportData($filters, $inventory, paginate: false),
