@@ -8,6 +8,7 @@ use App\Enums\DigitalActivityType;
 use App\Models\Book;
 use App\Models\BookCategory;
 use App\Services\AuditLogger;
+use App\Services\BookAccessService;
 use App\Services\CatalogBookMedia;
 use App\Services\DigitalActivityLogger;
 use App\Services\DigitalBorrowingService;
@@ -27,7 +28,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CatalogController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, BookAccessService $bookAccess): Response
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:255'],
@@ -35,7 +36,10 @@ class CatalogController extends Controller
             'year' => ['nullable', 'integer', 'between:1000,9999'],
             'availability' => ['nullable', Rule::in(['available', 'unavailable'])],
         ]);
-        $books = Book::query()->active()->withCatalogAvailability()->search($filters['search'] ?? null)
+        $user = $request->user();
+        $books = $bookAccess->scopeVisibleTo(Book::query()->active(), $user)
+            ->withCatalogAvailability()
+            ->search($filters['search'] ?? null)
             ->when($filters['category'] ?? null, fn (Builder $query, $category) => $query->where('category_id', $category))
             ->when($filters['year'] ?? null, fn (Builder $query, $year) => $query->where('publication_year', $year));
 
@@ -48,18 +52,22 @@ class CatalogController extends Controller
         return Inertia::render('books/index', [
             'books' => $books->orderBy('title')->orderBy('id')->paginate(24)->withQueryString()->through($this->bookProps(...)),
             'categories' => BookCategory::query()->orderBy('name')->get(['id', 'name']),
-            'years' => Book::query()->active()->whereNotNull('publication_year')
+            'years' => $bookAccess->scopeVisibleTo(Book::query()->active(), $user)
+                ->whereNotNull('publication_year')
                 ->distinct()->orderByDesc('publication_year')->pluck('publication_year'),
             'filters' => $filters,
         ]);
     }
 
-    public function show(Request $request, Book $book, DigitalBorrowingService $digitalBorrowing): Response
-    {
-        $canManage = $request->user()->can('manage-books');
-        abort_if($book->is_archived && ! $canManage, 404);
-        $book = Book::query()->withCatalogAvailability()->findOrFail($book->id);
+    public function show(
+        Request $request,
+        Book $book,
+        DigitalBorrowingService $digitalBorrowing,
+        BookAccessService $bookAccess,
+    ): Response {
         $user = $request->user();
+        abort_unless($bookAccess->canView($user, $book), 404);
+        $book = Book::query()->withCatalogAvailability()->findOrFail($book->id);
         $canRequest = $user->can('request-physical-borrowing');
         $openRequest = $canRequest
             ? $user->borrowingRequests()->whereBelongsTo($book)->open()->first()
@@ -112,9 +120,11 @@ class CatalogController extends Controller
         Book $book,
         DigitalActivityLogger $activityLogger,
         DigitalBorrowingService $digitalBorrowing,
+        BookAccessService $bookAccess,
     ): StreamedResponse {
         $user = $request->user();
         abort_if($book->is_archived && ! $user->can('manage-books'), 404);
+        abort_unless($bookAccess->canView($user, $book), 403, $bookAccess->denialReason($user, $book));
 
         $digitalFile = $book->digitalFile;
         abort_if($digitalFile === null || ! $digitalFile->existsOnDisk(), 404, 'Digital file is not available on disk.');
@@ -532,7 +542,7 @@ class CatalogController extends Controller
             && $book->digitalFile->existsOnDisk();
 
         return [
-            ...$book->only('id', 'title', 'author', 'isbn', 'category_id', 'publication_year', 'description', 'cover_url', 'is_archived', 'archived_at'),
+            ...$book->only('id', 'title', 'author', 'isbn', 'category_id', 'publication_year', 'description', 'cover_url', 'is_archived', 'archived_at', 'is_confidential', 'allowed_colleges'),
             'category' => $book->category?->only('id', 'name'),
             'available_copies' => $available,
             'total_copies' => (int) $book->total_copies,

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AccountStatus;
+use App\Enums\College;
 use App\Enums\RoleName;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,6 +25,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property int $id
  * @property int $role_id
  * @property string|null $student_id
+ * @property College|null $college
+ * @property string|null $program
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
@@ -47,6 +50,8 @@ class User extends Authenticatable implements PasskeyUser
     protected $fillable = [
         'role_id',
         'student_id',
+        'college',
+        'program',
         'name',
         'email',
         'password',
@@ -81,6 +86,7 @@ class User extends Authenticatable implements PasskeyUser
             'two_factor_confirmed_at' => 'datetime',
             'account_status' => AccountStatus::class,
             'account_reviewed_at' => 'datetime',
+            'college' => College::class,
         ];
     }
 
