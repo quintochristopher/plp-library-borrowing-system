@@ -30,7 +30,9 @@ type BookTableProps = {
     onRestoreClick?: (book: Book) => void;
     onDeleteClick?: (book: Book) => void;
     deletableBookIds?: number[];
+    archivableBookIds?: number[];
     showArchived?: boolean;
+    showDeleted?: boolean;
     canEdit?: boolean;
     canArchive?: boolean;
 };
@@ -46,7 +48,9 @@ export function BookTable({
     onRestoreClick,
     onDeleteClick,
     deletableBookIds = [],
+    archivableBookIds,
     showArchived = false,
+    showDeleted = false,
     canEdit = false,
     canArchive = false,
 }: BookTableProps) {
@@ -63,9 +67,11 @@ export function BookTable({
                             <TableHead>
                                 {showArchived ? 'Archived on' : 'Catalog state'}
                             </TableHead>
-                            <TableHead className="text-right">
-                                Actions
-                            </TableHead>
+                            {!showDeleted && (
+                                <TableHead className="text-right">
+                                    Actions
+                                </TableHead>
+                            )}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -99,6 +105,13 @@ export function BookTable({
                                                 new Date(book.archived_at),
                                             )}
                                         </time>
+                                    ) : showDeleted ? (
+                                        <Badge
+                                            variant="outline"
+                                            className="text-destructive"
+                                        >
+                                            Deleted
+                                        </Badge>
                                     ) : (
                                         <Badge
                                             variant={
@@ -113,6 +126,7 @@ export function BookTable({
                                         </Badge>
                                     )}
                                 </TableCell>
+                                {!showDeleted && (
                                 <TableCell className="text-right">
                                     <div className="inline-flex flex-wrap items-center justify-end gap-1">
                                         <Button
@@ -155,6 +169,22 @@ export function BookTable({
                                                 variant="ghost"
                                                 size="sm"
                                                 className="min-h-11 text-destructive hover:text-destructive"
+                                                disabled={
+                                                    archivableBookIds !==
+                                                        undefined &&
+                                                    !archivableBookIds.includes(
+                                                        book.id,
+                                                    )
+                                                }
+                                                title={
+                                                    archivableBookIds !==
+                                                        undefined &&
+                                                    !archivableBookIds.includes(
+                                                        book.id,
+                                                    )
+                                                        ? 'Cannot archive while borrowing requests or circulations are ongoing'
+                                                        : undefined
+                                                }
                                                 onClick={() =>
                                                     onArchiveClick(book)
                                                 }
@@ -194,6 +224,7 @@ export function BookTable({
                                         )}
                                     </div>
                                 </TableCell>
+                                )}
                             </TableRow>
                         ))}
                     </TableBody>
@@ -213,15 +244,24 @@ export function BookTable({
                                         {book.author}
                                     </p>
                                 </div>
-                                <Badge
-                                    variant={
-                                        book.is_archived
-                                            ? 'outline'
-                                            : 'secondary'
-                                    }
-                                >
-                                    {book.is_archived ? 'Archived' : 'Active'}
-                                </Badge>
+                                {showDeleted ? (
+                                    <Badge
+                                        variant="outline"
+                                        className="text-destructive"
+                                    >
+                                        Deleted
+                                    </Badge>
+                                ) : (
+                                    <Badge
+                                        variant={
+                                            book.is_archived
+                                                ? 'outline'
+                                                : 'secondary'
+                                        }
+                                    >
+                                        {book.is_archived ? 'Archived' : 'Active'}
+                                    </Badge>
+                                )}
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -248,6 +288,7 @@ export function BookTable({
                                 totalCopies={book.total_copies}
                             />
 
+                            {!showDeleted && (
                             <div className="flex flex-wrap gap-2 border-t border-border pt-3">
                                 <Button
                                     asChild
@@ -290,6 +331,16 @@ export function BookTable({
                                         variant="destructive"
                                         size="sm"
                                         className="h-11 flex-1"
+                                        disabled={
+                                            archivableBookIds !== undefined &&
+                                            !archivableBookIds.includes(book.id)
+                                        }
+                                        title={
+                                            archivableBookIds !== undefined &&
+                                            !archivableBookIds.includes(book.id)
+                                                ? 'Cannot archive while borrowing requests or circulations are ongoing'
+                                                : undefined
+                                        }
                                         onClick={() => onArchiveClick(book)}
                                     >
                                         <Archive
@@ -324,6 +375,7 @@ export function BookTable({
                                     />
                                 )}
                             </div>
+                            )}
                         </CardContent>
                     </Card>
                 ))}

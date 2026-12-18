@@ -190,6 +190,10 @@ class CatalogController extends Controller
                 ? Book::query()->archived()->withoutBorrowingOrUsageHistory()
                     ->whereKey($books->getCollection()->pluck('id')->all())->pluck('id')->all()
                 : [],
+            'archivableBookIds' => ($user->can('archive-books') && ! $archived && ! $deleted)
+                ? Book::query()->active()->archivable()
+                    ->whereKey($books->getCollection()->pluck('id')->all())->pluck('id')->all()
+                : [],
             'copyManagementUrls' => $user->can('manage-inventory') && ! $deleted
                 ? $books->getCollection()->mapWithKeys(fn (array $book) => [
                     $book['id'] => route('librarian.books.copies.index', $book['id'], absolute: false),
@@ -237,6 +241,20 @@ class CatalogController extends Controller
 
     public function archive(Request $request, Book $book, AuditLogger $auditLogger): RedirectResponse
     {
+        $blockers = $book->archiveBlockers();
+        if ($blockers !== []) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => sprintf(
+                    'Cannot archive "%s" because it has %s.',
+                    $book->title,
+                    implode(', ', $blockers),
+                ),
+            ]);
+
+            return back();
+        }
+
         $updated = Book::query()->whereKey($book->id)->active()->update(['archived_at' => now()]);
         if ($updated > 0) {
             $auditLogger->record(
