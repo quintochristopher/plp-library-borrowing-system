@@ -45,6 +45,7 @@ class BorrowingService
     public function __construct(
         private readonly InventoryService $inventoryService,
         private readonly AuditLogger $auditLogger,
+        private readonly BookAccessService $bookAccess,
     ) {}
 
     /**
@@ -58,6 +59,9 @@ class BorrowingService
             return DB::transaction(function () use ($borrower, $book): BorrowingRequest {
                 $borrower = User::query()->lockForUpdate()->findOrFail($borrower->id);
                 $book = Book::query()->lockForUpdate()->findOrFail($book->id);
+                if (! $this->bookAccess->canBorrow($borrower, $book)) {
+                    throw new DomainException($this->bookAccess->denialReason($borrower, $book));
+                }
 
                 $openRequestCount = $borrower->borrowingRequests()->open()->count();
                 if ($openRequestCount >= self::MAX_OPEN_REQUESTS) {

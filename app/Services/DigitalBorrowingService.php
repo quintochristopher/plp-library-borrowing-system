@@ -14,6 +14,7 @@ class DigitalBorrowingService
 {
     public function __construct(
         private readonly AuditLogger $auditLogger,
+        private readonly BookAccessService $bookAccess,
     ) {}
 
     public const DEFAULT_DURATION_DAYS = 3;
@@ -30,6 +31,10 @@ class DigitalBorrowingService
 
         if ($book->is_archived) {
             throw new DomainException('Archived books cannot be borrowed digitally.');
+        }
+
+        if (! $this->bookAccess->canBorrow($borrower, $book)) {
+            throw new DomainException($this->bookAccess->denialReason($borrower, $book));
         }
 
         if (! $book->hasViewableDigitalFile()) {

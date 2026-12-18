@@ -31,6 +31,8 @@ use Illuminate\Support\Facades\Storage;
  * @property int|null $publication_year
  * @property string|null $description
  * @property string|null $cover_image_path
+ * @property list<string>|null $allowed_colleges
+ * @property bool $is_confidential
  * @property Carbon|null $archived_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -50,6 +52,8 @@ class Book extends Model
         'publication_year',
         'description',
         'cover_image_path',
+        'allowed_colleges',
+        'is_confidential',
         'archived_at',
     ];
 
@@ -60,6 +64,8 @@ class Book extends Model
     {
         return [
             'publication_year' => 'integer',
+            'allowed_colleges' => 'array',
+            'is_confidential' => 'boolean',
             'archived_at' => 'datetime',
         ];
     }

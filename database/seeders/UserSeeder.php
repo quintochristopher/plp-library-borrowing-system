@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\AccountStatus;
+use App\Enums\College;
 use App\Enums\RoleName;
 use App\Models\Role;
 use App\Models\User;
@@ -57,6 +58,8 @@ class UserSeeder extends Seeder
             [
                 'email' => 'juan.delacruz@plp.edu.ph',
                 'student_id' => '2024-0186',
+                'college' => College::CCS,
+                'program' => 'BSIT',
                 'name' => 'Juan Dela Cruz',
                 'account_status' => AccountStatus::Active,
                 'account_reviewed_by' => $admin->id,
@@ -66,6 +69,8 @@ class UserSeeder extends Seeder
             [
                 'email' => 'mia.santos@plp.edu.ph',
                 'student_id' => '2023-0442',
+                'college' => College::CBA,
+                'program' => 'BSA',
                 'name' => 'Mia Santos',
                 'account_status' => AccountStatus::Active,
                 'account_reviewed_by' => $admin->id,
@@ -75,10 +80,56 @@ class UserSeeder extends Seeder
             [
                 'email' => 'paolo.reyes@plp.edu.ph',
                 'student_id' => '2024-0310',
+                'college' => College::CON,
+                'program' => 'BSN',
                 'name' => 'Paolo Reyes',
                 'account_status' => AccountStatus::Active,
                 'account_reviewed_by' => $librarian->id,
                 'account_reviewed_at' => $now->copy()->subDays(25),
+                'rejection_reason' => null,
+            ],
+            [
+                'email' => 'sofia.villanueva@plp.edu.ph',
+                'student_id' => '2024-0512',
+                'college' => College::CIHM,
+                'program' => 'BSHM',
+                'name' => 'Sofia Villanueva',
+                'account_status' => AccountStatus::Active,
+                'account_reviewed_by' => $admin->id,
+                'account_reviewed_at' => $now->copy()->subDays(22),
+                'rejection_reason' => null,
+            ],
+            [
+                'email' => 'miguel.torres@plp.edu.ph',
+                'student_id' => '2024-0618',
+                'college' => College::COED,
+                'program' => 'BSED-English',
+                'name' => 'Miguel Torres',
+                'account_status' => AccountStatus::Active,
+                'account_reviewed_by' => $admin->id,
+                'account_reviewed_at' => $now->copy()->subDays(20),
+                'rejection_reason' => null,
+            ],
+            [
+                'email' => 'claire.navarro@plp.edu.ph',
+                'student_id' => '2024-0724',
+                'college' => College::CAS,
+                'program' => 'BSPsych',
+                'name' => 'Claire Navarro',
+                'account_status' => AccountStatus::Active,
+                'account_reviewed_by' => $admin->id,
+                'account_reviewed_at' => $now->copy()->subDays(18),
+                'rejection_reason' => null,
+            ],
+            [
+                'email' => 'rafael.bautista@plp.edu.ph',
+                'student_id' => '2024-0830',
+                'college' => College::COE,
+                'program' => 'BSECE',
+                'name' => 'Rafael Bautista',
+                'account_status' => AccountStatus::Active,
+                'account_reviewed_by' => $admin->id,
+                'account_reviewed_at' => $now->copy()->subDays(15),
                 'rejection_reason' => null,
             ],
 
@@ -86,6 +137,8 @@ class UserSeeder extends Seeder
             [
                 'email' => 'ana.cruz@plp.edu.ph',
                 'student_id' => '2025-0117',
+                'college' => College::CCS,
+                'program' => 'BSCS',
                 'name' => 'Ana Cruz',
                 'account_status' => AccountStatus::Pending,
                 'account_reviewed_by' => null,
@@ -95,6 +148,8 @@ class UserSeeder extends Seeder
             [
                 'email' => 'mark.lim@plp.edu.ph',
                 'student_id' => '2025-0121',
+                'college' => College::CBA,
+                'program' => 'BSBA',
                 'name' => 'Mark Lim',
                 'account_status' => AccountStatus::Pending,
                 'account_reviewed_by' => null,
@@ -106,6 +161,8 @@ class UserSeeder extends Seeder
             [
                 'email' => 'carlo.mendoza@plp.edu.ph',
                 'student_id' => '2025-0999',
+                'college' => College::COE,
+                'program' => 'BSECE',
                 'name' => 'Carlo Mendoza',
                 'account_status' => AccountStatus::Rejected,
                 'account_reviewed_by' => $admin->id,
@@ -117,6 +174,8 @@ class UserSeeder extends Seeder
             [
                 'email' => 'elena.garcia@plp.edu.ph',
                 'student_id' => '2021-0088',
+                'college' => College::COED,
+                'program' => 'BEED',
                 'name' => 'Elena Garcia',
                 'account_status' => AccountStatus::Inactive,
                 'account_reviewed_by' => $admin->id,
@@ -131,6 +190,8 @@ class UserSeeder extends Seeder
                 [
                     'role_id' => $borrowerRoleId,
                     'student_id' => $borrower['student_id'],
+                    'college' => $borrower['college'],
+                    'program' => $borrower['program'],
                     'name' => $borrower['name'],
                     'password' => $password,
                     'email_verified_at' => $borrower['account_status'] === AccountStatus::Active ? $now : null,
