@@ -58,9 +58,11 @@ export default function AccountShow({
                             >
                                 {account.status === 'pending'
                                     ? 'Review registration'
-                                    : account.status === 'active'
-                                      ? 'Deactivate account'
-                                      : 'Activate account'}
+                                    : account.status === 'rejected'
+                                      ? 'Reverse rejection'
+                                      : account.status === 'active'
+                                        ? 'Deactivate account'
+                                        : 'Activate account'}
                             </Button>
                         )}
                     </div>
