@@ -314,6 +314,7 @@ class DashboardTest extends TestCase
                 ->has('dashboardData.dueLoans', 1)
                 ->where('dashboardData.dueLoans.0.book.title', 'Data Structures and Algorithms')
                 ->where('dashboardData.dueLoans.0.copy.accession_number', 'PLP-0010')
+                ->where('dashboardData.dueLoans.0.borrow_date', now()->subDays(2)->toDateString())
                 ->has('dashboardData.readyForPickup', 1)
                 ->where('dashboardData.readyForPickup.0.book.title', 'Philippine History')
                 ->where('dashboardData.readyForPickup.0.copy.accession_number', 'PLP-0042')

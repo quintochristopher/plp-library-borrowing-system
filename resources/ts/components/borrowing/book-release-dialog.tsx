@@ -30,11 +30,11 @@ import type {
 type BookReleaseDialogProps = {
     request: BorrowingRequest | null;
     availableCopies: PhysicalBookCopySummary[];
+    borrowingDays: number;
     data: BookReleaseFormData;
     errors: Partial<Record<keyof BookReleaseFormData, string>>;
     open: boolean;
     processing?: boolean;
-    allowCustomDays?: boolean;
     onOpenChange: (open: boolean) => void;
     onChange: <K extends keyof BookReleaseFormData>(
         field: K,
@@ -45,9 +45,9 @@ type BookReleaseDialogProps = {
 
 const AUTO_COPY_VALUE = 'auto';
 
-function previewDueDate(daysValue: string): string {
+function previewDueDate(daysValue: string, defaultDays: number): string {
     const parsed = Number.parseInt(daysValue, 10);
-    const days = Number.isFinite(parsed) && parsed > 0 ? parsed : 7;
+    const days = Number.isFinite(parsed) && parsed > 0 ? parsed : defaultDays;
     const date = new Date();
     date.setDate(date.getDate() + days);
     return date.toLocaleDateString(undefined, {
@@ -58,16 +58,15 @@ function previewDueDate(daysValue: string): string {
 }
 
 // PLBS Phase 3.4 (F20–F21): Confirm counter release of an approved request.
-// Default loan period is 7 days (BorrowingService::DEFAULT_BORROWING_DAYS).
-// Server must revalidate copy availability and compute the authoritative due_date.
+// The server validates the selected period and computes the authoritative due date.
 export function BookReleaseDialog({
     request,
     availableCopies,
+    borrowingDays,
     data,
     errors,
     open,
     processing = false,
-    allowCustomDays = false,
     onOpenChange,
     onChange,
     onSubmit,
@@ -165,42 +164,36 @@ export function BookReleaseDialog({
 
                     <div className="space-y-2">
                         <Label htmlFor="release-days">Loan period (days)</Label>
-                        {allowCustomDays ? (
-                            <Input
-                                id="release-days"
-                                name="borrowing_days"
-                                type="number"
-                                min={1}
-                                max={90}
-                                value={data.borrowing_days}
-                                onChange={(e) =>
-                                    onChange('borrowing_days', e.target.value)
-                                }
-                                className="h-11"
-                                disabled={processing}
-                                aria-invalid={Boolean(errors.borrowing_days)}
-                                aria-describedby={
-                                    errors.borrowing_days
-                                        ? 'release-days-error'
-                                        : undefined
-                                }
-                            />
-                        ) : (
-                            <div
-                                id="release-days"
-                                className="flex h-11 items-center rounded-md border border-input bg-muted/40 px-3 text-sm"
-                            >
-                                7 days (standard loan period)
-                            </div>
-                        )}
+                        <Input
+                            id="release-days"
+                            name="borrowing_days"
+                            type="number"
+                            min={1}
+                            max={90}
+                            required
+                            value={data.borrowing_days}
+                            onChange={(event) =>
+                                onChange('borrowing_days', event.target.value)
+                            }
+                            className="h-11"
+                            disabled={processing}
+                            aria-invalid={Boolean(errors.borrowing_days)}
+                            aria-describedby={
+                                errors.borrowing_days
+                                    ? 'release-days-error'
+                                    : undefined
+                            }
+                        />
                         <InputError
                             id="release-days-error"
                             message={errors.borrowing_days}
                         />
                         <p className="text-xs text-muted-foreground">
-                            Estimated due date:{' '}
-                            {previewDueDate(data.borrowing_days)} (finalized by
-                            server on release).
+                            Library default: {borrowingDays}{' '}
+                            {borrowingDays === 1 ? 'day' : 'days'}. Estimated
+                            due date:{' '}
+                            {previewDueDate(data.borrowing_days, borrowingDays)}{' '}
+                            (finalized by server on release).
                         </p>
                     </div>
 

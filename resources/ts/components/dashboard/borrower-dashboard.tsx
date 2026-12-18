@@ -22,8 +22,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import type { BorrowerDashboardData, DashboardLoan } from '@/types/dashboard';
 
-const LOAN_PERIOD_DAYS = 7;
-
 function parseDate(value: string): Date {
     const [y, m, d] = value.split('-').map(Number);
 
@@ -123,11 +121,20 @@ function EmptyState({
 function LoanRow({ loan }: { loan: DashboardLoan }) {
     const days = daysUntil(loan.due_date);
     const overdue = loan.transaction_status === 'overdue' || days < 0;
+    const loanPeriodDays = Math.max(
+        1,
+        Math.round(
+            (parseDate(loan.due_date).getTime() -
+                parseDate(loan.borrow_date).getTime()) /
+                86_400_000,
+        ),
+    );
+    const elapsedDays = Math.max(0, loanPeriodDays - days);
     const progress = overdue
         ? 100
         : Math.min(
               100,
-              Math.max(4, ((LOAN_PERIOD_DAYS - days) / LOAN_PERIOD_DAYS) * 100),
+              Math.max(4, (elapsedDays / loanPeriodDays) * 100),
           );
     const tone = overdue ? 'destructive' : days <= 2 ? 'warning' : 'ok';
 
