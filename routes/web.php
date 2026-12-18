@@ -74,6 +74,9 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('admin/audit-trail', [AuditLogController::class, 'index'])
         ->middleware(['role:administrator', 'can:view-audit-logs'])
         ->name('admin.audit-trail.index');
+    Route::get('admin/audit-trail/report', [AuditLogController::class, 'exportPdf'])
+        ->middleware(['role:administrator', 'can:view-audit-logs'])
+        ->name('admin.audit-trail.report');
 
     // ADMINISTRATOR ACCOUNTS MANAGEMENT
     Route::prefix('admin/accounts')->name('admin.accounts.')->middleware('role:administrator')->group(function () {

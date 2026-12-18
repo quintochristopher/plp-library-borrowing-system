@@ -461,4 +461,59 @@ class AuditTrailTest extends TestCase
                 ->where('logs.data.0.status', 'failed')
             );
     }
+
+    public function test_only_administrators_can_generate_audit_trail_pdf_report_and_export_is_logged(): void
+    {
+        $reportUrl = route('admin.audit-trail.report');
+
+        $this->get($reportUrl)->assertRedirect(route('login'));
+
+        $borrower = User::factory()->create();
+        $this->actingAs($borrower)->get($reportUrl)->assertForbidden();
+
+        $librarian = User::factory()->librarian()->create();
+        $this->actingAs($librarian)->get($reportUrl)->assertForbidden();
+
+        $admin = User::factory()->administrator()->create();
+        app(AuditLogger::class)->record(
+            action: 'book.created',
+            category: AuditActionCategory::Create,
+            module: AuditModule::Catalog,
+            description: 'Created sample title for report.',
+            actor: $admin,
+        );
+
+        // Download PDF with custom title, range, and sections
+        $downloadResponse = $this->actingAs($admin)->get(route('admin.audit-trail.report', [
+            'title' => 'Quarterly Audit Review',
+            'range' => '30d',
+            'disposition' => 'download',
+            'sections' => ['executive_summary', 'module_breakdown', 'detailed_records'],
+        ]));
+
+        $downloadResponse->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $downloadResponse->headers->get('Content-Type'));
+        $this->assertStringContainsString('attachment;', (string) $downloadResponse->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF-', (string) $downloadResponse->getContent());
+
+        // Inline preview PDF
+        $previewResponse = $this->actingAs($admin)->get(route('admin.audit-trail.report', [
+            'range' => 'all',
+            'disposition' => 'inline',
+            'module' => AuditModule::Catalog->value,
+        ]));
+
+        $previewResponse->assertOk();
+        $this->assertStringContainsString('inline;', (string) $previewResponse->headers->get('Content-Disposition'));
+
+        // Verify both exports were logged in audit_logs
+        $this->assertSame(
+            2,
+            AuditLog::query()
+                ->where('user_id', $admin->id)
+                ->where('action', 'report.audit_trail_exported')
+                ->where('module', AuditModule::Reports->value)
+                ->count(),
+        );
+    }
 }
