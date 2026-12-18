@@ -93,6 +93,81 @@ class AdminBookManagementTest extends TestCase
         $this->actingAs($administrator)->get(route('books.preview', $book))->assertOk();
     }
 
+    public function test_only_an_admin_can_permanently_delete_an_eligible_archived_book_after_confirming(): void
+    {
+        $this->withoutVite();
+        $public = Storage::fake('public');
+        $private = Storage::fake('local');
+        $book = Book::query()->create(['title' => 'Eligible', 'author' => 'Author']);
+        $copy = $book->physicalCopies()->create(['accession_number' => 'DELETE-1']);
+        $cover = 'book-covers/'.$book->id.'/cover.png';
+        $pdf = 'book-pdfs/'.$book->id.'/book.pdf';
+        $book->update(['cover_image_path' => $cover]);
+        $file = $book->digitalFile()->create(['original_name' => 'Book.pdf', 'file_path' => $pdf]);
+        $public->put($cover, 'cover');
+        $private->put($pdf, '%PDF-1.4');
+        $deleteUrl = route('librarian.books.destroy', $book);
+        $archiveUrl = route('librarian.books.index', ['archived' => 1]);
+
+        $this->actingAs(User::factory()->administrator()->create())
+            ->deleteJson($deleteUrl, ['confirmed' => true])
+            ->assertUnprocessable()->assertJsonValidationErrors('book');
+        $book->update(['archived_at' => now()]);
+        $this->deleteJson($deleteUrl)->assertUnprocessable()->assertJsonValidationErrors('confirmed');
+        $this->get($archiveUrl)->assertInertia(fn (Assert $page) => $page
+            ->where('permissions.canDeletePermanently', true)
+            ->where('deletableBookIds', [$book->id]));
+        $this->actingAs(User::factory()->librarian()->create())->get($archiveUrl)
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('permissions.canDeletePermanently', false)
+                ->where('deletableBookIds', []));
+        $this->deleteJson($deleteUrl, ['confirmed' => true])->assertForbidden();
+        $this->actingAs(User::factory()->create())
+            ->deleteJson($deleteUrl, ['confirmed' => true])->assertForbidden();
+
+        $this->actingAs(User::factory()->administrator()->create())
+            ->delete($deleteUrl, ['confirmed' => true])
+            ->assertRedirect($archiveUrl)->assertSessionHasNoErrors();
+        $this->assertModelMissing($book);
+        $this->assertModelMissing($copy);
+        $this->assertModelMissing($file);
+        $public->assertMissing($cover);
+        $private->assertMissing($pdf);
+    }
+
+    public function test_archived_books_with_physical_borrowing_digital_borrowing_or_usage_history_are_protected(): void
+    {
+        $this->withoutVite();
+        $borrower = User::factory()->create();
+        $attributes = ['author' => 'Author', 'archived_at' => now()];
+        $physical = Book::query()->create($attributes + ['title' => 'Physical request']);
+        $digital = Book::query()->create($attributes + ['title' => 'Digital request']);
+        $usage = Book::query()->create($attributes + ['title' => 'Digital usage']);
+
+        $request = $physical->borrowingRequests()->create(['user_id' => $borrower->id]);
+        $digitalRequest = $digital->digitalBorrowingRequests()->create(['user_id' => $borrower->id]);
+        $pdf = $usage->digitalFile()->create(['original_name' => 'Book.pdf', 'file_path' => 'book-pdfs/usage.pdf']);
+        $activity = $usage->digitalActivities()->create([
+            'user_id' => $borrower->id,
+            'digital_book_file_id' => $pdf->id,
+            'activity_type' => 'view',
+        ]);
+
+        $this->actingAs(User::factory()->administrator()->create())
+            ->get(route('librarian.books.index', ['archived' => 1]))
+            ->assertInertia(fn (Assert $page) => $page->where('deletableBookIds', []));
+
+        foreach ([$physical, $digital, $usage] as $book) {
+            $this->deleteJson(route('librarian.books.destroy', $book), ['confirmed' => true])
+                ->assertUnprocessable()->assertJsonValidationErrors('book');
+            $this->assertModelExists($book);
+        }
+
+        $this->assertModelExists($request);
+        $this->assertModelExists($digitalRequest);
+        $this->assertModelExists($activity);
+    }
+
     public function test_admin_can_upload_and_replace_book_files_without_exposing_pdfs(): void
     {
         $this->withoutVite();

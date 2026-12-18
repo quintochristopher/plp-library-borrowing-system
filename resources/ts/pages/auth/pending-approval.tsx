@@ -10,7 +10,7 @@ export default function PendingApproval() {
         <>
             <Head title="Approval Pending" />
 
-            <div className="flex flex-col gap-4">
+            <div className="flex animate-in flex-col gap-4 duration-300 fade-in">
                 <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
                     <div className="flex flex-col items-center gap-2.5 text-center">
                         <div className="flex size-10 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 dark:bg-amber-400/15 dark:text-amber-400">
@@ -118,5 +118,4 @@ export default function PendingApproval() {
 PendingApproval.layout = {
     title: 'Account Approval Pending',
     description: 'Your registration has been submitted for review',
-    mediaPosition: 'right' as const,
 };

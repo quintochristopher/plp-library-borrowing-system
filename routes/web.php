@@ -132,6 +132,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::delete('{book}', [CatalogController::class, 'archive'])->middleware('can:archive-books')->name('archive');
         Route::patch('{book}/restore', [CatalogController::class, 'restore'])
             ->middleware('role:administrator')->name('restore');
+        Route::delete('{book}/permanent', [CatalogController::class, 'destroy'])
+            ->middleware('role:administrator')->name('destroy');
     });
 
     // LIBRARIAN INVENTORY MANAGEMENT

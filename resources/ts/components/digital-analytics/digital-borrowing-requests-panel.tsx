@@ -483,79 +483,118 @@ export function DigitalBorrowingRequestsPanel({
                     if (!open) closeDialog();
                 }}
             >
-                <DialogContent className="sm:max-w-md">
+                <DialogContent
+                    className={
+                        reviewAction === 'approve'
+                            ? 'max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto sm:max-w-md'
+                            : 'sm:max-w-md'
+                    }
+                >
                     <DialogHeader>
-                        <DialogTitle>
+                        <DialogTitle
+                            className={
+                                reviewAction === 'approve'
+                                    ? 'pr-6 text-left leading-snug'
+                                    : undefined
+                            }
+                        >
                             {reviewAction === 'approve'
-                                ? 'Approve Digital Borrowing Request'
+                                ? 'Approve digital request'
                                 : 'Reject Digital Borrowing Request'}
                         </DialogTitle>
-                        <DialogDescription>
-                            {selectedRequest && (
-                                <>
-                                    <strong>
-                                        {selectedRequest.book.title}
-                                    </strong>{' '}
-                                    requested by{' '}
-                                    <strong>
-                                        {selectedRequest.borrower.name}
-                                    </strong>
-                                    .
-                                </>
-                            )}
-                        </DialogDescription>
+                        {reviewAction !== 'approve' && (
+                            <DialogDescription>
+                                {selectedRequest && (
+                                    <>
+                                        <strong>
+                                            {selectedRequest.book.title}
+                                        </strong>{' '}
+                                        requested by{' '}
+                                        <strong>
+                                            {selectedRequest.borrower.name}
+                                        </strong>
+                                        .
+                                    </>
+                                )}
+                            </DialogDescription>
+                        )}
                     </DialogHeader>
+                    {reviewAction === 'approve' && selectedRequest && (
+                        <dl className="divide-y border-y text-sm">
+                            <div className="space-y-1 py-3">
+                                <dt className="text-muted-foreground">Book</dt>
+                                <dd className="font-semibold wrap-anywhere">
+                                    {selectedRequest.book.title}
+                                </dd>
+                            </div>
+                            <div className="space-y-1 py-3">
+                                <dt className="text-muted-foreground">
+                                    Borrower
+                                </dt>
+                                <dd className="font-semibold wrap-anywhere">
+                                    {selectedRequest.borrower.name}
+                                </dd>
+                            </div>
+                        </dl>
+                    )}
 
                     <div className="space-y-4">
                         {reviewAction === 'approve' ? (
                             <div className="space-y-3">
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="digital-access-days">
-                                        Viewing access duration (days)
-                                    </Label>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {DURATION_PRESETS.map((days) => (
-                                            <Button
-                                                key={days}
-                                                type="button"
-                                                size="sm"
-                                                variant={
-                                                    durationDays ===
-                                                    String(days)
-                                                        ? 'default'
-                                                        : 'outline'
-                                                }
-                                                disabled={processing}
-                                                onClick={() =>
-                                                    setDurationDays(
-                                                        String(days),
-                                                    )
-                                                }
-                                                className="h-8 text-xs"
-                                            >
-                                                {days}{' '}
-                                                {days === 1 ? 'day' : 'days'}
-                                            </Button>
-                                        ))}
-                                    </div>
-                                    <Input
-                                        id="digital-access-days"
-                                        inputMode="numeric"
-                                        value={durationDays}
-                                        disabled={processing}
-                                        onChange={(e) => {
-                                            if (!/\D/.test(e.target.value)) {
-                                                setDurationDays(e.target.value);
+                                <Label htmlFor="digital-access-days">
+                                    Viewing access duration (days)
+                                </Label>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {DURATION_PRESETS.map((days) => (
+                                        <Button
+                                            key={days}
+                                            type="button"
+                                            size="sm"
+                                            variant={
+                                                durationDays === String(days)
+                                                    ? 'default'
+                                                    : 'outline'
                                             }
-                                        }}
-                                        className="h-9"
-                                    />
-                                    <p className="text-xs text-muted-foreground">
-                                        The borrower will have view-only access
-                                        to the PDF for the specified number of
-                                        days (1–30).
-                                    </p>
+                                            disabled={processing}
+                                            onClick={() =>
+                                                setDurationDays(String(days))
+                                            }
+                                            className="h-9"
+                                            aria-pressed={
+                                                durationDays === String(days)
+                                            }
+                                        >
+                                            {days} {days === 1 ? 'day' : 'days'}
+                                        </Button>
+                                    ))}
+                                    <div className="flex items-center gap-2">
+                                        <Input
+                                            id="digital-access-days"
+                                            inputMode="numeric"
+                                            value={durationDays}
+                                            disabled={processing}
+                                            onChange={(e) => {
+                                                if (
+                                                    !/\D/.test(e.target.value)
+                                                ) {
+                                                    setDurationDays(
+                                                        e.target.value,
+                                                    );
+                                                }
+                                            }}
+                                            aria-describedby="digital-access-days-hint"
+                                            className="h-9 w-16"
+                                        />
+                                        <span className="text-sm text-muted-foreground">
+                                            days
+                                        </span>
+                                    </div>
                                 </div>
+                                <DialogDescription>
+                                    <span id="digital-access-days-hint">
+                                        View-only access for 1–30 days.
+                                    </span>
+                                </DialogDescription>
                             </div>
                         ) : (
                             <div className="space-y-1.5">
@@ -588,6 +627,11 @@ export function DigitalBorrowingRequestsPanel({
                             <Button
                                 type="button"
                                 variant="outline"
+                                className={
+                                    reviewAction === 'approve'
+                                        ? 'h-11'
+                                        : undefined
+                                }
                                 disabled={processing}
                             >
                                 Cancel
@@ -601,11 +645,14 @@ export function DigitalBorrowingRequestsPanel({
                                     : 'default'
                             }
                             disabled={processing}
+                            className={
+                                reviewAction === 'approve' ? 'h-11' : undefined
+                            }
                             onClick={handleConfirmReview}
                         >
                             {processing && <Spinner />}
                             {reviewAction === 'approve'
-                                ? 'Confirm approval'
+                                ? 'Approve request'
                                 : 'Confirm rejection'}
                         </Button>
                     </DialogFooter>

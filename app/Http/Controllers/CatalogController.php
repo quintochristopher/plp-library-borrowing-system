@@ -161,24 +161,36 @@ class CatalogController extends Controller
     {
         $user = $request->user();
         $canWrite = $user->can('write-books');
-        $archived = $request->boolean('archived');
+        $deleted = $request->boolean('deleted') && $user->isAdmin();
+        $archived = ! $deleted && $request->boolean('archived');
         $filters = $user->isAdmin() ? $request->validate(['search' => ['nullable', 'string', 'max:255']]) : [];
         $search = trim($filters['search'] ?? '');
-        $query = Book::query()->withCatalogAvailability()->search($search);
-        $archived ? $query->archived() : $query->active();
-        $books = $query->orderBy('title')->orderBy('id')->paginate(20)->withQueryString()->through($this->bookProps(...));
+        $query = ($deleted ? Book::onlyTrashed() : Book::query())->withCatalogAvailability()->search($search);
+        if (! $deleted) {
+            $archived ? $query->archived() : $query->active();
+        }
+        $books = ($deleted ? $query->orderByDesc('deleted_at')->orderBy('title') : $query->orderBy('title')->orderBy('id'))
+            ->paginate(20)->withQueryString()->through($this->bookProps(...));
+        $canDelete = $archived && $user->isAdmin();
 
         return Inertia::render('librarian/books/index', [
             'books' => $books,
             'showArchived' => $archived,
+            'showDeleted' => $deleted,
             'search' => $search,
             'permissions' => [
                 'canCreate' => $canWrite,
-                'canEdit' => $canWrite,
-                'canArchive' => $user->can('archive-books') && ! $archived,
+                'canEdit' => $canWrite && ! $deleted,
+                'canArchive' => $user->can('archive-books') && ! $archived && ! $deleted,
                 'canRestore' => $archived && $user->isAdmin(),
+                'canDeletePermanently' => $canDelete,
+                'canViewDeleted' => $user->isAdmin(),
             ],
-            'copyManagementUrls' => $user->can('manage-inventory')
+            'deletableBookIds' => $canDelete
+                ? Book::query()->archived()->withoutBorrowingOrUsageHistory()
+                    ->whereKey($books->getCollection()->pluck('id')->all())->pluck('id')->all()
+                : [],
+            'copyManagementUrls' => $user->can('manage-inventory') && ! $deleted
                 ? $books->getCollection()->mapWithKeys(fn (array $book) => [
                     $book['id'] => route('librarian.books.copies.index', $book['id'], absolute: false),
                 ])
@@ -265,6 +277,19 @@ class CatalogController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Book restored to the active catalog.']);
 
         return to_route('librarian.books.index', ['archived' => 1]);
+    }
+
+    public function destroy(Request $request, Book $book, CatalogBookMedia $media): RedirectResponse
+    {
+        $filters = $request->validate([
+            'confirmed' => ['required', 'accepted'],
+            'search' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $media->deleteArchived($book);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Book permanently deleted.']);
+
+        return to_route('librarian.books.index', ['archived' => 1, 'search' => $filters['search'] ?? null]);
     }
 
     public function categories(): Response

@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { BookOpen, Plus } from 'lucide-react';
+import { Archive, BookOpen, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { ArchiveBookDialog } from '@/components/books/archive-book-dialog';
@@ -16,7 +16,9 @@ type LibrarianBooksIndexProps = {
     books?: PaginatedBooks;
     search?: string;
     showArchived?: boolean;
+    showDeleted?: boolean;
     permissions?: BookPermissions;
+    deletableBookIds?: number[];
     // F24: The controller supplies authorized copy-management URLs by book ID.
     copyManagementUrls?: Record<number, string>;
     error?: string | null;
@@ -27,11 +29,15 @@ export default function LibrarianBooksIndex({
     books,
     search: appliedSearch = '',
     showArchived = false,
+    showDeleted = false,
     permissions = {},
+    deletableBookIds = [],
     copyManagementUrls,
     error = null,
 }: LibrarianBooksIndexProps) {
     const [selectedBook, setSelectedBook] = useState<Book | null>(null);
+    const [bookToDelete, setBookToDelete] = useState<Book | null>(null);
+    const [deleteError, setDeleteError] = useState<string>();
     const [savingArchiveState, setSavingArchiveState] = useState(false);
     const [loading, setLoading] = useState(false);
     const { capabilities } = usePage().props;
@@ -40,23 +46,27 @@ export default function LibrarianBooksIndex({
     const { search, changeSearch } = useDebouncedPageSearch(
         '/librarian/books',
         appliedSearch,
-        showArchived ? { archived: '1' } : {},
+        showDeleted
+            ? { deleted: '1' }
+            : showArchived
+              ? { archived: '1' }
+              : {},
     );
 
     const items = books?.data ?? [];
 
-    const toggleArchivedView = (nextArchived: boolean) => {
+    const switchView = (view: 'active' | 'archived' | 'deleted') => {
         router.get(
             '/librarian/books',
             {
-                ...(nextArchived ? { archived: '1' } : {}),
+                ...(view === 'archived' ? { archived: '1' } : {}),
+                ...(view === 'deleted' ? { deleted: '1' } : {}),
                 ...(canSearch && search.trim()
                     ? { search: search.trim() }
                     : {}),
             },
             {
                 preserveState: true,
-                replace: true,
                 onStart: () => setLoading(true),
                 onFinish: () => setLoading(false),
             },
@@ -64,6 +74,23 @@ export default function LibrarianBooksIndex({
     };
 
     const handleConfirmArchiveState = () => {
+        if (bookToDelete) {
+            setDeleteError(undefined);
+            router.delete(`/librarian/books/${bookToDelete.id}/permanent`, {
+                data: { confirmed: true, search: appliedSearch },
+                preserveScroll: true,
+                onStart: () => setSavingArchiveState(true),
+                onSuccess: () => setBookToDelete(null),
+                onError: (errors) =>
+                    setDeleteError(
+                        errors.book ?? errors.confirmed ?? errors.search,
+                    ),
+                onFinish: () => setSavingArchiveState(false),
+            });
+
+            return;
+        }
+
         if (!selectedBook) return;
 
         const url = `/librarian/books/${selectedBook.id}`;
@@ -82,44 +109,92 @@ export default function LibrarianBooksIndex({
 
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    {canSearch && (
-                        <Input
-                            type="search"
-                            aria-label="Search books"
-                            placeholder="Search books"
-                            className="h-11 w-full sm:w-72"
-                            maxLength={255}
-                            value={search}
-                            onChange={(event) =>
-                                changeSearch(event.target.value)
-                            }
-                        />
+                    {showArchived && (
+                        <h2 className="text-xl font-semibold">
+                            Archived Books
+                        </h2>
+                    )}
+                    {showDeleted && (
+                        <h2 className="text-xl font-semibold">
+                            Permanently Deleted Books
+                        </h2>
                     )}
                     <div className="ml-auto flex flex-wrap items-center gap-2">
                         <Button
                             type="button"
-                            variant={showArchived ? 'secondary' : 'outline'}
+                            variant={showArchived ? 'default' : 'outline'}
                             className="h-11"
-                            onClick={() => toggleArchivedView(!showArchived)}
+                            aria-pressed={showArchived}
+                            onClick={() =>
+                                switchView(showArchived ? 'active' : 'archived')
+                            }
                             disabled={loading}
                         >
-                            {showArchived
-                                ? 'Showing archived'
-                                : 'Show archived'}
+                            <Archive aria-hidden="true" />
+                            Archived Books
                         </Button>
+                        {permissions.canViewDeleted && (
+                            <Button
+                                type="button"
+                                variant={showDeleted ? 'default' : 'outline'}
+                                className="h-11"
+                                aria-pressed={showDeleted}
+                                onClick={() =>
+                                    switchView(
+                                        showDeleted ? 'active' : 'deleted',
+                                    )
+                                }
+                                disabled={loading}
+                            >
+                                <Trash2 aria-hidden="true" />
+                                Deleted Books
+                            </Button>
+                        )}
                         {permissions.canCreate && (
-                            <Button asChild className="h-11">
+                            <Button
+                                asChild
+                                variant={
+                                    showArchived || showDeleted
+                                        ? 'outline'
+                                        : 'default'
+                                }
+                                className="h-11"
+                            >
                                 <Link href="/librarian/books/create">
                                     <Plus
                                         className="size-4"
                                         aria-hidden="true"
                                     />
-                                    Add book
+                                    Add Book
                                 </Link>
                             </Button>
                         )}
                     </div>
                 </div>
+
+                {canSearch && (
+                    <Input
+                        type="search"
+                        aria-label={
+                            showDeleted
+                                ? 'Search permanently deleted books'
+                                : showArchived
+                                  ? 'Search archived books'
+                                  : 'Search books'
+                        }
+                        placeholder={
+                            showDeleted
+                                ? 'Search permanently deleted books…'
+                                : showArchived
+                                  ? 'Search archived books…'
+                                  : 'Search books'
+                        }
+                        className="h-11 w-full"
+                        maxLength={255}
+                        value={search}
+                        onChange={(event) => changeSearch(event.target.value)}
+                    />
+                )}
 
                 {error && (
                     <AlertError title="Unable to load books" errors={[error]} />
@@ -177,6 +252,13 @@ export default function LibrarianBooksIndex({
                         onRestoreClick={
                             permissions.canRestore ? setSelectedBook : undefined
                         }
+                        onDeleteClick={
+                            permissions.canDeletePermanently
+                                ? setBookToDelete
+                                : undefined
+                        }
+                        deletableBookIds={deletableBookIds}
+                        showArchived={showArchived}
                         canEdit={permissions.canEdit}
                         canArchive={permissions.canArchive}
                     />
@@ -190,12 +272,18 @@ export default function LibrarianBooksIndex({
                 )}
 
                 <ArchiveBookDialog
-                    book={selectedBook}
-                    open={Boolean(selectedBook)}
+                    book={bookToDelete ?? selectedBook}
+                    open={Boolean(bookToDelete ?? selectedBook)}
+                    deleting={Boolean(bookToDelete)}
+                    error={deleteError}
                     restoring={selectedBook?.is_archived}
                     processing={savingArchiveState}
                     onOpenChange={(open) => {
-                        if (!open && !savingArchiveState) setSelectedBook(null);
+                        if (!open && !savingArchiveState) {
+                            setSelectedBook(null);
+                            setBookToDelete(null);
+                            setDeleteError(undefined);
+                        }
                     }}
                     onConfirm={handleConfirmArchiveState}
                 />
