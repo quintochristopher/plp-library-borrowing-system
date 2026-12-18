@@ -255,6 +255,25 @@ class AuditTrailTest extends TestCase
             'subject_id' => (string) $book->id,
         ]);
 
+        // Archive and permanently delete a book without borrowing/usage history
+        $disposableBook = Book::query()->create([
+            'title' => 'Disposable Manual',
+            'author' => 'Test Author',
+            'archived_at' => now(),
+        ]);
+
+        $this->actingAs($admin)->delete(route('librarian.books.destroy', $disposableBook), [
+            'confirmed' => true,
+        ])->assertRedirect(route('librarian.books.index', ['archived' => 1]));
+
+        $deleteLog = AuditLog::query()->where('action', 'book.deleted')->latest('id')->first();
+        $this->assertNotNull($deleteLog);
+        $this->assertSame($admin->id, $deleteLog->user_id);
+        $this->assertSame(AuditActionCategory::Delete, $deleteLog->action_category);
+        $this->assertSame(AuditModule::Catalog, $deleteLog->module);
+        $this->assertSame((string) $disposableBook->id, $deleteLog->subject_id);
+        $this->assertSame('Disposable Manual', $deleteLog->old_values['title'] ?? null);
+
         // Physical copy create & update by librarian
         $this->actingAs($librarian)->post(route('librarian.books.copies.store', $book), [
             'accession_number' => 'ACC-9001',
