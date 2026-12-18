@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { CheckCircle2, Clock, Inbox, Search, X, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Clock, Inbox, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import AlertError from '@/components/alert-error';
 import { ResultsPagination } from '@/components/reports/results-pagination';
@@ -398,36 +398,37 @@ export function DigitalBorrowingRequestsPanel({
                                                 <TableCell className="text-right">
                                                     {item.approve_url &&
                                                     item.reject_url ? (
-                                                        <div className="inline-flex items-center gap-1.5">
+                                                        <div className="inline-flex items-center justify-end gap-1">
                                                             <Button
                                                                 type="button"
+                                                                variant="ghost"
                                                                 size="sm"
-                                                                className="h-8 gap-1"
+                                                                className="min-h-11 text-primary hover:text-primary"
                                                                 onClick={() =>
                                                                     openApproveDialog(
                                                                         item,
                                                                     )
                                                                 }
                                                             >
-                                                                <CheckCircle2
-                                                                    className="size-3.5"
+                                                                <Check
+                                                                    className="size-4"
                                                                     aria-hidden="true"
                                                                 />
                                                                 Approve
                                                             </Button>
                                                             <Button
                                                                 type="button"
-                                                                variant="outline"
+                                                                variant="ghost"
                                                                 size="sm"
-                                                                className="h-8 gap-1 text-destructive hover:text-destructive"
+                                                                className="min-h-11 text-destructive hover:text-destructive"
                                                                 onClick={() =>
                                                                     openRejectDialog(
                                                                         item,
                                                                     )
                                                                 }
                                                             >
-                                                                <XCircle
-                                                                    className="size-3.5"
+                                                                <X
+                                                                    className="size-4"
                                                                     aria-hidden="true"
                                                                 />
                                                                 Reject
