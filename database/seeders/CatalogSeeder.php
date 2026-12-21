@@ -104,6 +104,7 @@ class CatalogSeeder extends Seeder
                 'publication_year' => 2008,
                 'description' => 'A practical guide to writing code that is clear, consistent, and easier to maintain.',
                 'cover_image_path' => 'book-covers/clean_code.jpg',
+                'allowed_colleges' => [College::CCS->value],
                 'archived_at' => null,
             ],
         );
@@ -118,6 +119,7 @@ class CatalogSeeder extends Seeder
                 'publication_year' => 2009,
                 'description' => 'Comprehensive introduction to modern algorithms and data structures.',
                 'cover_image_path' => 'book-covers/dsa.jpg',
+                'allowed_colleges' => [College::CCS->value],
                 'archived_at' => null,
             ],
         );
@@ -132,6 +134,7 @@ class CatalogSeeder extends Seeder
                 'publication_year' => 1990,
                 'description' => 'A foundational history of the Filipino people, events, and movements.',
                 'cover_image_path' => 'book-covers/history.jpg',
+                'allowed_colleges' => [College::CAS->value, College::COED->value],
                 'archived_at' => null,
             ],
         );
@@ -146,6 +149,7 @@ class CatalogSeeder extends Seeder
                 'publication_year' => 2016,
                 'description' => 'Core concepts in modern psychological science. Available as a downloadable digital PDF.',
                 'cover_image_path' => 'book-covers/psych.jpg',
+                'allowed_colleges' => [College::CAS->value, College::CON->value, College::COED->value],
                 'archived_at' => null,
             ],
         );
@@ -160,6 +164,7 @@ class CatalogSeeder extends Seeder
                 'publication_year' => 2019,
                 'description' => 'Foundations of logic, set theory, combinatorics, and graph theory for BSCS and computing students.',
                 'cover_image_path' => 'book-covers/discrete.jfif',
+                'allowed_colleges' => [College::CCS->value, College::COE->value],
                 'archived_at' => null,
             ],
         );
