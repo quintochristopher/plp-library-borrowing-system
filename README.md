@@ -1,64 +1,103 @@
+<div align="center">
+
+<img src="public/assets/plp-lrc-logo.png" alt="PLP Learning Resource Center Logo" width="120" height="120" />
+
 # PLP Library Borrowing System
 
-A modern web application for managing library borrowing operations at Pamantasan ng Lungsod ng Pasig (PLP), built with **Laravel 13**, **Inertia.js v3**, **React 19**, **TypeScript**, and **Tailwind CSS v4**.
+**A modern, full-stack library circulation, digital borrowing, and inventory management platform for the Pamantasan ng Lungsod ng Pasig (PLP) Learning Resource Center.**
+
+<p>
+  <a href="https://laravel.com"><img src="https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white" alt="Laravel 13" /></a>
+  <a href="https://inertiajs.com"><img src="https://img.shields.io/badge/Inertia.js-v3-9553E9?style=flat-square&logo=inertia&logoColor=white" alt="Inertia.js v3" /></a>
+  <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19" /></a>
+  <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /></a>
+  <a href="https://tailwindcss.com"><img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" /></a>
+  <a href="https://www.php.net"><img src="https://img.shields.io/badge/PHP-8.3+-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP 8.3+" /></a>
+  <a href="#license"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="MIT License" /></a>
+</p>
+
+<p>
+  <a href="#features">Features</a> &bull;
+  <a href="#tech-stack">Tech Stack</a> &bull;
+  <a href="#getting-started">Getting Started</a> &bull;
+  <a href="#seeded-demo-accounts">Demo Accounts</a> &bull;
+  <a href="#available-scripts">Scripts</a> &bull;
+  <a href="#documentation">Documentation</a> &bull;
+  <a href="#troubleshooting">Troubleshooting</a>
+</p>
+
+</div>
 
 ---
 
-## Key Features
+## Overview
 
-- **Role-Based Dashboards:** Dedicated workspaces for **Borrowers (Students)**, **Librarians**, and **Administrators**.
-- **Book Catalog & Digital Borrowing:** Browse and search the catalog, check physical copy availability, and request temporary access to digital titles.
-- **Borrowing & Circulation Workflow:** Submit and cancel borrow requests, approve or reject requests, release physical copies, record returns, and track overdue loans.
-- **Inventory & Category Management:** Manage book records, individual physical copies, and catalog categories.
-- **Account Management & Reporting:** Manage user accounts and statuses, review personal and library-wide borrowing history, and view borrowing and inventory reports.
+The **PLP Library Borrowing System (PLBS)** streamlines physical and digital book circulation for students, librarians, and administrators at **Pamantasan ng Lungsod ng Pasig**. Built on a monolithic **Laravel 13 + Inertia.js v3 + React 19** architecture with end-to-end TypeScript routing via **Laravel Wayfinder**, it combines responsive single-page interactivity with server-driven authorization, policy enforcement, and printable PDF reporting.
 
 ---
 
-## Frontend Documentation
+## Features
 
-- [Frontend Architecture](docs/Frontend/frontend-architecture.md) explains layouts, data flow, shared components, and where to make changes.
-- [Frontend User Flows](docs/Frontend/frontend-user-flows.md) walks through the Borrower, Librarian, and Administrator screens.
+### Role-Based Workspaces
+
+| Role              | Core Capabilities                                                                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Borrower**      | Browse & search the catalog, preview digital titles, submit/cancel physical & digital borrow requests, track due dates & notifications, view personal history. |
+| **Librarian**     | Review & approve/reject borrow requests, release physical copies, record returns, monitor overdue loans, manage books & physical copies, manage borrower status. |
+| **Administrator** | Full system oversight: account & profile-update approvals, category management, configurable borrowing rules, library-wide analytics, PDF reports, audit trail. |
+
+### Highlights
+
+- **Hybrid Physical & Digital Catalog** — Searchable catalog with college and category filters, real-time physical copy availability, in-browser digital previews, and temporary digital borrowing access.
+- **Complete Circulation Lifecycle** — Structured request-to-return pipeline (`Pending` → `Approved` / `Rejected` → `Released` → `Returned` / `Overdue`) with cancellation support and configurable borrowing limits.
+- **Inventory & Copy-Level Tracking** — Manage book metadata (with archive, restore, and permanent deletion) alongside individual physical copy accession records and conditions.
+- **Analytics, PDF Reports & Audit Trail** — Interactive usage charts powered by **Recharts**, exportable PDF reports for borrowing, inventory, digital usage, and administrator audit logs via **DomPDF**.
+- **Account Approval & Security** — Powered by **Laravel Fortify** with email verification, Two-Factor Authentication (2FA), Passkeys (`@laravel/passkeys`), staff-reviewed registration approvals, and granular policy gates.
+
+---
 
 ## Tech Stack
 
-| Layer                 | Technologies                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------ |
-| **Backend**           | PHP `^8.3`, Laravel `^13.17`, Laravel Fortify (Auth, 2FA, Passkeys), Laravel Wayfinder     |
-| **Frontend**          | React 19, Inertia.js v3, TypeScript, Tailwind CSS v4, Radix UI, Lucide Icons, Vite+ (`vp`) |
-| **Database**          | SQLite (quick local setup) or PostgreSQL                                                   |
-| **Quality & Testing** | Pest v5, Laravel Pint, PHPStan / Larastan, TypeScript (`tsc`), Vite+ Check                 |
+| Layer                  | Technologies                                                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Backend**            | PHP `^8.3`, Laravel `^13.17`, Laravel Fortify (Auth, 2FA, Passkeys), Laravel Wayfinder, DomPDF                    |
+| **Frontend**           | React 19, Inertia.js v3, TypeScript 5.7, Tailwind CSS v4, Radix UI, Lucide Icons, Recharts, Sonner, Vite+ (`vp`) |
+| **Database**           | SQLite (zero-config local dev) or PostgreSQL 16 (Docker Compose included)                                         |
+| **Quality & Testing**  | Pest v5, Laravel Pint, PHPStan / Larastan, TypeScript (`tsc`), Vite+ Check (`vp check`)                           |
 
 ---
 
-## Prerequisites
+## Getting Started
 
-Ensure the following are installed on your machine before starting:
+### Prerequisites
+
+Make sure the following tools are installed before setting up the project:
 
 - **PHP `^8.3`** with `pdo_sqlite` (for SQLite) or `pdo_pgsql` (for PostgreSQL), plus standard Laravel extensions (`mbstring`, `openssl`, `fileinfo`, `xml`, `ctype`, `bcmath`, `zip`)
 - **Composer**
 - **Node.js `v22+`** and **npm**
-- **SQLite** (built into PHP, recommended for quick local development) **or** **PostgreSQL**
+- **SQLite** (bundled with PHP, recommended for quick local setup) **or** **PostgreSQL 16** (local or via Docker)
 
-> **Windows Tip (Recommended):** The fastest way to install PHP, Composer, and all required extensions on Windows is **[Laravel Herd](https://herd.laravel.com/windows)** (or via `winget install BeyondCode.Herd`). After opening Herd once to finish setup, restart your terminal and verify your installation with:
->
-> ```powershell
-> php -v
-> composer -V
-> node -v
-> npm -v
-> ```
+<details>
+<summary><strong>Windows Tip: Fast setup with Laravel Herd</strong></summary>
 
----
+The quickest way to install PHP, Composer, and all required extensions on Windows is **[Laravel Herd](https://herd.laravel.com/windows)** (or via `winget install BeyondCode.Herd`). After opening Herd once to finish setup, restart your terminal and verify your toolchain:
 
-## Local Setup
+```powershell
+php -v
+composer -V
+node -v
+npm -v
+```
 
-Run the following steps from the project root directory (`plp-library-borrowing-system`):
+</details>
 
-### 1. Install Dependencies
-
-Install both PHP and frontend packages:
+### 1. Clone & Install Dependencies
 
 ```bash
+git clone https://github.com/quintochristopher/plp-library-borrowing-system.git
+cd plp-library-borrowing-system
+
 composer install
 npm install
 ```
@@ -67,51 +106,79 @@ npm install
 
 Copy `.env.example` to `.env`:
 
-- **Windows (PowerShell):**
-    ```powershell
-    Copy-Item .env.example .env
-    ```
-- **macOS / Linux / Git Bash:**
-    ```bash
-    cp .env.example .env
-    ```
+```bash
+# macOS / Linux / Git Bash
+cp .env.example .env
 
-Generate the application encryption key:
+# Windows (PowerShell)
+Copy-Item .env.example .env
+```
+
+Generate the application key and link public storage (required for book covers and digital media):
 
 ```bash
 php artisan key:generate
+php artisan storage:link
 ```
 
 ### 3. Configure the Database
 
-Open `.env` and choose one of the two options below.
+Choose one of the options below and update `.env` accordingly:
 
-#### Option A: SQLite (Recommended for Local Development)
+<details open>
+<summary><strong>Option A: SQLite (Fastest for local development)</strong></summary>
 
-1. Update `DB_CONNECTION` in `.env` from `pgsql` to `sqlite` and leave the remaining `DB_*` variables commented out:
+1. Update `DB_CONNECTION` in `.env` and leave the remaining `DB_*` variables commented out:
+
     ```env
     DB_CONNECTION=sqlite
     # DB_HOST=127.0.0.1
     # DB_PORT=5432
-    # DB_DATABASE=my_app
-    # DB_USERNAME=root
-    # DB_PASSWORD=
+    # DB_DATABASE=plp_library
+    # DB_USERNAME=postgres
+    # DB_PASSWORD=password
     ```
+
 2. Create the SQLite database file:
-    - **Windows (PowerShell):**
-        ```powershell
-        New-Item -ItemType File -Path database/database.sqlite -Force
-        ```
-    - **macOS / Linux / Git Bash:**
-        ```bash
-        touch database/database.sqlite
-        ```
 
-#### Option B: PostgreSQL
+    ```bash
+    # macOS / Linux / Git Bash
+    touch database/database.sqlite
 
-1. Make sure PostgreSQL is installed and its service is running.
-2. Create a local database (for example, `plp_library`).
-3. Uncomment and update the database variables in `.env` to match your PostgreSQL credentials:
+    # Windows (PowerShell)
+    New-Item -ItemType File -Path database/database.sqlite -Force
+    ```
+
+</details>
+
+<details>
+<summary><strong>Option B: PostgreSQL via Docker Compose (Recommended for production parity)</strong></summary>
+
+1. Start the included PostgreSQL 16 container (`compose.yaml`):
+
+    ```bash
+    docker compose up -d
+    ```
+
+2. Configure `.env` to match `compose.yaml`:
+
+    ```env
+    DB_CONNECTION=pgsql
+    DB_HOST=127.0.0.1
+    DB_PORT=5432
+    DB_DATABASE=plp_library
+    DB_USERNAME=postgres
+    DB_PASSWORD=password
+    ```
+
+</details>
+
+<details>
+<summary><strong>Option C: Local PostgreSQL Installation</strong></summary>
+
+1. Ensure your PostgreSQL service is running and create a database (e.g., `plp_library`).
+2. Update `.env` with your local credentials:
+
     ```env
     DB_CONNECTION=pgsql
     DB_HOST=127.0.0.1
@@ -121,33 +188,28 @@ Open `.env` and choose one of the two options below.
     DB_PASSWORD=your_password
     ```
 
-### 4. Run Database Migrations & Optional Seeding
+See the [PostgreSQL Setup Guide](docs/Setups-Guide/postgresql-setup.md) for detailed instructions.
 
-Apply the database schema:
+</details>
 
-```bash
-php artisan migrate
-```
-
-Optionally, seed a sample user account (`test@example.com` / `password`):
+### 4. Migrate & Seed the Database
 
 ```bash
-php artisan db:seed
+php artisan migrate --seed
 ```
 
-> **Note on `composer setup`:** `composer.json` includes a `composer setup` shortcut that installs dependencies, creates `.env`, generates the app key, runs `php artisan migrate --force`, and builds frontend assets. Only use it if your database in `.env` / `.env.example` is already configured and running.
+> [!NOTE]
+> `composer.json` also provides a `composer setup` shortcut that installs dependencies, creates `.env`, generates the app key, runs migrations, links storage, and builds frontend assets. Only run it after your target database in `.env` is configured and reachable.
 
----
+### 5. Run the Application
 
-## Running the Application
-
-Start the full development environment (Laravel server, queue listener, and Vite+ dev server) with a single command:
+Start the Laravel server, queue worker, and Vite+ dev server concurrently with one command:
 
 ```bash
 composer dev
 ```
 
-Alternatively, run the backend and frontend servers in separate terminals:
+Or run them in separate terminals:
 
 ```bash
 # Terminal 1 — Laravel server
@@ -157,24 +219,40 @@ php artisan serve
 npm run dev
 ```
 
-Once running, open **[http://localhost:8000](http://localhost:8000)** in your browser.
+Visit **[http://localhost:8000](http://localhost:8000)** in your browser.
+
+---
+
+## Seeded Demo Accounts
+
+Running `php artisan db:seed` populates roles, sample catalog titles, physical copies, circulation history, and test accounts across all roles and statuses. All seeded accounts use the password **`password`**.
+
+| Role              | Name                  | Email                       | Status |
+| ----------------- | --------------------- | --------------------------- | ------ |
+| **Administrator** | Library Administrator | `admin@plp.edu.ph`          | Active |
+| **Librarian**     | Maria Santos          | `librarian@plp.edu.ph`      | Active |
+| **Borrower**      | Juan Dela Cruz        | `juan.delacruz@plp.edu.ph`  | Active |
+| **Borrower**      | Ana Cruz              | `ana.cruz@plp.edu.ph`       | Pending (for approval flow testing) |
+
+> [!TIP]
+> Additional seeded accounts (active borrowers across colleges, rejected registrations, and inactive accounts) are defined in [`database/seeders/UserSeeder.php`](database/seeders/UserSeeder.php).
 
 ---
 
 ## Available Scripts
 
-### Backend (Composer)
+### Backend & Full-Stack (`composer`)
 
 | Command                | Description                                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------------------------ |
 | `composer dev`         | Start the Laravel server, queue worker, and Vite+ dev server (`php artisan dev`)                 |
-| `composer test`        | Clear config cache, run Pint lint check, PHPStan analysis, and Pest tests                        |
+| `composer test`        | Clear config cache, run Pint lint check, PHPStan static analysis, and Pest test suite            |
 | `composer lint`        | Auto-format PHP code with Laravel Pint                                                           |
-| `composer lint:check`  | Check PHP formatting without modifying files                                                     |
+| `composer lint:check`  | Verify PHP code formatting without modifying files                                               |
 | `composer types:check` | Run static analysis with PHPStan / Larastan                                                      |
 | `composer ci:check`    | Run all frontend checks (`npm run check`, `npm run types:check`) and the full backend test suite |
 
-### Frontend (npm)
+### Frontend (`npm`)
 
 | Command               | Description                                             |
 | --------------------- | ------------------------------------------------------- |
@@ -191,20 +269,84 @@ Once running, open **[http://localhost:8000](http://localhost:8000)** in your br
 
 ```text
 plp-library-borrowing-system/
-├── app/                # Laravel application logic (Models, Controllers, Actions, etc.)
-├── config/             # Application and package configuration files
-├── database/           # Migrations, factories, seeders, and SQLite database file
-├── public/             # Publicly served entry point and compiled assets
-├── resources/          # React/TypeScript frontend (resources/ts), CSS, and Blade views
+├── app/                # Models, Controllers, Actions, Enums, Policies, Services
+├── config/             # Laravel & package configuration files
+├── database/           # Migrations, factories, seeders, and SQLite database
+├── docs/               # Architecture, security, user flows, and setup guides
+├── public/             # Entry point, static assets, and compiled build output
+├── resources/          # React/TypeScript app (resources/ts), CSS, and Blade views
 ├── routes/             # Web, settings, and console route definitions
-└── tests/              # Pest feature and unit tests
+├── tests/              # Pest feature and unit test suites
+└── compose.yaml        # Docker Compose definition for PostgreSQL 16
 ```
+
+---
+
+## Documentation
+
+Comprehensive technical documentation is maintained in the [`docs/`](docs/) directory:
+
+| Area               | Document                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------- |
+| **System Design**  | [PLBS System Design Document](docs/plbs-system-design-document.md)                             |
+| **Backend**        | [Backend Architecture & Bootstrapping](docs/backend-architecture-and-bootstrapping.md) · [Request–Response Lifecycle](docs/backend-request-response-lifecycle.md) · [Directory Structure & Conventions](docs/backend-directory-structure-and-naming-conventions.md) |
+| **Frontend**       | [Frontend Architecture](docs/Frontend/frontend-architecture.md) · [Frontend User Flows](docs/Frontend/frontend-user-flows.md) · [Account Management UI](docs/Frontend/account-management-ui.md) |
+| **Security**       | [System Security](docs/system-security.md)                                                     |
+| **Setup Guides**   | [PostgreSQL Setup](docs/Setups-Guide/postgresql-setup.md) · [Book Media Local Setup](docs/Setups-Guide/book-media-local-setup.md) · [Local Domain Setup](docs/local-domain-setup.md) · [File Upload Troubleshooting](docs/Setups-Guide/file-upload-troubleshooting.md) |
 
 ---
 
 ## Troubleshooting
 
-- **`'composer' is not recognized` (Windows):** PHP/Composer is not installed or not on `PATH`. Install [Laravel Herd](https://herd.laravel.com/windows) (or PHP + Composer separately), then close and reopen your terminal.
-- **`'vp' is not recognized` when running `composer dev`:** Frontend dependencies have not been installed yet. Run `npm install` and try again.
-- **`MissingAppKeyException`:** `.env` is missing or `APP_KEY` is empty. Copy `.env.example` to `.env` and run `php artisan key:generate`.
-- **`SQLSTATE[08006] Connection refused` on port `5432`:** Laravel is trying to connect to PostgreSQL, which is not running. Either start your PostgreSQL service and update `.env` credentials, or switch `DB_CONNECTION=sqlite` in `.env` and create `database/database.sqlite`.
+<details>
+<summary><strong><code>'composer' is not recognized</code> (Windows)</strong></summary>
+
+PHP or Composer is not installed or not on your `PATH`. Install [Laravel Herd](https://herd.laravel.com/windows) (or PHP + Composer separately), then close and reopen your terminal.
+
+</details>
+
+<details>
+<summary><strong><code>'vp' is not recognized</code> when running <code>composer dev</code></strong></summary>
+
+Frontend dependencies have not been installed yet. Run `npm install` and try again.
+
+</details>
+
+<details>
+<summary><strong><code>MissingAppKeyException</code></strong></summary>
+
+`.env` is missing or `APP_KEY` is empty. Copy `.env.example` to `.env` and run `php artisan key:generate`.
+
+</details>
+
+<details>
+<summary><strong><code>SQLSTATE[08006] Connection refused</code> on port <code>5432</code></strong></summary>
+
+Laravel is configured for PostgreSQL, which is not currently running. Either start PostgreSQL (via `docker compose up -d` or your local service) and verify `.env` credentials, or switch `DB_CONNECTION=sqlite` in `.env` and create `database/database.sqlite`.
+
+</details>
+
+<details>
+<summary><strong>Book covers or PDF uploads fail or do not appear</strong></summary>
+
+Ensure the storage symlink exists (`php artisan storage:link`), and review [Book Media Local Setup](docs/Setups-Guide/book-media-local-setup.md) and [File Upload Troubleshooting](docs/Setups-Guide/file-upload-troubleshooting.md).
+
+</details>
+
+---
+
+## Contributing
+
+1. Create a feature branch from `main`.
+2. Make your changes following the backend and frontend conventions documented in [`docs/`](docs/).
+3. Run the full quality gate before opening a pull request:
+
+    ```bash
+    composer ci:check
+    ```
+
+---
+
+## License
+
+This project is open-sourced software licensed under the **MIT License**.
