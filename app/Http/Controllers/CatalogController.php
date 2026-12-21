@@ -51,7 +51,10 @@ class CatalogController extends Controller
 
         return Inertia::render('books/index', [
             'books' => $books->orderBy('title')->orderBy('id')->paginate(24)->withQueryString()->through($this->bookProps(...)),
-            'categories' => BookCategory::query()->orderBy('name')->get(['id', 'name']),
+            'categories' => BookCategory::query()
+                ->whereHas('books', fn (Builder $query) => $bookAccess->scopeVisibleTo($query->active(), $user))
+                ->orderBy('name')
+                ->get(['id', 'name']),
             'years' => $bookAccess->scopeVisibleTo(Book::query()->active(), $user)
                 ->whereNotNull('publication_year')
                 ->distinct()->orderByDesc('publication_year')->pluck('publication_year'),
